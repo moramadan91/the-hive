@@ -7,9 +7,9 @@ Migrations, functions, seed. Rules: `docs/architecture/monorepo.md`.
 | File                          | What it does                                      | Live project |
 | ----------------------------- | ------------------------------------------------- | ------------ |
 | `20261222000000_init.sql`     | Tables, row level security, device functions      | Applied      |
-| `20261223000000_sessions.sql` | List and end sessions; ended sessions lose access | Not applied  |
+| `20261223000000_sessions.sql` | List and end sessions; ended sessions lose access | Applied      |
 
-Apply the second one before deploying a website that has the account page from Phase 2. To apply:
+Applied by hand in the SQL editor on 2026-12-22. With the CLI:
 
 ```bash
 npx supabase link --project-ref <project-ref>

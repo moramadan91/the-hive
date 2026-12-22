@@ -1,6 +1,6 @@
 # Phase 2 report
 
-Date: 2026-12-22. Status: **built and tested locally, not live**.
+Date: 2026-12-22. Status: **live**, except what needs custom email sending.
 
 ## What was built
 
@@ -12,13 +12,13 @@ Date: 2026-12-22. Status: **built and tested locally, not live**.
 
 ## Acceptance
 
-| Requirement                      | Local result                          | Live result                     |
-| -------------------------------- | ------------------------------------- | ------------------------------- |
-| Register with email and password | Passed against a fake Supabase server | Not tested                      |
-| Google sign-in                   | Callback tests pass                   | Worked in Phase 1, not repeated |
-| Reset password                   | Passed against a fake Supabase server | Not tested                      |
-| Sign out and end sessions        | Passed, website and database tests    | Not tested                      |
-| No access to other users' data   | Passed in database tests              | Phase 1 rules only              |
+| Requirement                      | Local result                          | Live result                                  |
+| -------------------------------- | ------------------------------------- | -------------------------------------------- |
+| Register with email and password | Passed against a fake Supabase server | Not tested                                   |
+| Google sign-in                   | Callback tests pass                   | Worked in Phase 1, not repeated              |
+| Reset password                   | Passed against a fake Supabase server | Not tested                                   |
+| Sign out and end sessions        | Passed, website and database tests    | Not tested                                   |
+| No access to other users' data   | Passed in database tests              | Passed, 20 of 20 checks on the live database |
 
 ## Automatic update, tried on this Mac
 
@@ -33,13 +33,13 @@ Signed test builds 0.0.3 and 0.0.4 with their own identifier and data folder, ag
 | Version differs from the signed one | Refused, 0.0.3 kept                                  |
 | Update server not reachable         | "Could not check for updates", the app keeps working |
 
-## Before it goes live, in this order
+## Still needed from the project owner
 
-1. Set up custom SMTP in Supabase. Without it, emails only reach the project team, about two an hour, so the public cannot confirm an email or reset a password.
-2. In the Supabase email templates, use `/auth/confirm?token_hash={{ .TokenHash }}&type=email` (and `type=recovery`), so links also work in another browser. Turn on "Secure password change".
-3. Apply `20261223000000_sessions.sql` and run the live check.
-4. Deploy the website.
-5. Release desktop 0.0.3. People on 0.0.2 install it by hand once. Later versions arrive by themselves.
+1. Custom SMTP in Supabase. Without it, emails only reach the project team, about two an hour, so the public cannot confirm an email or reset a password. Google sign-in does not need it.
+2. After that, in the Supabase email templates, use `/auth/confirm?token_hash={{ .TokenHash }}&type=email` (and `type=recovery`), so links also work in another browser. Turn on "Secure password change".
+3. A backup of the update signing key.
+
+People on 0.0.2 install 0.0.3 by hand once. Later versions arrive by themselves.
 
 ## Releasing an update
 

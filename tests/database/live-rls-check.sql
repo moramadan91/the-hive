@@ -18,7 +18,7 @@ begin
   execute 'set local role authenticated';
   desk := public.register_device('a-desk', 'macos', key, '{}');
   insert into public.projects (user_id, display_name) values (a, 'a-project') returning id into proj;
-  perform set_config('request.jwt.claims', json_build_object('sub', a, 'session_id', s_desk, 'role', 'authenticated')::text, true);
+  perform set_config('request.jwt.claims', json_build_object('sub', a, 'session_id', s_phone, 'role', 'authenticated')::text, true);
   phone := public.register_device('a-phone', 'ios', key, '{}');
   perform set_config('request.jwt.claims', json_build_object('sub', b, 'session_id', s_b, 'role', 'authenticated')::text, true);
   desk_b := public.register_device('b-desk', 'macos', key, '{}');
