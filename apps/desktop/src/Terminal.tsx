@@ -6,6 +6,87 @@ import { call, type TerminalInfo, errorMessage } from "./api";
 import { Stage } from "./Stage";
 import type { Project } from "./types";
 
+export function XtermView({
+  terminalId,
+  theme,
+}: {
+  terminalId: string;
+  theme: "dark" | "light";
+}) {
+  const host = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!host.current) return;
+    const term = new XTerminal({
+      fontFamily: '"JetBrains Mono Variable", monospace',
+      fontSize: 12,
+      scrollback: 5000,
+      theme:
+        theme === "dark"
+          ? { background: "#15161d", foreground: "#f8f8fb", cursor: "#8ccbf2" }
+          : { background: "#ffffff", foreground: "#20212b", cursor: "#226f9f" },
+    });
+    const fit = new FitAddon();
+    term.loadAddon(fit);
+    term.open(host.current);
+    let live = true,
+      offset = 0,
+      catching = true;
+    const resize = () => {
+      if (!host.current) return;
+      fit.fit();
+      void call("terminal.resize", {
+        terminalId,
+        cols: term.cols,
+        rows: term.rows,
+      }).catch(() => {});
+    };
+    const observer = new ResizeObserver(resize);
+    observer.observe(host.current);
+    resize();
+    const input = term.onData((data) => {
+      void call("terminal.write", { terminalId, data }).catch(() => {});
+    });
+    const loop = async () => {
+      while (live) {
+        try {
+          const c = await call<{
+            data: string;
+            next: number;
+            truncated: boolean;
+            exited: boolean;
+            exit_code: number | null;
+          }>("terminal.read", { terminalId, after: offset, waitMs: 2000 });
+          if (!live) break;
+          offset = c.next;
+          if (c.data) {
+            if (catching && c.data.length < 131072) {
+              await new Promise<void>((r) => term.write(c.data, r));
+              catching = false;
+            } else term.write(c.data);
+          }
+          if (c.exited) break;
+        } catch {
+          if (live) await new Promise((r) => setTimeout(r, 1000));
+        }
+      }
+    };
+    void loop();
+    return () => {
+      live = false;
+      observer.disconnect();
+      input.dispose();
+      term.dispose();
+    };
+  }, [terminalId, theme]);
+  return (
+    <div
+      className="terminal-surface connect-terminal"
+      ref={host}
+      aria-label="Sign-in terminal"
+    />
+  );
+}
+
 export function TerminalPage({
   projects,
   theme,

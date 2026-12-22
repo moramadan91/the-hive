@@ -3,11 +3,15 @@ import { existsSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { delimiter } from "node:path";
-import { openTerminal, type Terminal } from "@the-hive/terminal";
+import {
+  executableInvocation,
+  openTerminal,
+  type Terminal,
+} from "@the-hive/terminal";
 import { userShell, fail } from "./common.ts";
 type Entry = {
   id: string;
-  project_id: string;
+  project_id: string | null;
   worktree_id: string | null;
   title: string;
   cwd: string;
@@ -16,11 +20,13 @@ type Entry = {
 export class Terminals {
   private items = new Map<string, Entry>();
   list() {
-    return [...this.items.values()].map(({ terminal, ...x }) => ({
-      ...x,
-      exited: terminal.exited,
-      exit_code: terminal.exitCode,
-    }));
+    return [...this.items.values()]
+      .filter((x) => x.project_id !== null)
+      .map(({ terminal, ...x }) => ({
+        ...x,
+        exited: terminal.exited,
+        exit_code: terminal.exitCode,
+      }));
   }
   hasProject(id: string) {
     this.dropExited();
@@ -98,6 +104,53 @@ export class Terminals {
       id: entry.id,
       project_id: entry.project_id,
       worktree_id: entry.worktree_id,
+      title: entry.title,
+      cwd: entry.cwd,
+      exited: false,
+      exit_code: null,
+    };
+  }
+  async openAgent(
+    agentId: string,
+    executable: string,
+    args: string[],
+    env: Record<string, string>,
+    cols: number,
+    rows: number,
+  ) {
+    this.dropExited();
+    if (
+      [...this.items.values()].some(
+        (x) =>
+          x.project_id === null &&
+          x.title === `Sign in: ${agentId}` &&
+          !x.terminal.exited,
+      )
+    )
+      throw fail("RUN_ACTIVE", "Sign-in terminal is already open");
+    const id = randomUUID();
+    const invocation = executableInvocation(executable, args);
+    const terminal = openTerminal({
+      shell: invocation.executable,
+      args: invocation.args,
+      cwd: homedir(),
+      env,
+      cols,
+      rows,
+    });
+    const entry = {
+      id,
+      project_id: null,
+      worktree_id: null,
+      title: `Sign in: ${agentId}`,
+      cwd: homedir(),
+      terminal,
+    };
+    this.items.set(id, entry);
+    return {
+      id,
+      project_id: null,
+      worktree_id: null,
       title: entry.title,
       cwd: entry.cwd,
       exited: false,

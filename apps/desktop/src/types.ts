@@ -24,9 +24,9 @@ export const descriptions: Record<string, string> = {
   Terminal: "Open a shell in a project folder.",
   "Git and Diff": "Review project changes and worktrees.",
   Preview: "This area will show project previews when it is built.",
-  "Agent Manager": "Check which agent programs are installed.",
+  "Agent Manager": "Connect and manage the agent programs on this computer.",
   "AI Providers and Model Router":
-    "This area will manage provider connections and model routing when it is built.",
+    "Manage the agents connected to this computer.",
   Usage: "This area will show usage records when it is built.",
   Integrations: "This area will manage integrations when it is built.",
   "Devices and Remote Access":

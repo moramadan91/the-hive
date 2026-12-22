@@ -1,10 +1,19 @@
 import { useEffect, useState } from "react";
 import { Stage } from "./Stage";
 import { call, errorMessage, type Agent } from "./api";
-export function Agents() {
+import { Connect } from "./Connect";
+export function Agents({
+  theme = "dark",
+  navigate,
+}: {
+  theme?: "dark" | "light";
+  navigate?: (area: string) => void;
+}) {
   const [agents, setAgents] = useState<Agent[]>([]),
     [error, setError] = useState(""),
-    [looking, setLooking] = useState(true);
+    [looking, setLooking] = useState(true),
+    [connect, setConnect] = useState<Agent | null>(null),
+    [confirm, setConfirm] = useState("");
   async function load() {
     setLooking(true);
     try {
@@ -18,12 +27,32 @@ export function Agents() {
   useEffect(() => {
     void load();
   }, []);
+  if (connect)
+    return (
+      <Connect
+        agent={connect}
+        theme={theme}
+        back={() => {
+          setConnect(null);
+          void load();
+        }}
+        tasks={() => navigate?.("Task Queue")}
+      />
+    );
+  const state = (s: Agent["state"]) =>
+    ({
+      not_installed: "Not installed",
+      not_supported: "Not supported yet",
+      not_connected: "Not connected",
+      connected: "Connected",
+      signed_out: "Signed out",
+    })[s];
   return (
     <Stage scene="Agent Manager">
       <h2>Agent Manager</h2>
       <p>
-        This only checks that the program is installed. Connecting accounts
-        comes in the next phase.
+        Connect the agents you already pay for. Each one uses your own account
+        on this computer.
       </p>
       {error && (
         <p role="alert" className="error">
@@ -33,10 +62,52 @@ export function Agents() {
       <div className="agent-list">
         {agents.map((a) => (
           <div className="agent-row" key={a.id}>
-            <i className={`dot${a.installed ? " good" : ""}`} />
+            <i
+              className={`dot${a.state === "connected" ? " good" : a.state === "signed_out" ? " bad" : ""}`}
+            />
             <b>{a.name}</b>
-            <span>{a.installed ? a.version || "Installed" : "Not found"}</span>
-            {a.installed && <code title={a.path || ""}>{a.path}</code>}
+            <span>{state(a.state)}</span>
+            <span>{a.version || ""}</span>
+            {a.state === "connected" ? (
+              <>
+                {confirm === a.id ? (
+                  <span className="confirm-inline" role="status">
+                    Disconnect {a.name}? You stay signed in to it on this
+                    computer.
+                    <button
+                      className="btn danger"
+                      onClick={() =>
+                        void call("agents.disconnect", { agentId: a.id })
+                          .then(() => {
+                            setConfirm("");
+                            void load();
+                          })
+                          .catch((e) => setError(errorMessage(e)))
+                      }
+                    >
+                      Disconnect
+                    </button>
+                    <button className="btn" onClick={() => setConfirm("")}>
+                      Keep
+                    </button>
+                  </span>
+                ) : (
+                  <button className="btn" onClick={() => setConfirm(a.id)}>
+                    Disconnect
+                  </button>
+                )}
+              </>
+            ) : a.state === "signed_out" ? (
+              <button className="btn" onClick={() => setConnect(a)}>
+                Sign in again
+              </button>
+            ) : (
+              a.supported && (
+                <button className="btn primary" onClick={() => setConnect(a)}>
+                  Connect
+                </button>
+              )
+            )}
           </div>
         ))}
       </div>

@@ -13,6 +13,7 @@ import { TerminalPage } from "./Terminal";
 import { Tasks } from "./Tasks";
 import { Changes } from "./Changes";
 import { Agents } from "./Agents";
+import { call, type Agent } from "./api";
 
 type Theme = "system" | "dark" | "light";
 type LogEvent = { time: string; text: string };
@@ -35,6 +36,7 @@ export function App() {
     [area, setArea] = useState("Command Center"),
     [pageProject, setPageProject] = useState<string | undefined>(),
     [pageTree, setPageTree] = useState<string | undefined>();
+  const [agents, setAgents] = useState<Agent[]>([]);
   const [projects, setProjects] = useState<Project[]>([]),
     [status, setStatus] = useState<Status>({
       state: "starting",
@@ -72,6 +74,9 @@ export function App() {
         invoke<Status>("runner_status"),
       ]);
       setProjects(list);
+      void call<Agent[]>("agents.list", { rescan: false })
+        .then(setAgents)
+        .catch(() => {});
       if (!loadedOnce.current)
         addLog(
           `Loaded ${list.length} ${list.length === 1 ? "project" : "projects"}`,
@@ -113,6 +118,12 @@ export function App() {
   useEffect(() => {
     if (tauri && status.state === "running") void refresh();
   }, [tauri, status.state]);
+  useEffect(() => {
+    if (tauri && area === "Command Center")
+      void call<Agent[]>("agents.list", { rescan: false })
+        .then(setAgents)
+        .catch(() => {});
+  }, [tauri, area]);
   useEffect(() => {
     if (tauri && status.state === "running")
       void import("./api").then(({ call }) =>
@@ -344,6 +355,7 @@ export function App() {
                   <div className="stage">
                     <Graph
                       projects={projects}
+                      agents={agents}
                       status={status.state}
                       onNavigate={navigate}
                       onAdd={openAdd}
@@ -505,7 +517,7 @@ export function App() {
                   initialTree={pageTree}
                 />
               ) : area === "Agent Manager" ? (
-                <Agents />
+                <Agents theme={resolvedTheme} navigate={navigate} />
               ) : area === "Account" ? (
                 <AccountPage account={account} run={runAccount} />
               ) : area === "Settings" ? (

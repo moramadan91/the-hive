@@ -69,6 +69,15 @@ await build({
   external: ["node-pty", "@napi-rs/keyring"],
   sourcemap: false,
 });
+await build({
+  entryPoints: [join(root, "packages/mcp/src/main.ts")],
+  outfile: join(out, "mcp.mjs"),
+  bundle: true,
+  platform: "node",
+  format: "esm",
+  target: "node26",
+  sourcemap: false,
+});
 const dbMigrations = join(root, "packages/database/migrations");
 const migrationTarget = join(tauri, "resources/migrations");
 rmSync(migrationTarget, { recursive: true, force: true });

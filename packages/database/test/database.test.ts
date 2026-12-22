@@ -11,7 +11,7 @@ import {
   markSent,
 } from "../src/index.ts";
 
-test("migrations create the phase one tables and validate checksums", () => {
+test("migrations create the current tables and validate checksums", () => {
   const dir = mkdtempSync(join(tmpdir(), "hive-db-"));
   const path = join(dir, "db.sqlite");
   try {
@@ -25,6 +25,7 @@ test("migrations create the phase one tables and validate checksums", () => {
           .all() as Array<{ name: string }>
       ).map((x) => x.name),
       [
+        "agent_connections",
         "audit_events",
         "outbox",
         "projects",

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { call, errorMessage, type Run } from "./api";
+import { call, errorMessage, type Agent, type Run } from "./api";
 import { Stage } from "./Stage";
 import type { Project } from "./types";
 const active = (s: string) =>
@@ -14,16 +14,13 @@ const names: Record<string, string> = {
   CANCELLED: "Stopped",
   BLOCKED: "Blocked",
 };
-const statusOf = (r: Run) =>
-  r.reason === "device_restarted"
-    ? "Stopped because The Hive closed"
-    : names[r.status];
-function elapsed(r: Run, now: number) {
-  if (!r.started_at) return "";
-  const end = r.ended_at ? Date.parse(r.ended_at) : now;
-  const s = Math.max(0, Math.floor((end - Date.parse(r.started_at)) / 1000));
-  return `${Math.floor(s / 60)}m ${s % 60}s`;
-}
+const failures: Record<string, string> = {
+  signed_out: "Signed out. Connect it again in Agent Manager.",
+  limit_reached: "The plan limit is reached.",
+  overloaded: "The provider is busy. Try again later.",
+  network: "No connection to the provider.",
+  other: "The agent stopped with an error. See the log.",
+};
 export function Tasks({
   projects,
   navigate,
@@ -31,130 +28,172 @@ export function Tasks({
   projects: Project[];
   navigate: (area: string, projectId?: string, worktreeId?: string) => void;
 }) {
-  const [runs, setRuns] = useState<Run[]>([]),
+  const [agents, setAgents] = useState<Agent[]>([]),
+    [runs, setRuns] = useState<Run[]>([]),
+    [mode, setMode] = useState<"agent" | "command">("command"),
     [selected, setSelected] = useState(""),
     [project, setProject] = useState(projects[0]?.id || ""),
     [command, setCommand] = useState(""),
-    [isolated, setIsolated] = useState(true),
+    [prompt, setPrompt] = useState(""),
+    [agentId, setAgentId] = useState(""),
+    [isolated, setIsolated] = useState(false),
+    [delegate, setDelegate] = useState(false),
     [log, setLog] = useState(""),
     [error, setError] = useState(""),
-    [actionError, setActionError] = useState<Record<string, string>>({}),
     [now, setNow] = useState(Date.now());
-  const p = projects.find((x) => x.id === project);
-  const fail = (action: string, e: unknown) =>
-    setActionError((old) => ({ ...old, [action]: errorMessage(e) }));
-  const succeed = (action: string) =>
-    setActionError((old) => ({ ...old, [action]: "" }));
+  const p = projects.find((x) => x.id === project),
+    connected = agents.filter((a) => a.state === "connected"),
+    agent = agents.find((a) => a.id === agentId);
   const logRef = useRef<HTMLPreElement>(null),
-    stickLog = useRef(true),
-    requestChain = useRef(Promise.resolve()),
-    mounted = useRef(true);
-  function serialized<T>(method: string, fields: Record<string, unknown>) {
-    const next = requestChain.current.then(() => call<T>(method, fields));
-    requestChain.current = next.then(
-      () => undefined,
-      () => undefined,
-    );
-    return next;
-  }
+    stick = useRef(true);
   async function refresh() {
     try {
-      const next = await serialized<Run[]>("runs.list", {});
-      if (mounted.current) setRuns(next);
+      setRuns(await call<Run[]>("runs.list", {}));
+      setAgents(await call<Agent[]>("agents.list", { rescan: false }));
     } catch (e) {
       setError(errorMessage(e));
     }
   }
   useEffect(() => {
-    mounted.current = true;
     void refresh();
-    const t = setInterval(() => void refresh(), 1000);
-    const clock = setInterval(() => setNow(Date.now()), 1000);
+    const t = setInterval(() => void refresh(), 1200),
+      n = setInterval(() => setNow(Date.now()), 1000);
     return () => {
       clearInterval(t);
-      clearInterval(clock);
-      mounted.current = false;
+      clearInterval(n);
     };
   }, []);
   useEffect(() => {
-    const run = runs.find((x) => x.id === selected);
-    if (!run) return;
-    let keep = true;
+    if (connected.length) {
+      setMode("agent");
+      setAgentId((v) =>
+        connected.some((a) => a.id === v) ? v : connected[0].id,
+      );
+    }
+  }, [connected.map((a) => a.id).join("|")]);
+  const run = runs.find((x) => x.id === selected);
+  useEffect(() => {
+    if (!run) {
+      setLog("");
+      return;
+    }
+    let live = true,
+      after = 0;
     setLog("");
-    let after = 0;
-    const target = run;
-    async function poll() {
-      while (keep) {
+    const poll = async () => {
+      while (live) {
         try {
-          const x = await serialized<{
-            data: string;
-            next: number;
-            size: number;
-          }>("runs.log", {
-            runId: target.id,
-            after,
-          });
-          if (!keep) break;
+          const x = await call<{ data: string; next: number; size: number }>(
+            "runs.log",
+            { runId: run.id, after },
+          );
+          if (!live) return;
           after = x.next;
-          setLog((old) => {
-            const next = old + x.data;
-            return next.length > 2 * 1024 * 1024
-              ? next.slice(-2 * 1024 * 1024)
-              : next;
-          });
-          if (!active(target.status) && after >= x.size) break;
-          if (after >= x.size) await new Promise((r) => setTimeout(r, 1000));
+          setLog((v) => v + x.data);
+          if (!active(run.status) && after >= x.size) return;
+          if (after >= x.size) await new Promise((r) => setTimeout(r, 800));
         } catch (e) {
           setError(errorMessage(e));
-          break;
+          return;
         }
       }
-    }
+    };
     void poll();
     return () => {
-      keep = false;
+      live = false;
     };
-  }, [selected, runs.find((x) => x.id === selected)?.status]);
+  }, [selected, run?.status]);
   useEffect(() => {
-    const el = logRef.current;
-    if (el && stickLog.current) el.scrollTop = el.scrollHeight;
+    if (logRef.current && stick.current)
+      logRef.current.scrollTop = logRef.current.scrollHeight;
   }, [log]);
-  async function start(cmd = command, action = "run") {
+  async function startAgent(r?: Run) {
+    const id = r?.agent_id || agentId,
+      task = r?.command || prompt;
     try {
-      const r = await call<Run>("runs.start", {
-        projectId: project,
-        command: cmd,
-        isolated,
+      const next = await call<Run>("tasks.start", {
+        projectId: r?.project_id || project,
+        agentId: id,
+        prompt: task,
+        access: r?.access || (isolated ? "edit" : "read"),
+        mayDelegate: r?.may_delegate ?? delegate,
       });
-      setRuns((old) => [r, ...old]);
-      setSelected(r.id);
-      setCommand("");
+      setRuns((v) => [next, ...v]);
+      setSelected(next.id);
+      setPrompt("");
       setError("");
-      succeed(action);
     } catch (e) {
-      fail(action, e);
+      setError(errorMessage(e));
     }
   }
-  const run = runs.find((x) => x.id === selected);
-  function report() {
-    if (!run) return;
-    const lines = clean(log).trimEnd().split("\n").slice(-200).join("\n");
-    void navigator.clipboard
-      .writeText(
-        `# Run report\n\n- Command: \`${run.command}\`\n- Project: ${projects.find((x) => x.id === run.project_id)?.name || run.project_id}\n- Status: ${statusOf(run)}\n- Created: ${run.created_at}\n- Started: ${run.started_at || "Not started"}\n- Ended: ${run.ended_at || "Still running"}\n- Exit code: ${run.exit_code ?? "—"}\n- Ran in: ${run.worktree_id ? "a separate copy" : "the project folder"}\n\n## Last log lines\n\n\`\`\`text\n${lines}\n\`\`\``,
-      )
-      .then(() => succeed("detail"))
-      .catch((e) => fail("detail", e));
+  async function startCommand() {
+    try {
+      const next = await call<Run>("runs.start", {
+        projectId: project,
+        command,
+        isolated,
+      });
+      setRuns((v) => [next, ...v]);
+      setSelected(next.id);
+      setCommand("");
+    } catch (e) {
+      setError(errorMessage(e));
+    }
   }
+  function elapsed(r: Run) {
+    if (!r.started_at) return "";
+    return `${Math.floor((now - Date.parse(r.started_at)) / 60000)}m`;
+  }
+  const rowRun = (r: Run) => {
+    const lead = r.parent_run_id
+      ? runs.find((v) => v.id === r.parent_run_id)
+      : null;
+    return (
+      <button
+        key={r.id}
+        className={lead ? "worker-row" : ""}
+        aria-pressed={selected === r.id}
+        onClick={() => setSelected(r.id)}
+      >
+        <i
+          className={`dot ${active(r.status) ? "busy" : r.status === "COMPLETED" ? "good" : r.status === "FAILED" ? "bad" : ""}`}
+        />
+        <b>{agents.find((a) => a.id === r.agent_id)?.name || "Command"}</b>
+        <code>{r.command.split("\n")[0]}</code>
+        <time>{elapsed(r)}</time>
+        <span>{names[r.status] || r.status}</span>
+      </button>
+    );
+  };
   return (
     <div className="area-page wide">
       <form
         className="task-form pane"
         onSubmit={(e) => {
           e.preventDefault();
-          void start();
+          if (mode === "agent") void startAgent();
+          else void startCommand();
         }}
       >
+        <fieldset className="mode-switch">
+          <legend className="sr-only">Run mode</legend>
+          <label>
+            <input
+              type="radio"
+              checked={mode === "agent"}
+              onChange={() => setMode("agent")}
+            />
+            Ask an agent
+          </label>
+          <label>
+            <input
+              type="radio"
+              checked={mode === "command"}
+              onChange={() => setMode("command")}
+            />
+            Run a command
+          </label>
+        </fieldset>
         <label>
           Project
           <select
@@ -173,43 +212,112 @@ export function Tasks({
             ))}
           </select>
         </label>
-        <label className="grow">
-          Command
-          <input
-            className="field mono"
-            value={command}
-            onChange={(e) => setCommand(e.target.value)}
-            placeholder="npm test"
-            required
-          />
-        </label>
-        <button className="btn primary" disabled={!p || !command.trim()}>
-          Run
-        </button>
-        <div className="task-copy">
-          <label className="check-line">
-            <input
-              type="checkbox"
-              checked={isolated}
-              disabled={!p?.git}
-              onChange={(e) => setIsolated(e.target.checked)}
-            />
-            Run in a separate copy
-          </label>
-          <p className="muted">
-            {!p
-              ? "Add a project first."
-              : !p.git
-                ? "This project has no Git repository, so it cannot use a separate copy."
-                : isolated
-                  ? "A Git worktree keeps your folder untouched. Uncommitted changes are not in the copy."
-                  : "The command runs in your project folder and can change your files."}
-          </p>
-        </div>
-        {actionError.run && (
-          <p role="alert" className="error">
-            {actionError.run}
-          </p>
+        {mode === "agent" ? (
+          <>
+            {connected.length === 0 ? (
+              <p>
+                No agents connected.{" "}
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => navigate("Agent Manager")}
+                >
+                  Go to Agent Manager
+                </button>
+              </p>
+            ) : (
+              <>
+                <label>
+                  Agent
+                  <select
+                    value={agentId}
+                    onChange={(e) => setAgentId(e.target.value)}
+                  >
+                    {connected.map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {a.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="grow">
+                  Task
+                  <textarea
+                    className="field task-prompt"
+                    value={prompt}
+                    onChange={(e) => setPrompt(e.target.value)}
+                    placeholder="Describe the task"
+                    required
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+                        e.preventDefault();
+                        if (prompt.trim()) void startAgent();
+                      }
+                    }}
+                  />
+                </label>
+                <button
+                  className="btn primary"
+                  disabled={!p || !agent || !prompt.trim()}
+                >
+                  Start task
+                </button>
+                <div className="task-copy">
+                  <label className="check-line">
+                    <input
+                      type="checkbox"
+                      checked={isolated}
+                      disabled={!p?.git}
+                      onChange={(e) => setIsolated(e.target.checked)}
+                    />
+                    May change files, in a separate copy
+                  </label>
+                  {agent?.id.toLowerCase().includes("claude") &&
+                    connected.some((a) => a.id !== agentId) && (
+                      <label className="check-line">
+                        <input
+                          type="checkbox"
+                          checked={delegate}
+                          onChange={(e) => setDelegate(e.target.checked)}
+                        />
+                        May hand work to your other agents
+                      </label>
+                    )}
+                  {!p?.git && (
+                    <span className="muted">
+                      A Git repository with a commit is needed to allow file
+                      changes.
+                    </span>
+                  )}
+                </div>
+              </>
+            )}
+          </>
+        ) : (
+          <>
+            <label className="grow">
+              Command
+              <input
+                className="field mono"
+                value={command}
+                onChange={(e) => setCommand(e.target.value)}
+                placeholder="npm test"
+                required
+              />
+            </label>
+            <button className="btn primary" disabled={!p || !command.trim()}>
+              Run
+            </button>
+            <label className="check-line">
+              <input
+                type="checkbox"
+                checked={isolated}
+                disabled={!p?.git}
+                onChange={(e) => setIsolated(e.target.checked)}
+              />
+              Run in a separate copy
+            </label>
+          </>
         )}
       </form>
       {error && (
@@ -225,51 +333,55 @@ export function Tasks({
       ) : (
         <div className="split">
           <div className="rows pane" aria-label="Runs">
-            {runs.map((r) => (
-              <button
-                aria-pressed={selected === r.id}
-                key={r.id}
-                onClick={() => setSelected(r.id)}
-              >
-                <i
-                  className={`dot ${active(r.status) ? "busy" : r.status === "COMPLETED" ? "good" : r.status === "FAILED" ? "bad" : ""}`}
-                />
-                <code>{r.command}</code>
-                <time>{elapsed(r, now)}</time>
-                <span>
-                  {statusOf(r)}
-                  {r.exit_code ? `, exit ${r.exit_code}` : ""}
-                </span>
-                <span>{projects.find((x) => x.id === r.project_id)?.name}</span>
-              </button>
-            ))}
+            {runs
+              .filter((r) => !r.parent_run_id)
+              .map((r) => (
+                <>
+                  {rowRun(r)}
+                  {runs.filter((w) => w.parent_run_id === r.id).map(rowRun)}
+                </>
+              ))}
           </div>
           {run ? (
             <section className="run-detail">
+              {run.summary && (
+                <section className="run-summary">
+                  <h3>Summary</h3>
+                  <p>{run.summary}</p>
+                </section>
+              )}
+              {run.input_tokens != null && (
+                <p className="muted">
+                  Seen by The Hive · {run.input_tokens.toLocaleString()} tokens
+                  in, {run.output_tokens?.toLocaleString() || "0"} out
+                </p>
+              )}
+              {run.failure && (
+                <p className="error">
+                  {failures[run.failure] || failures.other}
+                </p>
+              )}
               <div className="actions">
                 {active(run.status) && (
                   <button
                     className="btn danger"
                     onClick={() =>
-                      void call<Run>("runs.cancel", { runId: run.id })
-                        .then(() => {
-                          succeed("detail");
-                          return refresh();
-                        })
-                        .catch((e) => fail("detail", e))
+                      void call("runs.cancel", { runId: run.id }).then(refresh)
                     }
                   >
                     Stop
                   </button>
                 )}
-                {!run.command_redacted && (
-                  <button
-                    className="btn"
-                    onClick={() => void start(run.command, "detail")}
-                  >
-                    Run again
-                  </button>
-                )}
+                {run.agent_id &&
+                  !run.parent_run_id &&
+                  !run.command_redacted && (
+                    <button
+                      className="btn"
+                      onClick={() => void startAgent(run)}
+                    >
+                      Run again
+                    </button>
+                  )}
                 {run.worktree_id && (
                   <button
                     className="btn"
@@ -284,36 +396,13 @@ export function Tasks({
                     View changes
                   </button>
                 )}
-                <button className="btn" onClick={report}>
-                  Copy report
+                <button
+                  className="btn"
+                  onClick={() => void navigator.clipboard.writeText(clean(log))}
+                >
+                  Copy log
                 </button>
-                {!active(run.status) && (
-                  <button
-                    className="btn quiet"
-                    onClick={() =>
-                      void call("runs.remove", { runId: run.id })
-                        .then(() => {
-                          succeed("detail");
-                          return refresh();
-                        })
-                        .catch((e) => fail("detail", e))
-                    }
-                  >
-                    Delete
-                  </button>
-                )}
               </div>
-              {run.command_redacted && (
-                <p className="muted">
-                  Run again is off because the command held a secret, which is
-                  not saved.
-                </p>
-              )}
-              {actionError.detail && (
-                <p role="alert" className="error">
-                  {actionError.detail}
-                </p>
-              )}
               <pre
                 className="run-log mono"
                 ref={logRef}
@@ -322,7 +411,7 @@ export function Tasks({
                 tabIndex={0}
                 onScroll={(e) => {
                   const el = e.currentTarget;
-                  stickLog.current =
+                  stick.current =
                     el.scrollHeight - el.scrollTop - el.clientHeight < 24;
                 }}
               >

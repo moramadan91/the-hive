@@ -1,6 +1,6 @@
 import { mockIPC } from "@tauri-apps/api/mocks";
 import type { Project } from "./types";
-import type { Run, Worktree, TerminalInfo } from "./api";
+import type { Run, Worktree, TerminalInfo, Agent } from "./api";
 // The tour on the website starts with an empty window.
 const empty = location.pathname.endsWith("tour.html");
 let projects: Project[] = [
@@ -38,6 +38,14 @@ let runs: Run[] = [
     ended_at: null,
     log_size: 88,
     log_truncated: false,
+    agent_id: null,
+    access: null,
+    parent_run_id: null,
+    summary: null,
+    failure: null,
+    input_tokens: null,
+    output_tokens: null,
+    may_delegate: false,
   },
   {
     id: "r2",
@@ -54,6 +62,14 @@ let runs: Run[] = [
     ended_at: new Date(Date.now() - 3400000).toISOString(),
     log_size: 40,
     log_truncated: false,
+    agent_id: null,
+    access: null,
+    parent_run_id: null,
+    summary: null,
+    failure: null,
+    input_tokens: null,
+    output_tokens: null,
+    may_delegate: false,
   },
   {
     id: "r3",
@@ -70,6 +86,14 @@ let runs: Run[] = [
     ended_at: new Date(Date.now() - 7000000).toISOString(),
     log_size: 62,
     log_truncated: false,
+    agent_id: null,
+    access: null,
+    parent_run_id: null,
+    summary: null,
+    failure: null,
+    input_tokens: null,
+    output_tokens: null,
+    may_delegate: false,
   },
 ];
 if (empty) runs = [];
@@ -268,12 +292,29 @@ mockIPC(async (cmd, payload) => {
       ended_at: null,
       log_size: 0,
       log_truncated: false,
+      agent_id: null,
+      access: null,
+      parent_run_id: null,
+      summary: null,
+      failure: null,
+      input_tokens: null,
+      output_tokens: null,
+      may_delegate: false,
     };
     runs.unshift(r);
     return r;
   }
   if (method === "runs.log") {
     const run = runs.find((x) => x.id === fields.runId);
+    const agentText = (globalThis as any).__agentLogs?.[String(fields.runId)];
+    if (agentText) {
+      const after = Number(fields.after) || 0;
+      return {
+        data: agentText.slice(after),
+        next: agentText.length,
+        size: agentText.length,
+      };
+    }
     const text = run ? logOf(run) : "";
     return {
       data: text.slice(Number(fields.after) || 0),
@@ -308,33 +349,188 @@ mockIPC(async (cmd, payload) => {
           code: "WORKTREE_HAS_WORK",
           message: "This worktree has changes.",
         });
-  if (method === "agents.list")
-    return [
-      {
-        id: "claude",
-        name: "Claude Code",
-        installed: true,
-        path: "/opt/homebrew/bin/claude",
-        version: "2.1.2",
-        problem: null,
-      },
-      {
-        id: "codex",
-        name: "Codex CLI",
-        installed: true,
-        path: "/opt/homebrew/bin/codex",
-        version: "0.171.0",
-        problem: null,
-      },
-      {
-        id: "opencode",
-        name: "OpenCode",
-        installed: false,
-        path: null,
-        version: null,
-        problem: null,
-      },
-    ];
+  const agentRows = [
+    {
+      id: "codex",
+      name: "Codex CLI",
+      installed: true,
+      path: "/opt/homebrew/bin/codex",
+      version: "0.171.0",
+      supported: true,
+      state: "not_connected",
+      install_command: null,
+      connected_at: null,
+      problem: null,
+    },
+    {
+      id: "claude",
+      name: "Claude Code",
+      installed: true,
+      path: "/opt/homebrew/bin/claude",
+      version: "2.1.330",
+      supported: true,
+      state: "not_connected",
+      install_command: null,
+      connected_at: null,
+      problem: null,
+    },
+    {
+      id: "gemini",
+      name: "Gemini CLI",
+      installed: false,
+      path: null,
+      version: null,
+      supported: false,
+      state: "not_installed",
+      install_command: "npm install -g @google/gemini-cli",
+      connected_at: null,
+      problem: null,
+    },
+    {
+      id: "antigravity",
+      name: "Antigravity",
+      installed: false,
+      path: null,
+      version: null,
+      supported: false,
+      state: "not_installed",
+      install_command: null,
+      connected_at: null,
+      problem: null,
+    },
+    {
+      id: "opencode",
+      name: "OpenCode",
+      installed: true,
+      path: "/opt/homebrew/bin/opencode",
+      version: "1.0.0",
+      supported: false,
+      state: "not_supported",
+      install_command: null,
+      connected_at: null,
+      problem: null,
+    },
+    {
+      id: "muse",
+      name: "Muse Code",
+      installed: true,
+      path: "/opt/homebrew/bin/muse",
+      version: "1.0.0",
+      supported: false,
+      state: "not_supported",
+      install_command: null,
+      connected_at: null,
+      problem: null,
+    },
+  ] as Agent[];
+  const signed: Record<string, number> =
+    (globalThis as any).__previewSigned ||
+    ((globalThis as any).__previewSigned = {});
+  const tests: Record<string, { at: number; agent: string }> =
+    (globalThis as any).__previewTests ||
+    ((globalThis as any).__previewTests = {});
+  if (method === "agents.list") return agentRows;
+  if (method === "agents.check") {
+    const id = String(fields.agentId);
+    return {
+      installed: agentRows.find((a) => a.id === id)?.installed || false,
+      signed_in: !!signed[id],
+    };
+  }
+  if (method === "agents.sign_in") {
+    const id = String(fields.agentId),
+      t = {
+        id: `sign-${Date.now()}`,
+        project_id: null,
+        worktree_id: null,
+        title: "Sign in",
+        cwd: "/Users/sara",
+        exited: false,
+        exit_code: null,
+      };
+    terms.push(t as any);
+    terminalOutput[t.id] =
+      "Starting sign-in…\r\nComplete sign-in in the provider program.\r\n";
+    signed[id] = 0;
+    setTimeout(() => {
+      signed[id] = 1;
+    }, 3000);
+    return t;
+  }
+  if (method === "agents.test") {
+    const id = `test-${Date.now()}`;
+    tests[id] = { at: Date.now(), agent: String(fields.agentId) };
+    return { testId: id };
+  }
+  if (method === "agents.test_result") {
+    const t = tests[String(fields.testId)];
+    return {
+      done: !!t && Date.now() - t.at > 2000,
+      ok: true,
+      text: "The agent is ready.",
+      failure: null,
+    };
+  }
+  if (method === "agents.connect") {
+    const a = agentRows.find((a) => a.id === fields.agentId)!;
+    a.state = "connected";
+    a.connected_at = new Date().toISOString();
+    return a;
+  }
+  if (method === "agents.disconnect") {
+    const a = agentRows.find((a) => a.id === fields.agentId)!;
+    a.state = "not_connected";
+    a.connected_at = null;
+    return a;
+  }
+  if (method === "tasks.start") {
+    const id = `agent-${Date.now()}`,
+      other = agentRows.find(
+        (a) => a.id !== fields.agentId && a.state === "connected",
+      );
+    const r: Run = {
+      id,
+      project_id: String(fields.projectId),
+      worktree_id: fields.access === "edit" ? `w${id}` : null,
+      command: String(fields.prompt),
+      command_redacted: false,
+      cwd: "/Users/sara/storefront",
+      status: "COMPLETED",
+      reason: null,
+      exit_code: 0,
+      created_at: new Date().toISOString(),
+      started_at: new Date().toISOString(),
+      ended_at: new Date().toISOString(),
+      log_size: 90,
+      log_truncated: false,
+      agent_id: String(fields.agentId),
+      access: fields.access as "read" | "edit",
+      parent_run_id: null,
+      summary: "Reviewed the project and completed the requested task.",
+      failure: null,
+      input_tokens: 1245,
+      output_tokens: 678,
+      may_delegate: !!fields.mayDelegate,
+    };
+    runs.unshift(r);
+    const text = `I’ll inspect the project and work through: ${r.command.split("\n")[0]}\n[tool] Read project files\nThe task is complete.\n`;
+    answers[id] = text;
+    (globalThis as any).__agentLogs ??= {};
+    (globalThis as any).__agentLogs[id] = text;
+    if (fields.mayDelegate && other) {
+      const w = {
+        ...r,
+        id: `worker-${Date.now()}`,
+        agent_id: other.id,
+        parent_run_id: id,
+        command: "Review the implementation",
+        may_delegate: false,
+      };
+      runs.splice(1, 0, w);
+      (globalThis as any).__agentLogs[w.id] = "Reviewed the implementation.\n";
+    }
+    return r;
+  }
   if (method === "settings.get")
     return {
       retention_days: 30,

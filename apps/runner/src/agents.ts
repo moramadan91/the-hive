@@ -3,7 +3,7 @@ import { randomBytes } from "node:crypto";
 import { existsSync, realpathSync, statSync } from "node:fs";
 import { delimiter, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { homedir } from "node:os";
-import { buildEnv } from "@the-hive/terminal";
+import { buildEnv, executableInvocation } from "@the-hive/terminal";
 import { userShell } from "./common.ts";
 
 export type AgentInfo = {
@@ -145,18 +145,15 @@ function version(
   env: Record<string, string>,
 ): Promise<{ version: string | null; problem: string | null }> {
   return new Promise((resolveVersion) => {
-    const batch = process.platform === "win32" && /\.(cmd|bat)$/i.test(exe);
-    const cmd = batch
-      ? (process.env.ComSpec ??
-        join(process.env.SystemRoot ?? "C:\\Windows", "System32", "cmd.exe"))
-      : exe;
-    const args = batch ? cmdVersionArgs(exe) : ["--version"];
-    const child = spawn(cmd, args, {
+    const invocation = executableInvocation(exe, ["--version"]);
+    const child = spawn(invocation.executable, invocation.args, {
       cwd: homedir(),
       env,
       stdio: ["ignore", "pipe", "ignore"],
       windowsHide: true,
-      ...(batch ? { windowsVerbatimArguments: true } : {}),
+      ...(invocation.windowsVerbatimArguments
+        ? { windowsVerbatimArguments: true }
+        : {}),
       ...(process.platform === "win32" ? {} : { detached: true }),
     });
     let out = "",

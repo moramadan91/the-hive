@@ -139,6 +139,25 @@ export type ManagedProcess = {
   done: Promise<ProcessOutcome>;
 };
 const win = process.platform === "win32";
+export function executableInvocation(executable: string, args: string[]) {
+  const batch = win && /\.(cmd|bat)$/i.test(executable);
+  if (batch && args.some((arg) => /["%\r\n]/.test(arg)))
+    throw new Error("Unsafe argument for Windows command wrapper");
+  return batch
+    ? {
+        executable:
+          process.env.ComSpec ??
+          `${process.env.SystemRoot ?? "C:\\Windows"}\\System32\\cmd.exe`,
+        args: [
+          "/d",
+          "/s",
+          "/c",
+          `\"\"${executable}\" ${args.map((arg) => (/[ &|<>()^]/.test(arg) ? `\"${arg}\"` : arg)).join(" ")}\"`,
+        ],
+        windowsVerbatimArguments: true,
+      }
+    : { executable, args, windowsVerbatimArguments: false };
+}
 const psPath = () =>
   `${process.env.SystemRoot ?? "C:\\Windows"}\\System32\\WindowsPowerShell\\v1.0\\powershell.exe`;
 async function readStart(pid: number): Promise<string | null> {
@@ -181,21 +200,24 @@ export function startProcess(options: {
   args: string[];
   cwd: string;
   env: Record<string, string>;
+  stdin?: string;
   windowsVerbatimArguments?: boolean;
   timeLimitMs: number;
   silenceLimitMs: number;
-  onOutput(text: string): void;
+  onOutput(text: string, stream: "stdout" | "stderr"): void;
 }): ManagedProcess {
   let child: ChildProcess;
   try {
-    child = spawn(options.executable, options.args, {
+    const invocation = executableInvocation(options.executable, options.args);
+    child = spawn(invocation.executable, invocation.args, {
       cwd: options.cwd,
       env: options.env,
       shell: false,
-      stdio: ["ignore", "pipe", "pipe"],
+      stdio: [options.stdin === undefined ? "ignore" : "pipe", "pipe", "pipe"],
       detached: !win,
       windowsHide: true,
-      windowsVerbatimArguments: options.windowsVerbatimArguments,
+      windowsVerbatimArguments:
+        invocation.windowsVerbatimArguments || options.windowsVerbatimArguments,
     });
   } catch {
     return {
@@ -211,6 +233,10 @@ export function startProcess(options: {
   }
   // Without a listener a failed start would crash the runner.
   child.on("error", () => {});
+  if (options.stdin !== undefined && child.stdin) {
+    child.stdin.on("error", () => {});
+    child.stdin.end(options.stdin);
+  }
   if (!child.pid)
     return {
       pid: null,
@@ -271,15 +297,20 @@ export function startProcess(options: {
       clearInterval(groupTimer);
       resolve({ exit_code: exitCode, signal, reason });
     };
-    const deliver = (text: string) => {
+    const deliver = (text: string, stream: "stdout" | "stderr") => {
       if (!text) return;
-      options.onOutput(text);
+      options.onOutput(text, stream);
       resetSilence();
     };
-    for (const stream of [child.stdout, child.stderr]) {
+    for (const [stream, name] of [
+      [child.stdout, "stdout"],
+      [child.stderr, "stderr"],
+    ] as const) {
       const decoder = new StringDecoder("utf8");
-      stream?.on("data", (chunk: Buffer) => deliver(decoder.write(chunk)));
-      stream?.on("end", () => deliver(decoder.end()));
+      stream?.on("data", (chunk: Buffer) =>
+        deliver(decoder.write(chunk), name),
+      );
+      stream?.on("end", () => deliver(decoder.end(), name));
       stream?.on("error", () => {});
     }
     child.on("exit", (code, sig) => {

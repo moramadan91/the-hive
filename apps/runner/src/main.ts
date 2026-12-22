@@ -10,7 +10,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { homedir, hostname } from "node:os";
-import { isAbsolute, join, parse, resolve } from "node:path";
+import { delimiter, isAbsolute, join, parse, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { openDatabase } from "@the-hive/database";
 import { PROTOCOL_VERSION } from "@the-hive/api-contracts";
@@ -24,6 +24,7 @@ import {
 } from "./agents.ts";
 import { Terminals } from "./terminals.ts";
 import { Runs } from "./runs.ts";
+import { Connections } from "./connections.ts";
 import { gitFor, gitView, removeWorktree } from "./workspaces.ts";
 import { getSettings, setSettings } from "./settings.ts";
 import { buildEnv } from "@the-hive/terminal";
@@ -131,10 +132,35 @@ const account = createAccount({
   platform: process.platform === "win32" ? "windows" : "macos",
 });
 const started = Date.now();
-const userPath = buildPath();
+const agentPath = option("--agent-path");
+const userPath = buildPath().then((path) =>
+  agentPath ? `${resolve(agentPath)}${delimiter}${path}` : path,
+);
 const terminals = new Terminals();
 const agentCache: { value: AgentInfo[] | null } = { value: null };
 const buildEnvironment = async () => buildEnv(process.env, await userPath);
+const connections = new Connections({
+  db,
+  getAgents: async (rescan) =>
+    listAgents(
+      await userPath,
+      process.env,
+      (
+        db.prepare("SELECT root_path FROM projects").all() as Array<{
+          root_path: string;
+        }>
+      ).map((x) => x.root_path),
+      (
+        db.prepare("SELECT path FROM worktrees").all() as Array<{
+          path: string;
+        }>
+      ).map((x) => x.path),
+      rescan,
+      agentCache,
+    ),
+  env: buildEnvironment,
+  terminals,
+});
 let gitCache: { path: string; promise: Promise<Git | null> } | undefined;
 const getGit = async (): Promise<Git | null> => {
   const path = await userPath;
@@ -209,7 +235,11 @@ async function shutdown(): Promise<void> {
   shuttingDown = true;
   shutdownPromise = (async () => {
     await Promise.race([
-      Promise.allSettled([runs.shutdown(), terminals.closeAll()]),
+      Promise.allSettled([
+        runs.shutdown(),
+        connections.shutdown(),
+        terminals.closeAll(),
+      ]),
       new Promise<void>((resolveTurn) => setTimeout(resolveTurn, 6400)),
     ]);
     account.close();
@@ -444,23 +474,19 @@ async function handle(socket: Socket, request: Request): Promise<unknown> {
     runs.settingsChanged();
     return settings;
   }
-  if (request.method === "agents.list")
-    return listAgents(
-      await userPath,
-      process.env,
-      (
-        db.prepare("SELECT root_path FROM projects").all() as Array<{
-          root_path: string;
-        }>
-      ).map((x) => x.root_path),
-      (
-        db.prepare("SELECT path FROM worktrees").all() as Array<{
-          path: string;
-        }>
-      ).map((x) => x.path),
-      request.rescan,
-      agentCache,
-    );
+  if (request.method === "agents.list") return connections.list(request.rescan);
+  if (request.method === "agents.check")
+    return connections.check(request.agentId);
+  if (request.method === "agents.sign_in")
+    return connections.signIn(request.agentId, request.cols, request.rows);
+  if (request.method === "agents.test")
+    return connections.test(request.agentId);
+  if (request.method === "agents.test_result")
+    return connections.testResult(request.testId);
+  if (request.method === "agents.connect")
+    return connections.connect(request.agentId, request.acknowledged);
+  if (request.method === "agents.disconnect")
+    return connections.disconnect(request.agentId);
   if (request.method === "git.status" || request.method === "git.diff") {
     const git = await getGit();
     if (!git)
@@ -618,6 +644,11 @@ function serve(socket: Socket): void {
         "INVALID_PATH",
         "DUPLICATE_PROJECT",
         "NOT_FOUND",
+        "NOT_CONNECTED",
+        "NOT_SUPPORTED",
+        "NOT_INSTALLED",
+        "ACK_REQUIRED",
+        "SIGNED_OUT",
         "NOT_GIT",
         "LIMIT_REACHED",
         "PROJECT_IN_USE",

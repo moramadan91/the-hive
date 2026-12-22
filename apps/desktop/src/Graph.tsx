@@ -1,5 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Project } from "./types";
+import type { Agent } from "./api";
 import { Icon, Mark } from "./icons";
 import { paintDots } from "./Dots";
 import { linkPath } from "@the-hive/ui/link.ts";
@@ -36,6 +37,7 @@ const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 function layout(
   size: { w: number; h: number },
   projects: Project[],
+  agents: Agent[],
   status: string,
   open: (area: string) => void,
   onAdd: () => void,
@@ -108,27 +110,31 @@ function layout(
       linked: running,
       open: () => open("Settings"),
     },
-    ...["Lead", "Worker", "Reviewer"].map((label, i): Node => ({
-      id: label,
-      kind: "agent",
-      label,
-      sub: "Not connected",
-      x: Math.max(30, hub.x - 285 * k),
-      y: hub.y + (i * 66 - 104) * k,
-      r: 11 * k,
-      open: () => open("AI Providers and Model Router"),
-    })),
+    ...agents
+      .filter((a) => a.state === "connected")
+      .map((a, i): Node => ({
+        id: `agent:${a.id}`,
+        kind: "agent",
+        label: a.name,
+        sub: "Connected",
+        x: Math.max(30, hub.x - 285 * k),
+        y: hub.y + (i * 66 - 104) * k,
+        r: 11 * k,
+        open: () => open("Agent Manager"),
+      })),
     ...right,
   ];
 }
 
 export function Graph({
   projects,
+  agents,
   status,
   onNavigate,
   onAdd,
 }: {
   projects: Project[];
+  agents: Agent[];
   status: string;
   onNavigate: (area: string) => void;
   onAdd: () => void;
@@ -148,7 +154,9 @@ export function Graph({
   const frame = useRef(0);
   const live = useRef({ nodes: [] as Node[], leaving, paused });
 
-  const nodes = size.w ? layout(size, projects, status, onNavigate, onAdd) : [];
+  const nodes = size.w
+    ? layout(size, projects, agents, status, onNavigate, onAdd)
+    : [];
   const previous = useRef<Node[]>([]);
   const ids = nodes.map((n) => n.id).join("|");
   const drawn = [...nodes, ...leaving.filter((n) => !ids.includes(n.id))];

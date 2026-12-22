@@ -54,6 +54,27 @@ test("managed process returns output and exit code", async () => {
   );
 });
 
+test("managed process writes provided stdin", async () => {
+  let output = "";
+  const proc = startProcess({
+    executable: process.execPath,
+    args: [
+      "-e",
+      "process.stdin.setEncoding('utf8');process.stdin.on('data',d=>process.stdout.write(d))",
+    ],
+    cwd: process.cwd(),
+    env: process.env as Record<string, string>,
+    stdin: "stdin payload",
+    timeLimitMs: 5000,
+    silenceLimitMs: 5000,
+    onOutput: (s, stream) => {
+      if (stream === "stdout") output += s;
+    },
+  });
+  assert.equal((await proc.done).exit_code, 0);
+  assert.equal(output, "stdin payload");
+});
+
 test("cancel and time limits stop processes; environment is allow listed", async () => {
   const child = startProcess({
     executable: process.execPath,

@@ -23,6 +23,14 @@ export type Run = {
   ended_at: string | null;
   log_size: number;
   log_truncated: boolean;
+  agent_id: string | null;
+  access: "read" | "edit" | null;
+  parent_run_id: string | null;
+  summary: string | null;
+  failure: string | null;
+  input_tokens: number | null;
+  output_tokens: number | null;
+  may_delegate: boolean;
 };
 export type Worktree = {
   id: string;
@@ -55,6 +63,15 @@ export type Agent = {
   path: string | null;
   version: string | null;
   problem: string | null;
+  supported: boolean;
+  state:
+    | "not_installed"
+    | "not_supported"
+    | "not_connected"
+    | "connected"
+    | "signed_out";
+  install_command: string | null;
+  connected_at: string | null;
 };
 export type Settings = {
   retention_days: number | null;
