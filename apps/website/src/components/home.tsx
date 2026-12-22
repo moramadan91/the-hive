@@ -393,14 +393,18 @@ export function Home() {
                 <li>Adding projects and seeing them in the Command Center</li>
                 <li>Running commands, with logs, in a separate Git copy</li>
                 <li>A terminal in every project, and changes line by line</li>
-                <li>Finding the agent programs you already have</li>
+                <li>
+                  Connecting Codex CLI and Claude Code with your own account
+                </li>
+                <li>Giving an agent a task, with its answer and log</li>
                 <li>A Windows version, tried on test machines only</li>
               </ul>
             </div>
             <div className="later">
               <h3>Still being built</h3>
               <ul>
-                <li>Connecting AI agents and giving them tasks</li>
+                <li>One agent that plans the work and shares it out</li>
+                <li>More agent programs</li>
                 <li>Previews of your running project</li>
                 <li>A first stable release</li>
               </ul>
