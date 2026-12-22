@@ -3,7 +3,7 @@ import qrcode from "qrcode-generator";
 import { Stage } from "./Stage";
 import { call, errorMessage, type RemoteStatus } from "./api";
 
-export const PHONE_APP_READY = false;
+export const PHONE_APP_READY = true;
 const preview =
   (window as Window & { __HIVE_PREVIEW__?: boolean }).__HIVE_PREVIEW__ === true;
 const platform = (value: "ios" | "android") =>
