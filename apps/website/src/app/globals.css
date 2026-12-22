@@ -466,53 +466,64 @@ dd {
   pointer-events: none;
 }
 .hero {
-  position: relative;
-  z-index: 2;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 48px;
-  min-height: clamp(560px, 84svh, 800px);
-  padding: 88px 0 40px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 32px;
+  min-height: max(100svh, 640px);
+  padding: clamp(88px, 13svh, 136px) max(24px, (100% - 1240px) / 2) 40px;
 }
-.pitch {
-  align-self: center;
+/* The canvas lies over these two headlines, so the glass can bend them. */
+.hero h1,
+.finale h2 {
+  width: fit-content;
+  font-weight: 600;
+  line-height: 0.94;
+  letter-spacing: -0.055em;
 }
 .hero h1 {
-  max-width: 12em;
-  font-size: clamp(40px, 4.8vw, 68px);
-  line-height: 1.04;
-  letter-spacing: -0.03em;
+  margin-left: -0.05em;
+  font-size: min(11.6vw, 24svh, 160px);
+}
+[data-line] {
+  display: block;
+  width: fit-content;
+  overflow: clip;
+  overflow-clip-margin: 0.2em;
+  padding-bottom: 0.08em;
+  white-space: nowrap;
+}
+[data-line] > span {
+  display: block;
+}
+.hero-foot {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 48px;
+}
+.pitch,
+.demo {
+  width: min(440px, 100%);
 }
 .lead {
-  margin: 24px 0 0;
-  max-width: 30em;
+  margin: 0;
   font-size: 18px;
   line-height: 28px;
-  color: var(--secondary);
 }
 .actions {
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
-  margin: 32px 0 0;
+  margin: 24px 0 0;
 }
 .note {
-  margin: 16px 0 0;
+  margin: 12px 0 0;
   font-size: 14px;
   line-height: 20px;
   color: var(--muted);
-}
-.play {
-  display: flex;
-  flex-direction: column;
-}
-.stage {
-  flex: 1;
-  min-height: 280px;
-}
-.demo {
-  width: min(480px, 100%);
-  margin: 16px auto 0;
 }
 .demo label {
   margin: 0 0 8px;
@@ -532,7 +543,7 @@ dd {
   padding: 0;
 }
 .demo p {
-  margin: 8px 0 0;
+  margin: 12px 0 0;
   min-height: 20px;
   font-size: 14px;
   line-height: 20px;
@@ -560,97 +571,108 @@ dd {
 }
 .label b {
   display: block;
+  font-size: 16px;
   font-weight: 500;
   color: var(--text);
 }
-.window {
-  position: relative;
-  z-index: 2;
-}
-.window img,
-.network img {
-  display: block;
-  width: 100%;
-  height: auto;
-  border-radius: 16px;
-}
-.window img {
-  box-shadow:
-    0 0 0 1px var(--line),
-    0 24px 48px rgb(0 0 0 / 0.4);
-}
-figcaption {
-  margin-top: 16px;
-  font-size: 14px;
-  color: var(--muted);
-}
 .gate {
-  height: 100svh;
+  height: 45svh;
 }
 .inside {
   position: relative;
   z-index: 2;
-  padding-bottom: 40svh;
+  padding-bottom: 96px;
 }
+/* The only glass in the page: it floats inside the hive and shows it moving. */
 .slab {
-  width: min(520px, 100%);
-  padding: 32px;
-  border-radius: 16px;
-  background: var(--surface);
-  box-shadow: inset 0 0 0 1px var(--line);
+  width: min(640px, 100%);
+  padding: clamp(28px, 3.4vw, 48px);
+  border-radius: 28px;
+  background: rgb(20 21 32 / 0.55);
+  backdrop-filter: blur(20px) saturate(1.4);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.18),
+    inset 0 0 0 1px rgb(255 255 255 / 0.1);
 }
 .slab + .slab {
-  margin-top: 32svh;
+  margin-top: 24px;
 }
 .slab:nth-child(even) {
   margin-left: auto;
 }
 .slab h2 {
-  font-size: clamp(28px, 2.8vw, 36px);
-  line-height: 1.15;
-  letter-spacing: -0.02em;
+  font-size: clamp(32px, 4.4vw, 64px);
+  line-height: 1.02;
+  letter-spacing: -0.04em;
 }
 .slab p {
-  margin: 16px 0 0;
-  color: var(--secondary);
+  margin: 20px 0 0;
+  font-size: 18px;
+  line-height: 28px;
 }
 .sheet {
   --secondary: #4b4d5e;
   --line: rgb(32 33 43 / 0.12);
   position: relative;
   z-index: 3;
-  padding: clamp(80px, 9vw, 128px) 0;
+  padding: clamp(56px, 6vw, 88px) 0;
+  border-radius: clamp(24px, 4vw, 48px);
   background: #f5f6fa;
   color: #20212b;
 }
 .sheet .wrap + .wrap {
-  margin-top: clamp(96px, 10vw, 128px);
+  margin-top: clamp(64px, 7vw, 104px);
 }
-.sheet h2,
-.finale h2 {
-  max-width: 16em;
-  font-size: clamp(32px, 3.6vw, 48px);
-  line-height: 1.1;
-  letter-spacing: -0.02em;
+.sheet h2 {
+  max-width: 14em;
+  font-size: clamp(36px, 5.6vw, 80px);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.04em;
 }
 .intro {
   max-width: 34em;
-  margin: 16px 0 0;
+  margin: 24px 0 0;
   font-size: 18px;
   line-height: 28px;
   color: var(--secondary);
 }
-.network {
-  display: grid;
-  grid-template-columns: 5fr 8fr;
-  gap: 64px;
-  align-items: center;
+.head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px 48px;
+}
+.head h2 {
+  max-width: 10em;
+}
+.head .intro {
+  flex: 0 1 20em;
+  margin: 0;
+}
+.shot-stage {
+  margin: 32px 0 0;
+  perspective: 1600px;
+}
+.shot {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 16px;
+  transform-origin: 50% 0;
+  box-shadow: 0 32px 64px -24px rgb(32 33 43 / 0.4);
+}
+figcaption {
+  margin-top: 20px;
+  font-size: 14px;
+  color: var(--secondary);
 }
 .steps {
+  --node: clamp(96px, 11vw, 152px);
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 32px;
-  margin: 48px 0 0;
+  margin: 40px 0 0;
   padding: 0;
   list-style: none;
 }
@@ -662,31 +684,39 @@ figcaption {
   z-index: 1;
   display: grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
+  width: var(--node);
+  height: var(--node);
   border-radius: 50%;
-  background: #20212b;
+  background: var(--primary);
   color: #fff;
-  font-size: 14px;
+  font-size: calc(var(--node) * 0.4);
   font-weight: 500;
+  letter-spacing: -0.04em;
 }
-/* The neck of the symbol: it only appears where one thing hands over to the next. */
-.link {
+.steps li:nth-child(even) .node {
+  background: var(--blue);
+  color: #20212b;
+}
+/* The neck of the symbol: one thing handing over to the next. */
+.neck {
   position: absolute;
-  top: 0;
-  left: 28px;
-  width: calc(100% + 8px);
-  height: 32px;
+  top: calc(var(--node) * 0.22);
+  left: calc(var(--node) * 0.9);
+  width: calc(100% + 32px - var(--node) * 0.8);
+  height: calc(var(--node) * 0.56);
   transform-origin: 0 50%;
+  fill: var(--primary);
+}
+.steps li:nth-child(even) .neck {
   fill: var(--blue);
 }
 .steps h3,
 .columns h3 {
-  font-size: 18px;
+  font-size: 20px;
   line-height: 28px;
 }
 .steps h3 {
-  margin: 20px 0 4px;
+  margin: 24px 0 4px;
 }
 .steps p {
   margin: 0;
@@ -697,7 +727,7 @@ figcaption {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 32px;
-  margin-top: 40px;
+  margin-top: 32px;
 }
 .columns ul {
   margin: 12px 0 0;
@@ -708,16 +738,17 @@ figcaption {
   display: flex;
   align-items: baseline;
   gap: 12px;
-  padding: 12px 0;
+  padding: 16px 0;
   border-top: 1px solid var(--line);
+  font-size: 18px;
 }
 .columns li::before {
   content: "";
   flex: none;
-  width: 8px;
-  height: 8px;
+  width: 12px;
+  height: 12px;
   border-radius: 50%;
-  background: #20212b;
+  background: var(--primary);
 }
 .later li {
   color: var(--secondary);
@@ -727,29 +758,30 @@ figcaption {
   box-shadow: inset 0 0 0 2px #7d8092;
 }
 .finale {
-  position: relative;
-  z-index: 3;
-  padding: clamp(96px, 11vw, 160px) 0;
-  background: var(--ground);
-  overflow: clip;
+  display: grid;
+  align-items: center;
+  min-height: 84svh;
+  padding: 64px 0;
 }
-.finale::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: url("/the-hive-pattern-tile.svg") 100% 50% / 1080px;
-  mask-image: linear-gradient(90deg, transparent 52%, #000 88%);
+.finale h2 {
+  margin-left: -0.05em;
+  font-size: clamp(44px, 6.8vw, 104px);
 }
-.finale > * {
+.finale .intro,
+.finale .actions {
   position: relative;
+  z-index: 2;
+}
+.finale .intro {
+  max-width: 26em;
 }
 .no-scene .scene,
 .no-scene .labels {
   display: none;
 }
-.no-scene .stage {
-  border-radius: 16px;
-  background: url("/the-hive-pattern-tile.svg") 50% 50% / 720px;
+.no-scene .hero,
+.no-scene .finale {
+  background: url("/the-hive-pattern-tile.svg") 100% 50% / 1080px;
 }
 .no-scene .gate {
   height: 96px;
@@ -757,29 +789,45 @@ figcaption {
 
 @media (max-width: 860px) {
   .hero {
-    grid-template-columns: 1fr;
-    gap: 24px;
-    padding-top: 112px;
+    padding-top: 96px;
   }
-  .network,
-  .steps,
-  .columns {
-    grid-template-columns: 1fr;
+  .hero h1 {
+    font-size: 15.5vw;
   }
-  .network {
-    gap: 32px;
+  .hero-foot {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 28px;
+    margin-top: 30svh;
   }
-  .window img {
-    width: 100%;
-    height: 420px;
-    object-fit: cover;
-    object-position: 46% 0;
+  .demo > div {
+    flex-wrap: wrap;
+  }
+  .demo input {
+    flex-basis: 100%;
+  }
+  .demo .quiet:not(.pause) {
+    flex: 1;
   }
   .label span {
     display: none;
   }
+  .head {
+    display: block;
+  }
+  .head .intro {
+    margin-top: 16px;
+  }
+  .steps,
+  .columns {
+    grid-template-columns: 1fr;
+  }
+  .steps {
+    --node: 80px;
+  }
   .steps li {
-    padding-left: 52px;
+    min-height: 80px;
+    padding-left: 104px;
   }
   .node {
     position: absolute;
@@ -789,12 +837,20 @@ figcaption {
   .steps h3 {
     margin-top: 0;
   }
-  .link {
+  .neck {
     display: none;
   }
-  .finale::before {
-    opacity: 0.2;
-    mask-image: none;
+  .finale {
+    align-items: end;
+  }
+  .finale h2 {
+    font-size: 11vw;
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .slab {
+    background: var(--surface);
+    backdrop-filter: none;
   }
 }
 @media (max-width: 860px) {
@@ -824,12 +880,9 @@ figcaption {
     transition: none !important;
   }
   .gate {
-    height: 96px;
+    height: 0;
   }
   .inside {
-    padding-bottom: 96px;
-  }
-  .slab + .slab {
-    margin-top: 32px;
+    padding: 96px 0;
   }
 }

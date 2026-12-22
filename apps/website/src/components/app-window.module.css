@@ -1,0 +1,50 @@
+.window {
+  position: relative;
+  aspect-ratio: 1280 / 820;
+  overflow: hidden;
+  background: #15161d;
+}
+.window img,
+.window iframe {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1280px;
+  max-width: none;
+  height: 820px;
+  border: 0;
+  transform: translate(var(--x, 0), var(--y, 0)) scale(var(--scale, 1));
+  transform-origin: 0 0;
+}
+.window iframe {
+  opacity: 0;
+  /* The page scrolls when the pointer is over the window. */
+  pointer-events: none;
+  transition: opacity 0.4s;
+}
+.window .live {
+  opacity: 1;
+}
+.caption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.caption b {
+  display: block;
+  font-size: clamp(16px, 1.3vw, 18px);
+  white-space: nowrap;
+  font-weight: 500;
+  color: #20212b;
+}
+@media (max-width: 860px) {
+  .window {
+    aspect-ratio: 4 / 5;
+  }
+  .window iframe {
+    transition:
+      opacity 0.4s,
+      transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+}

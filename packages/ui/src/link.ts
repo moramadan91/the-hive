@@ -47,7 +47,7 @@ export function linkPath(
   const uy = (b.y - a.y) / d;
   const p = (x: number, y: number) =>
     `${(a.x + ux * x - uy * y).toFixed(2)} ${(a.y + uy * x + ux * y).toFixed(2)}`;
-  const m1 = [x1 + h * s1, y1 - h * c1];
-  const m2 = [x2 - h * s2, y2 - h * c2];
+  const m1 = [x1 + h * s1, y1 - h * c1] as const;
+  const m2 = [x2 - h * s2, y2 - h * c2] as const;
   return `M${p(0, 0)}L${p(x1, y1)}C${p(m1[0], m1[1])} ${p(m2[0], m2[1])} ${p(x2, y2)}L${p(d, 0)}L${p(x2, -y2)}C${p(m2[0], -m2[1])} ${p(m1[0], -m1[1])} ${p(x1, -y1)}Z`;
 }

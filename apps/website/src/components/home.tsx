@@ -7,6 +7,8 @@ import Lenis from "lenis";
 import "lenis/dist/lenis.css";
 import { VERSION } from "../lib/release.ts";
 import { createHive, type Hive } from "../scene/engine.ts";
+import { AppWindow } from "./app-window.tsx";
+import { Network } from "./network.tsx";
 
 gsap.registerPlugin(ScrollTrigger, useGSAP);
 
@@ -38,8 +40,9 @@ const steps = [
 export function Home() {
   const root = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
-  const stage = useRef<HTMLDivElement>(null);
-  const gate = useRef<HTMLDivElement>(null);
+  const title = useRef<HTMLHeadingElement>(null);
+  const finale = useRef<HTMLElement>(null);
+  const finaleTitle = useRef<HTMLHeadingElement>(null);
   const sheet = useRef<HTMLDivElement>(null);
   const labels = useRef<HTMLDivElement>(null);
   const hive = useRef<Hive | null>(null);
@@ -67,8 +70,9 @@ export function Home() {
       if (gone) return;
       hive.current = createHive(
         canvas.current!,
-        stage.current!,
-        gate.current!,
+        title.current!,
+        finale.current!,
+        finaleTitle.current!,
         sheet.current!,
         [...labels.current!.children] as HTMLElement[],
         still,
@@ -96,19 +100,41 @@ export function Home() {
   useGSAP(
     () => {
       gsap.matchMedia().add("(prefers-reduced-motion: no-preference)", () => {
-        gsap.from(".pitch > *", {
-          y: 12,
-          autoAlpha: 0,
-          duration: 0.5,
-          ease: "power3.out",
-          stagger: 0.06,
+        gsap.from(".hero [data-line] > span", {
+          yPercent: 110,
+          duration: 0.9,
+          ease: "expo.out",
+          stagger: 0.1,
         });
-        gsap.from(".link", {
-          scaleX: 0,
-          duration: 0.4,
-          ease: "power3.out",
-          stagger: 0.2,
-          scrollTrigger: { trigger: ".steps", start: "top 75%" },
+        gsap.fromTo(
+          ".shot",
+          { rotateX: 18, scale: 0.94 },
+          {
+            rotateX: 0,
+            scale: 1,
+            ease: "none",
+            scrollTrigger: {
+              trigger: ".shot-stage",
+              start: "top bottom",
+              end: "top 20%",
+              scrub: true,
+            },
+          },
+        );
+        // Each step pours into the next one.
+        const chain = gsap.timeline({
+          defaults: { ease: "power2.out" },
+          scrollTrigger: {
+            trigger: ".steps",
+            start: "top 85%",
+            end: "top 35%",
+            scrub: true,
+          },
+        });
+        gsap.utils.toArray<HTMLElement>(".steps li").forEach((li) => {
+          chain.from(li.querySelector(".node"), { scale: 0 }, "-=0.2");
+          const neck = li.querySelector(".neck");
+          if (neck) chain.from(neck, { scaleX: 0 }, "-=0.1");
         });
       });
     },
@@ -168,32 +194,39 @@ export function Home() {
     <div className="home" ref={root}>
       <canvas ref={canvas} className="scene" aria-hidden="true" />
 
-      <section className="hero wrap">
-        <div className="pitch">
-          <h1>Run your coding agents as one team</h1>
-          <p className="lead">
-            The Hive is a free, open source desktop app. One agent plans the
-            work, others write and check it, on your computer and on your own
-            accounts.
-          </p>
-          <p className="actions">
-            <a className="primary" href="/download">
-              Download
-            </a>
-          </p>
-          <p className="note">
-            Version {VERSION} is an early preview. It cannot connect agents yet
-          </p>
+      <section className="hero">
+        <h1 ref={title}>
+          <span data-line>
+            <span>Many agents</span>
+          </span>{" "}
+          <span data-line>
+            <span>One hive</span>
+          </span>
+        </h1>
+        <div className="labels" ref={labels} aria-hidden="true">
+          {agents.map((a) => (
+            <div key={a.name} className="label">
+              <b>{a.name}</b>
+              <span>{a.work}</span>
+            </div>
+          ))}
         </div>
-        <div className="play">
-          <div className="stage" ref={stage} />
-          <div className="labels" ref={labels} aria-hidden="true">
-            {agents.map((a) => (
-              <div key={a.name} className="label">
-                <b>{a.name}</b>
-                <span>{a.work}</span>
-              </div>
-            ))}
+        <div className="hero-foot">
+          <div className="pitch">
+            <p className="lead">
+              The Hive is a free, open source desktop app. One agent plans the
+              work, others write and check it, on your computer and on your own
+              accounts.
+            </p>
+            <p className="actions">
+              <a className="primary" href="/download">
+                Download
+              </a>
+            </p>
+            <p className="note">
+              Version {VERSION} is an early preview. It cannot connect agents
+              yet
+            </p>
           </div>
           <form className="demo" onSubmit={start}>
             <label htmlFor="task">See how a task gets shared out</label>
@@ -236,20 +269,7 @@ export function Home() {
         </div>
       </section>
 
-      <figure className="window wrap">
-        <img
-          src="/command-center.webp"
-          width="2560"
-          height="1640"
-          alt="The Command Center: a network of sample projects joined to this computer, with a box to describe work and a list of recent activity."
-          fetchPriority="high"
-        />
-        <figcaption>
-          The current app with sample projects. No agent is connected yet
-        </figcaption>
-      </figure>
-
-      <div className="gate" ref={gate} aria-hidden="true" />
+      <div className="gate" aria-hidden="true" />
 
       <section
         className="inside wrap"
@@ -280,29 +300,35 @@ export function Home() {
       </section>
 
       <div className="sheet" ref={sheet}>
-        <section className="wrap network">
-          <div>
-            <h2>Your computer and projects on one map</h2>
+        <section className="wrap">
+          <div className="head">
+            <h2>One window for the whole crew</h2>
             <p className="intro">
-              The Command Center shows what is connected to what. Drag a project
-              and its link stretches with it.
+              The Command Center shows your computer, your projects and what is
+              running. Watch someone use it.
             </p>
           </div>
-          <img
-            src="/network.webp"
-            width="1486"
-            height="940"
-            alt="Five sample projects linked to this computer, and the runner linked below it."
-            loading="lazy"
-          />
+          <AppWindow />
         </section>
 
         <section className="wrap">
-          <h2>From a sentence to a reviewed change</h2>
-          <p className="intro">
-            You can install the app today. Steps 2 to 4 arrive with agent
-            connections.
-          </p>
+          <div className="head">
+            <h2>Pull a project and its link stretches</h2>
+            <p className="intro">
+              This is the map from the app. Drag any circle.
+            </p>
+          </div>
+          <Network />
+        </section>
+
+        <section className="wrap">
+          <div className="head">
+            <h2>From a sentence to a reviewed change</h2>
+            <p className="intro">
+              You can install the app today. Steps 2 to 4 arrive with agent
+              connections.
+            </p>
+          </div>
           <ol className="steps">
             {steps.map((s, i) => (
               <li key={s.title}>
@@ -311,12 +337,12 @@ export function Home() {
                 </span>
                 {i < steps.length - 1 ? (
                   <svg
-                    className="link"
-                    viewBox="0 0 100 32"
+                    className="neck"
+                    viewBox="0 0 100 60"
                     preserveAspectRatio="none"
                     aria-hidden="true"
                   >
-                    <path d="M0 4C4 12 8 14 16 14H84C92 14 96 12 100 4V28C96 20 92 18 84 18H16C8 18 4 20 0 28Z" />
+                    <path d="M0 0C18 22 32 24 50 24S82 22 100 0V60C82 38 68 36 50 36S18 38 0 60Z" />
                   </svg>
                 ) : null}
                 <h3>{s.title}</h3>
@@ -349,9 +375,16 @@ export function Home() {
         </section>
       </div>
 
-      <section className="finale">
+      <section className="finale" ref={finale}>
         <div className="wrap">
-          <h2>Free, with nothing to sell you</h2>
+          <h2 ref={finaleTitle}>
+            <span data-line>
+              <span>Free, with</span>
+            </span>{" "}
+            <span data-line>
+              <span>nothing to sell you</span>
+            </span>
+          </h2>
           <p className="intro">
             No paid plan, no ads, no resale of AI usage. The Hive is licensed
             under Apache 2.0.

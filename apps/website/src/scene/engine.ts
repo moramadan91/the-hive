@@ -1,4 +1,4 @@
-import { setup } from "@the-hive/ui/glass.ts";
+import { setup, uploadText } from "@the-hive/ui/glass.ts";
 import { BALLS } from "@the-hive/ui/shader.ts";
 
 const FOCAL = 2.4;
@@ -25,8 +25,9 @@ const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 /** Returns null when the browser cannot run the scene. */
 export function createHive(
   canvas: HTMLCanvasElement,
-  stage: HTMLElement,
-  gate: HTMLElement,
+  title: HTMLElement,
+  finale: HTMLElement,
+  finaleTitle: HTMLElement,
   sheet: HTMLElement,
   labels: HTMLElement[],
   still: boolean,
@@ -42,6 +43,39 @@ export function createHive(
   let height = 0;
   let quality = Math.min(devicePixelRatio, 1.5);
   let unit = 1;
+  // The headline the glass bends right now, and where it sits in the page.
+  let drawn: HTMLElement | null = null;
+  let titleTop = 0;
+  let titleBox: [number, number, number, number] = [0, 0, 1, 1];
+
+  const drawTitle = (title: HTMLElement) => {
+    drawn = title;
+    const box = title.getBoundingClientRect();
+    const scale = Math.min(2, 2048 / Math.max(box.width, 1));
+    const page = document.createElement("canvas");
+    page.width = Math.ceil(box.width * scale);
+    page.height = Math.ceil(box.height * scale);
+    const ctx = page.getContext("2d")!;
+    const style = getComputedStyle(title);
+    ctx.scale(scale, scale);
+    ctx.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+    ctx.letterSpacing = style.letterSpacing;
+    ctx.textBaseline = "alphabetic";
+    ctx.fillStyle = "#fff";
+    for (const line of title.querySelectorAll<HTMLElement>("[data-line]")) {
+      const b = line.getBoundingClientRect();
+      const m = ctx.measureText(line.textContent);
+      const base =
+        (line.firstElementChild!.clientHeight +
+          m.fontBoundingBoxAscent -
+          m.fontBoundingBoxDescent) /
+        2;
+      ctx.fillText(line.textContent, b.left - box.left, b.top - box.top + base);
+    }
+    uploadText(gl, page);
+    titleTop = box.top + scrollY;
+    titleBox = [box.left, box.top, box.width, box.height];
+  };
 
   const resize = () => {
     width = innerWidth;
@@ -53,6 +87,7 @@ export function createHive(
   };
   const onResize = () => {
     resize();
+    drawn = null;
     if (still) hive.frame(0);
   };
 
@@ -61,7 +96,8 @@ export function createHive(
     if (e.pointerType === "touch") return;
     pointer.x = e.clientX;
     pointer.y = e.clientY;
-    pointer.seen = true;
+    // Keep the drop and the bright dots off the controls.
+    pointer.seen = !(e.target as Element).closest("a, form, header");
   };
   const onLeave = () => (pointer.seen = false);
   const onLost = (e: Event) => {
@@ -77,7 +113,7 @@ export function createHive(
   canvas.addEventListener("webglcontextlost", onLost);
 
   const balls = new Float32Array(BALLS * 4);
-  const tints = new Float32Array([0.35, 0, 1, 0.1, 1]);
+  const tints = new Float32Array([0.35, 0, 1, 0.1, 1, 0, 1, 0]);
   const turn = { x: 0, y: 0 };
   const drop = { x: 0, y: 0, vx: 0, vy: 0 };
   const lit = new Map<number, number>();
@@ -94,15 +130,24 @@ export function createHive(
     paused: false,
     frame(dt) {
       if (lost) return;
-      const covered = sheet.getBoundingClientRect().top <= 0;
-      const box = stage.getBoundingClientRect();
-      // 0 when the gate enters the screen, 1 when it reaches the top.
-      const s = still
-        ? 0
-        : Math.max(0, 1 - gate.getBoundingClientRect().top / innerHeight);
+      const page = sheet.getBoundingClientRect();
+      const last = page.bottom < innerHeight;
+      // The dive ends where the first slab reaches the middle of the screen.
+      const s = still || last ? 0 : (scrollY / innerHeight) * 1.7;
       canvas.style.visibility =
-        covered || (still && box.bottom < 0) ? "hidden" : "";
+        (page.top <= 0 && !last) ||
+        (still && !last && scrollY > innerHeight * 0.9)
+          ? "hidden"
+          : "";
       if (canvas.style.visibility) return;
+      if (drawn !== (last ? finaleTitle : title))
+        drawTitle(last ? finaleTitle : title);
+      // At the end of the page the symbol pours together again.
+      const room = finale.getBoundingClientRect();
+      const gather =
+        still || !last
+          ? 1
+          : smooth(0.3, 0.95, (innerHeight - room.top) / room.height);
 
       // Drop resolution when the machine cannot keep up.
       slow = dt > 0.024 ? slow + 1 : Math.max(0, slow - 0.5);
@@ -116,24 +161,28 @@ export function createHive(
       if (!hive.paused) time += step;
       entered = Math.min(1, entered + step / 1.6);
 
-      // The symbol fills its place in the page and scrolls with it.
-      const k = (box.height * 0.84) / 2.4;
-      const h = height / (2 * k);
-      const far = h * FOCAL;
+      const tall = width / height < 0.8;
+      const far = tall ? (last ? 10 : 10.4) : last ? 4.4 : 5.2;
+      const h = far / FOCAL;
+      const w = (h * width) / height;
       const arrive = 1 - Math.pow(1 - entered, 4);
 
-      const merge = smooth(0.4, 0.95, s);
-      const job = hive.job;
-      const x = (box.left + box.width / 2 - width / 2) / k;
-      const y =
-        (height / 2 - box.top - box.height / 2) / k +
-        Math.sin(time * 0.7) * 0.04;
-      const seen = Math.abs(y) < h + 1.6;
+      const merge = smooth(0.08, 0.8, s);
+      const calm = 1 - merge;
+      const job = last ? 1 - gather : hive.job * calm;
+      const home: [number, number] = last
+        ? tall
+          ? [w * 0.1, h * 0.52]
+          : [w * 0.57, 0]
+        : tall
+          ? [w * 0.34, h * 0.22]
+          : [w * 0.62, h * 0.2];
+      const x = mix(home[0], 0, merge);
+      const y = mix(home[1], 0, merge) + Math.sin(time * 0.7) * 0.05 * calm;
 
-      const px = (pointer.x - width / 2) / k;
-      const py = (height / 2 - pointer.y) / k;
-      const close = pointer.seen && Math.hypot(px - x, py - y) < 1.9;
-      pointer.on = mix(pointer.on, close ? 1 : 0, Math.min(1, step * 5));
+      pointer.on = mix(pointer.on, pointer.seen ? 1 : 0, Math.min(1, step * 5));
+      const px = ((pointer.x * 2 - width) / height) * h;
+      const py = (1 - (pointer.y * 2) / height) * h;
       const ease = Math.min(1, step * 4);
       turn.x = mix(
         turn.x,
@@ -154,12 +203,24 @@ export function createHive(
         drop.y += drop.vy * step;
       }
 
-      set(0, 0, 0, 0, merge > 0.001 ? merge * 1.05 : HIDDEN);
-      const spots: [number, number][] = [
-        [-0.34, -0.02],
-        [0, 0.14],
-        [0.34, -0.02],
-      ];
+      set(
+        0,
+        x,
+        y,
+        0, // Small enough to pass between the texts, then full size for the dive.
+        merge > 0.001 ? merge * mix(0.72, 1.05, smooth(0.9, 1.5, s)) : HIDDEN,
+      );
+      const spots: [number, number][] = tall
+        ? [
+            [-0.6, 0.19],
+            [0, 0.12],
+            [0.6, 0.19],
+          ]
+        : [
+            [0.2, -0.2],
+            [0.51, 0.1],
+            [0.84, 0.44],
+          ];
       for (let i = 1; i < 4; i++) {
         const glow = mix(
           lit.get(i) ?? 0,
@@ -168,50 +229,71 @@ export function createHive(
         );
         lit.set(i, glow);
         const [sx, sy] = spots[i - 1]!;
-        const bx = mix(
-          x,
-          x + (sx * box.width) / k + Math.sin(time * 0.9 + i * 2) * 0.05,
-          job,
-        );
-        const by = mix(
-          y,
-          y + (sy * box.height) / k + Math.cos(time * 0.8 + i * 3) * 0.05,
-          job,
-        );
+        const bx = mix(x, sx * w + Math.sin(time * 0.9 + i * 2) * 0.08, job);
+        const by = mix(y, sy * h + Math.cos(time * 0.8 + i * 3) * 0.08, job);
         const beat = 1 + glow * (0.22 + 0.06 * Math.sin(time * 7));
         const size = 0.36 * beat * Math.sqrt(job);
         set(i, bx, by, 0, job > 0.001 ? size : HIDDEN);
         const label = labels[i - 1]!;
+        const k = height / (2 * h);
         label.style.transform = `translate(${width / 2 + bx * k}px, ${
           height / 2 - by * k + size * k + 14
         }px) translateX(-50%)`;
-        label.style.opacity = String(smooth(0.7, 1, job));
+        label.style.opacity = last ? "0" : String(smooth(0.7, 1, job));
       }
       set(
         4,
         drop.x,
         drop.y,
         0.1,
-        pointer.on > 0.02 ? 0.17 * pointer.on - 0.02 : HIDDEN,
+        pointer.on > 0.02 ? 0.17 * pointer.on * calm - 0.02 : HIDDEN,
       );
+      for (let i = 5; i < BALLS; i++) {
+        const t = time * (0.34 + i * 0.05) + i * 2.1;
+        const reach = (i === 6 ? 1.75 : 1.45) * arrive;
+        set(
+          i,
+          x + Math.cos(t) * reach,
+          y + Math.sin(t * 1.2) * reach * 0.85,
+          Math.sin(t) * 0.7,
+          calm * (1 - job) > 0.02
+            ? (0.1 + (i % 3) * 0.05) * calm * arrive * (1 - job)
+            : HIDDEN,
+        );
+      }
+
       gl.uniform2f(u.uRes, canvas.width, canvas.height);
       gl.uniform1f(u.uUnit, unit);
       gl.uniform1f(u.uTime, time);
-      gl.uniform3f(u.uCam, 0, 0, mix(far, 1.35, smooth(0.8, 1.3, s)));
+      gl.uniform3f(u.uCam, 0, 0, mix(far, 1.35, smooth(0.95, 1.8, s)));
       gl.uniform3f(u.uLook, 0, 0, 0);
       gl.uniform4fv(u.uBall, balls);
       gl.uniform1fv(u.uTint, tints);
       gl.uniform1f(u.uLink, smooth(0.6, 1, job));
       gl.uniform3f(u.uLogo, x, y, 0);
-      gl.uniform1f(u.uLogoOn, seen ? arrive * (1 - job) : 0);
+      gl.uniform1f(
+        u.uLogoOn,
+        arrive * (1 - Math.max(job, smooth(0, 0.55, merge))),
+      );
       gl.uniform2f(
         u.uTurn,
         turn.x * 1.5 + Math.sin(time * 0.5) * 0.16 + (1 - arrive) * 2.6,
         turn.y * 0.9 + Math.cos(time * 0.4) * 0.07,
       );
-      gl.uniform1f(u.uPortal, smooth(0.6, 1, s));
-      gl.uniform1f(u.uInside, smooth(1.05, 1.35, s));
-      gl.uniform1f(u.uDive, Math.max(0, s - 0.4) * 2.6 + time * 0.15);
+      const top = titleTop - scrollY;
+      gl.uniform4f(
+        u.uTextRect,
+        titleBox[0] * unit,
+        top * unit,
+        titleBox[2] * unit,
+        titleBox[3] * unit,
+      );
+      gl.uniform1f(u.uTextOn, top + titleBox[3] > 0 ? 1 : 0);
+      gl.uniform2f(u.uPointer, pointer.x, pointer.y);
+      gl.uniform1f(u.uGlow, pointer.on);
+      gl.uniform1f(u.uPortal, smooth(0.5, 1.15, s));
+      gl.uniform1f(u.uInside, smooth(1.5, 1.85, s));
+      gl.uniform1f(u.uDive, Math.max(0, s - 0.4) * 4.5 + time * 0.3);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     },
     destroy() {

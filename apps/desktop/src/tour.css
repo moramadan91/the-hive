@@ -1,0 +1,34 @@
+.tour-pointer {
+  position: fixed;
+  inset: 0 auto auto 0;
+  z-index: 10;
+  width: 30px;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 4px #0008);
+}
+.tour-pointer path {
+  transform-origin: 4px 3px;
+  transition: transform 0.12s;
+}
+.tour-pointer.down path {
+  transform: scale(0.8);
+}
+#root {
+  transition: opacity 0.4s;
+}
+/* The three window buttons macOS draws over the real app. */
+.mac-zone::before {
+  content: "";
+  display: block;
+  width: 12px;
+  height: 12px;
+  margin: 18px 0 0 20px;
+  border-radius: 50%;
+  background: #ff5f57;
+  box-shadow:
+    20px 0 #febc2e,
+    40px 0 #28c840;
+}
+.mac-zone {
+  overflow: hidden;
+}

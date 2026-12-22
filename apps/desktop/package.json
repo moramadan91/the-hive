@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 1420",
     "build": "vite build",
+    "build:tour": "vite build --config vite.tour.config.ts",
     "prepare:runner": "node scripts/prepare-runner.mjs",
     "tauri": "tauri"
   },

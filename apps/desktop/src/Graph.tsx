@@ -1,7 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Project } from "./types";
 import { Icon, Mark } from "./icons";
-import { linkPath } from "./link";
+import { linkPath } from "@the-hive/ui/link.ts";
 
 const PURPLE = "#7868C6";
 const BLUE = "#75BCE8";

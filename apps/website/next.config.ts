@@ -53,6 +53,20 @@ const nextConfig: NextConfig = {
           },
         ],
       },
+      {
+        // The home page shows this window in a frame.
+        source: "/app/:path*",
+        headers: [
+          {
+            key: "Content-Security-Policy",
+            value: csp.replace(
+              "frame-ancestors 'none'",
+              "frame-ancestors 'self'",
+            ),
+          },
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+        ],
+      },
     ];
   },
 };

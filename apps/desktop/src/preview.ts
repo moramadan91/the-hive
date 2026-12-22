@@ -1,4 +1,4 @@
-// Browser-only design preview for `npm run dev`. The app build never includes
+// Sample data for `npm run dev` and the website tour. The app build never includes
 // this file: vite builds index.html, which loads main.tsx.
 import { mockIPC } from "@tauri-apps/api/mocks";
 import type { Project } from "./types";

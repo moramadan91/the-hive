@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { linkPath } from "./link.ts";
+import { linkPath } from "@the-hive/ui/link.ts";
 
 const at = (x: number) => linkPath({ x: 0, y: 0 }, 54, { x, y: 0 }, 24);
 // Half the neck's width: the upper edge's height at the middle of its curve.

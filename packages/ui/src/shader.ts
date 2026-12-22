@@ -1,4 +1,4 @@
-export const BALLS = 5;
+export const BALLS = 8;
 
 export const vertex = `#version 300 es
 in vec2 a;
@@ -25,6 +25,11 @@ uniform float uLogoOn;
 uniform vec2 uTurn;
 uniform sampler2D uSymbol;
 uniform vec2 uSymbolSize;
+uniform sampler2D uText;
+uniform vec4 uTextRect;
+uniform float uTextOn;
+uniform vec2 uPointer;
+uniform float uGlow;
 uniform float uPortal;
 uniform float uInside;
 uniform float uDive;
@@ -122,8 +127,16 @@ vec3 studio(vec3 r) {
 // What sits behind the glass, in screen pixels from the top left: the same dot
 // grid the app draws its network on.
 vec4 behind(vec2 px) {
-  vec2 cell = mod(px / uUnit, 28.0) - 14.0;
-  return vec4(0.34, 0.35, 0.46, 1.0) * smoothstep(0.6, -0.6, length(cell) - 0.9) * 0.6 * (1.0 - uClear);
+  vec2 q = px / uUnit;
+  vec2 cell = mod(q, 28.0) - 14.0;
+  vec2 away = q - uPointer;
+  float near = exp(-dot(away, away) / 16000.0) * uGlow;
+  float dotv = smoothstep(0.6, -0.6, length(cell) - 0.9 - near * 4.5);
+  vec3 dotc = mix(vec3(0.34, 0.35, 0.46), mix(PURPLE, BLUE, smoothstep(0.2, 0.8, px.x / uRes.x)), min(near * 3.0, 1.0));
+  vec4 c = vec4(dotc, 1.0) * dotv * (0.65 + 0.6 * min(near * 2.0, 1.0)) * (1.0 - uClear);
+  vec2 t = (px - uTextRect.xy) / uTextRect.zw;
+  if (uTextOn > 0.5 && t.x > 0.0 && t.x < 1.0 && t.y > 0.0 && t.y < 1.0) c = mix(c, vec4(0.97, 0.97, 0.985, 1.0), texture(uText, t).a);
+  return c;
 }
 
 vec3 glass(vec3 n, vec3 rd, float tint, vec2 px, float thick) {
@@ -162,7 +175,7 @@ vec3 inside(vec2 uv) {
       float rim = pow(1.0 - clamp(-dot(n, rd), 0.0, 1.0), 3.0);
       float wrap = 0.5 + 0.5 * dot(n, normalize(vec3(-0.4, 0.8, 0.5)));
       vec3 c = base * (0.25 + 0.85 * wrap) + studio(reflect(rd, n)) * (0.03 + 0.3 * rim);
-      col = mix(GROUND, c, exp(-t * t * 0.018) * smoothstep(1.0, 3.2, t) * 0.62);
+      col = mix(GROUND, c, exp(-t * t * 0.011) * smoothstep(0.6, 1.8, t));
       break;
     }
     // Each cell only knows its own shape, so never step past its wall.
@@ -193,6 +206,8 @@ void main() {
     if (t > 14.0) break;
   }
   vec4 back = behind(px);
+  vec2 tr = (px - uTextRect.xy) / uTextRect.zw;
+  if (uTextOn > 0.5 && tr.x > 0.0 && tr.x < 1.0 && tr.y > 0.0 && tr.y < 1.0 && texture(uText, tr).a > 0.02) back = vec4(0.0);
   vec4 col = vec4(back.rgb * back.a, back.a);
   if (hit) {
     vec3 p = uCam + rd * t;

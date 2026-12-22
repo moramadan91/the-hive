@@ -17,6 +17,10 @@ const names = [
   "uInside",
   "uDive",
   "uClear",
+  "uTextRect",
+  "uTextOn",
+  "uPointer",
+  "uGlow",
 ] as const;
 
 /** Loads the glass program. Returns its uniforms, or null when it cannot run. */
@@ -69,6 +73,24 @@ export function setup(
     symbolField(96, 128),
   );
   gl.uniform1i(at("uSymbol"), 0);
+  gl.activeTexture(gl.TEXTURE1);
+  gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+  for (const wrap of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T])
+    gl.texParameteri(gl.TEXTURE_2D, wrap, gl.CLAMP_TO_EDGE);
+  for (const filter of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER])
+    gl.texParameteri(gl.TEXTURE_2D, filter, gl.LINEAR);
+  gl.texImage2D(
+    gl.TEXTURE_2D,
+    0,
+    gl.RGBA,
+    1,
+    1,
+    0,
+    gl.RGBA,
+    gl.UNSIGNED_BYTE,
+    new Uint8Array([0, 0, 0, 0]),
+  );
+  gl.uniform1i(at("uText"), 1);
   gl.uniform2f(
     at("uSymbolSize"),
     (WIDTH + PAD * 2) * SCALE,
@@ -78,4 +100,12 @@ export function setup(
     (typeof names)[number],
     WebGLUniformLocation | null
   >;
+}
+
+export function uploadText(
+  gl: WebGL2RenderingContext,
+  image: HTMLCanvasElement,
+) {
+  gl.activeTexture(gl.TEXTURE1);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
 }

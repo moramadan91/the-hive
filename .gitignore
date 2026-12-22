@@ -9,5 +9,6 @@ apps/desktop/src-tauri/gen/
 apps/desktop/src-tauri/resources/
 apps/desktop/src-tauri/binaries/
 .next/
+apps/website/public/app/
 *.tsbuildinfo
 .vercel
