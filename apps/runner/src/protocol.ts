@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { VersionHello } from "@hive/api-contracts";
+import { VersionHello } from "@the-hive/api-contracts";
 
 export const RequestSchema = z.discriminatedUnion("method", [
   z.strictObject({

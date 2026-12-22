@@ -65,18 +65,22 @@ export function checkDependencyRules(packages: PackageInput[]): Violation[] {
     const bare = bareName(specifier);
     const exact = byName.get(bare);
     if (exact) return exact;
-    if (bare.startsWith("@hive/")) return byBasename.get(bare.slice(6)) ?? null;
+    if (bare.startsWith("@the-hive/"))
+      return byBasename.get(bare.slice(6)) ?? null;
     return null;
   };
 
   const isWorkspace = (specifier: string): boolean =>
-    targetFor(specifier) !== null || bareName(specifier).startsWith("@hive/");
+    targetFor(specifier) !== null ||
+    bareName(specifier).startsWith("@the-hive/");
 
   const targetBasename = (specifier: string): string => {
     const target = targetFor(specifier);
     if (target) return basename(target.dir);
     const bare = bareName(specifier);
-    return bare.startsWith("@hive/") ? (bare.slice(6).split("/")[0] ?? "") : "";
+    return bare.startsWith("@the-hive/")
+      ? (bare.slice(6).split("/")[0] ?? "")
+      : "";
   };
 
   const targetCategory = (specifier: string): string => {

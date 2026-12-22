@@ -5,13 +5,13 @@ Facts about tools come from `platform-verification.md` and `../integrations/codi
 
 ## 1. New repository, npm workspaces, no build orchestrator
 
-HIVE lives in its own repository. npm workspaces, TypeScript, Zod 4, the Node test runner. No pnpm, Turborepo or Nx.
+The Hive lives in its own repository. npm workspaces, TypeScript, Zod 4, the Node test runner. No pnpm, Turborepo or Nx.
 Why: npm is installed and Expo supports it. Add a task runner when CI is measurably slow.
 
 ## 2. Desktop is a Tauri 2 window over a separate Node process
 
 - `apps/desktop`: the window. React in the webview, a small Rust layer for tray, updater, deep links and starting the runner.
-- `apps/runner`: the local HIVE core. It owns SQLite, terminals, agent processes, git, the router, policy checks and the cloud connection.
+- `apps/runner`: the local The Hive core. It owns SQLite, terminals, agent processes, git, the router, policy checks and the cloud connection.
 
 Why: the shared logic is TypeScript, and the runner must keep working when the window is closed, because a phone may be using it. Tauri keeps the window light and its updater always checks signatures.
 Cost: a Node binary and native modules must be signed and notarized inside the app. Tauri has an open bug here (#11992).
@@ -56,9 +56,9 @@ The Lead proposes a classification. The router filters and ranks with fixed rule
 
 Every connection stores whether automation is allowed. `prohibited` can never be dispatched. `conditional` and `unclear` need a one-time user acknowledgement that shows the source. A CLI having a headless flag is not permission.
 
-## 12. HIVE never signs in to a provider for the user
+## 12. The Hive never signs in to a provider for the user
 
-The provider's own unmodified CLI does the sign-in, in a visible terminal. HIVE does not use the Claude Agent SDK with a subscription login, because its documentation excludes that. The one exception is Sign in with ChatGPT, see decision 16.
+The provider's own unmodified CLI does the sign-in, in a visible terminal. The Hive does not use the Claude Agent SDK with a subscription login, because its documentation excludes that. The one exception is Sign in with ChatGPT, see decision 16.
 
 ## 13. API keys live in the OS keychain, reached only by the runner
 
@@ -72,10 +72,10 @@ The older `anon` and `service_role` keys are being retired in early 2027, so the
 
 Own adapter interface, own workspace, own consent step. Only shared primitives are reused.
 
-## 16. HIVE is free, open source and non-commercial
+## 16. The Hive is free, open source and non-commercial
 
 Apache License 2.0. Users bring their own accounts. The public text is `../policy/open-source-and-provider-accounts.md`.
 
-This changes the Codex plan. OpenAI documents Sign in with ChatGPT for open source and locally hosted apps, and shows how to run Codex app-server with the token it returns. That is HIVE's main way to use a ChatGPT plan. HIVE then holds an OAuth token that OpenAI issued **to HIVE** for this purpose. It goes in the OS keychain, is refreshed only by the runner, and reaches app-server through its environment as OpenAI documents. HIVE still never touches the Codex CLI's own login files.
+This changes the Codex plan. OpenAI documents Sign in with ChatGPT for open source and locally hosted apps, and shows how to run Codex app-server with the token it returns. That is The Hive's main way to use a ChatGPT plan. The Hive then holds an OAuth token that OpenAI issued **to The Hive** for this purpose. It goes in the OS keychain, is refreshed only by the runner, and reaches app-server through its environment as OpenAI documents. The Hive still never touches the Codex CLI's own login files.
 
-Limits in the preview: no hosted Responses tools such as image generation, and app-server must be restarted when the token is renewed. If HIVE is ever sold or hosted, this path must be reviewed first.
+Limits in the preview: no hosted Responses tools such as image generation, and app-server must be restarted when the token is renewed. If The Hive is ever sold or hosted, this path must be reviewed first.

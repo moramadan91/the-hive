@@ -18,7 +18,7 @@ import {
 
 test("kill -9 during projects.add loop: acked projects survive restart, integrity ok", async () => {
   const dir = temp();
-  const base = temp("hive-proj-");
+  const base = temp("the-hive-proj-");
   const socket = socketFor(dir);
   let child: ChildProcess | undefined;
   let child2: ChildProcess | undefined;
@@ -65,7 +65,7 @@ test("kill -9 during projects.add loop: acked projects survive restart, integrit
     await stop(child2);
     child2 = undefined;
 
-    const db = new DatabaseSync(join(dir, "hive.sqlite"));
+    const db = new DatabaseSync(join(dir, "the-hive.sqlite"));
     try {
       const row = db.prepare("PRAGMA integrity_check").get() as Record<
         string,

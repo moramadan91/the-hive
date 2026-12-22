@@ -117,7 +117,7 @@ const binary = join(out, isMac ? "node" : "node.exe");
 rmSync(binary, { force: true });
 cpSync(node, binary);
 chmodSync(binary, 0o755);
-const identity = process.env.HIVE_SIGN_IDENTITY;
+const identity = process.env.THE_HIVE_SIGN_IDENTITY;
 const sign = (file) => {
   const args = [
     "--force",
@@ -147,7 +147,7 @@ if (isMac)
     .concat(binary))
     sign(f);
 // Test exactly what ships, away from the repository's node_modules.
-const validation = mkdtempSync(join(tmpdir(), "hive-runner-check-"));
+const validation = mkdtempSync(join(tmpdir(), "the-hive-runner-check-"));
 cpSync(join(tauri, "resources"), validation, { recursive: true });
 const selfTest = spawnSync(
   binary,

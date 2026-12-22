@@ -8,12 +8,12 @@ Method limits: research only. No CLI was installed or run, no login, no API call
 
 ## 1. Terms and allowed-tool verdicts
 
-Question: may HIVE, a third-party desktop app, launch the official CLI on the user's computer under the user's own subscription login?
+Question: may The Hive, a third-party desktop app, launch the official CLI on the user's computer under the user's own subscription login?
 
 | Provider / path | Verdict | What the official text says (paraphrased) | Source |
 |---|---|---|---|
 | Claude Code binary | **RESTRICTED** (allowed with conditions) | Products may run the unmodified binary if the vendor accepts Commercial Terms, leaves all built-in sign-in methods working, does not pay for, resell or intermediate usage, and each user signs in with their own credentials. Plan limits assume ordinary individual use. | [C1] |
-| Claude Agent SDK, or HIVE's own claude.ai login | **RESTRICTED** (not allowed without approval) | "Anthropic does not permit third-party developers to offer Claude.ai login" [C1]. Products built on the SDK must use API keys; no claude.ai rate limits without prior approval. | [C1][C2] |
+| Claude Agent SDK, or The Hive's own claude.ai login | **RESTRICTED** (not allowed without approval) | "Anthropic does not permit third-party developers to offer Claude.ai login" [C1]. Products built on the SDK must use API keys; no claude.ai rate limits without prior approval. | [C1][C2] |
 | Codex CLI (`codex exec`) | **UNCLEAR** | No official page found that permits or forbids a third-party app launching it under a ChatGPT login. Docs recommend API keys for automation. OpenAI terms bar account sharing, automated extraction of output and bypassing rate limits. | [O1][O2][O7] |
 | Codex `app-server` with ChatGPT auth | **RESTRICTED** | App-server authentication is stated as never permitted for commercial or hosted services. | [O3] |
 | Sign in with ChatGPT (plan usage) | **RESTRICTED** (gated) | Open-source and locally hosted apps can register. Paid or remote apps must file an interest form; commercial access is a limited partner trial. | [O4][O5] |
@@ -24,7 +24,7 @@ Question: may HIVE, a third-party desktop app, launch the official CLI on the us
 | Qwen Code, Alibaba Coding Plan | **RESTRICTED** | Interactive coding tools only; no automated scripts, custom backends or batch calls. Risk: key disabled or subscription suspended. | [Q4] |
 | Qwen Code, Alibaba Token Plan | **RESTRICTED** (U: search snippet only) | Same interactive-only rule reported for Token Plan. | [Q5] |
 | Qwen account subscription OAuth | **UNCLEAR** | Offered in Qwen Code docs; no terms about third-party launchers found. | [Q2] |
-| Z.ai GLM Coding Plan | **RESTRICTED** | Only officially supported tools (ZCode, Claude Code, Codex, OpenCode and others). No direct API calls from your own app, no proxying or sharing, action against automated use on behalf of others. HIVE is not a listed tool. Whether HIVE may launch a listed tool is not addressed. | [Z1][Z3] |
+| Z.ai GLM Coding Plan | **RESTRICTED** | Only officially supported tools (ZCode, Claude Code, Codex, OpenCode and others). No direct API calls from your own app, no proxying or sharing, action against automated use on behalf of others. The Hive is not a listed tool. Whether The Hive may launch a listed tool is not addressed. | [Z1][Z3] |
 | MiniMax M Plan / Token Plan | **UNCLEAR** | Designed for individual interactive developer use; pay-as-you-go recommended for production. Keys work in compatible tools. No explicit ban on a launcher found. | [M1][M3] |
 | DeepSeek (API key only) | **ALLOWED** (inference) | No subscription. Terms: do not share the key or put it in browser or client-side code; the developer answers for downstream apps and users. No ban on a local app using the user's own key found. | [D1][D2] |
 | OpenCode | **UNCLEAR** | Third-party runtime. The terms of the backing provider apply to each connection. OpenCode's own licence not checked. | [OC1] |
@@ -32,8 +32,8 @@ Question: may HIVE, a third-party desktop app, launch the official CLI on the us
 Design consequences:
 
 - Do not treat a CLI's headless flag as permission. Kimi documents `-p`, yet its guidelines forbid non-interactive automation.
-- HIVE should not offer its own claude.ai login, read provider tokens, or proxy plan credentials.
-- For Claude Code, do not use `Claude Code` or Anthropic names or logos in HIVE product or feature names [C1][C2].
+- The Hive should not offer its own claude.ai login, read provider tokens, or proxy plan credentials.
+- For Claude Code, do not use `Claude Code` or Anthropic names or logos in The Hive product or feature names [C1][C2].
 
 ## 2. Summary matrix
 
@@ -56,7 +56,7 @@ Source tags are in each provider section.
 
 ### 2b. Control and observe
 
-`Roles` is HIVE inference from headless output, MCP and sandbox support (**U** for every row). It is not a provider claim, and terms in section 1 override it.
+`Roles` is The Hive inference from headless output, MCP and sandbox support (**U** for every row). It is not a provider claim, and terms in section 1 override it.
 
 | Provider | Permission / sandbox flags | Login-status check | Quota machine-readable | Limit / quota signals | Model listing | Roles L/W/R (U) | Billing |
 |---|---|---|---|---|---|---|---|
@@ -77,7 +77,7 @@ Source tags are in each provider section.
 
 - Install V[C3]: `curl -fsSL https://claude.ai/install.sh | bash`; Windows `irm https://claude.ai/install.ps1 | iex`; `npm install -g @anthropic-ai/claude-code`; Homebrew; WinGet.
 - Also: `--json-schema`, `--session-id`, `--input-format stream-json` V[C4][C5].
-- Security V[C4]: without `--bare`, `claude -p` runs project hooks and project MCP servers even in an untrusted folder. `--bare` does not use the subscription login. HIVE must handle this.
+- Security V[C4]: without `--bare`, `claude -p` runs project hooks and project MCP servers even in an untrusted folder. `--bare` does not use the subscription login. The Hive must handle this.
 - Subscription use of `claude -p` still draws from plan limits; a separate-credit change was paused V[C9].
 
 Sources: [C1] https://code.claude.com/docs/en/legal-and-compliance · [C2] https://code.claude.com/docs/en/agent-sdk/overview · [C3] https://code.claude.com/docs/en/setup · [C4] https://code.claude.com/docs/en/headless · [C5] https://code.claude.com/docs/en/cli-reference · [C6] https://code.claude.com/docs/en/mcp · [C7] https://code.claude.com/docs/en/statusline · [C8] https://platform.claude.com/docs/en/api/models/list · [C9] https://support.claude.com/en/articles/15036540-use-the-claude-agent-sdk-with-your-claude-plan
@@ -161,7 +161,7 @@ Sources: [D1] https://api-docs.deepseek.com/quick_start/agent_integrations/claud
 ### 3.11 OpenCode
 
 - Package `@opencode/cli`, install script, Homebrew and others V[OC3].
-- Documents ChatGPT sign-in, a Claude Agent path that drives the local Claude Code login, and Google AI Ultra pilot sign-in V[OC1]. A third-party tool offering these does not extend the provider's permission to HIVE.
+- Documents ChatGPT sign-in, a Claude Agent path that drives the local Claude Code login, and Google AI Ultra pilot sign-in V[OC1]. A third-party tool offering these does not extend the provider's permission to The Hive.
 
 Sources: [OC1] https://opencode.ai/docs/providers/ · [OC2] https://dev.opencode.ai/v2/docs/cli/commands · [OC3] https://opencode.ai/docs/ · [OC4] https://opencode.ai/docs/windows-wsl/
 
@@ -177,8 +177,8 @@ Sources: [OC1] https://opencode.ai/docs/providers/ · [OC2] https://dev.opencode
 ## 5. Could not verify
 
 - Whether OpenAI permits a commercial desktop app to launch `codex exec` on a ChatGPT login. Ask OpenAI in writing.
-- Whether Anthropic treats HIVE-orchestrated `claude -p` runs as ordinary individual use. Ask Anthropic sales.
-- Whether launching a listed tool from HIVE is allowed under the GLM Coding Plan or MiniMax M Plan.
+- Whether Anthropic treats The Hive-orchestrated `claude -p` runs as ordinary individual use. Ask Anthropic sales.
+- Whether launching a listed tool from The Hive is allowed under the GLM Coding Plan or MiniMax M Plan.
 - Terms for Qwen account subscription OAuth; Token Plan terms read directly.
 - ZCode official headless CLI, resume, permissions, login check, Windows.
 - Login-status command for Gemini CLI, Kimi, MiniMax Code, DeepSeek Harness, ZCode.

@@ -1,8 +1,8 @@
-# HIVE
+# The Hive
 
 One workspace. Every agent. Your workflow.
 
-HIVE is a free, open source desktop app for working with several AI coding agents. You connect your own accounts, and everything runs on your computer. It is not commercial and not affiliated with any AI provider. See [how accounts work](docs/policy/open-source-and-provider-accounts.md).
+The Hive is a free, open source desktop app for working with several AI coding agents. You connect your own accounts, and everything runs on your computer. It is not commercial and not affiliated with any AI provider. See [how accounts work](docs/policy/open-source-and-provider-accounts.md).
 
 It is in early development: Phase 1, shared foundation.
 

@@ -8,8 +8,8 @@ export default function Privacy() {
         any release.
       </p>
       <p>
-        HIVE runs on your computer and is designed so that HIVE servers never
-        receive provider credentials, source code, or local file paths.
+        The Hive runs on your computer and is designed so that The Hive servers
+        never receive provider credentials, source code, or local file paths.
       </p>
     </>
   );

@@ -1,4 +1,4 @@
-# HIVE shared contracts, version 1
+# The Hive shared contracts, version 1
 
 Status: Phase 0 definition. The Zod schemas in `packages/api-contracts/src` are the source of truth; this page explains them.
 No router, adapter or transport is implemented yet.
@@ -50,8 +50,8 @@ The blueprint lists ten connection states that mix independent facts. We store f
 A connection also has: `id`, `provider_id`, `device_id`, `account_label` (chosen by the user), `runtime_kind`, `runtime_version` (nullable), `enabled`, `enabled_roles` (subset of `lead`, `worker`, `reviewer`, `fallback`), `billing`, `terms`, `credential`, `last_checked_at` (nullable).
 
 - `billing`: `source` is `subscription`, `free_tier`, `coding_plan`, `api_usage`, `cloud_project`, `local` or `unknown`. `isPaidPerUse(source)` is true for `api_usage`, `cloud_project` **and `unknown`**: an unknown bill is treated as a paid one.
-- `terms`: whether HIVE may run this connection **as an automated worker**. `verdict` is `allowed`, `conditional`, `prohibited` or `unclear`, with nullable `evidence_url`, `verified_at` and `acknowledged_at`. `termsAllowAutomation(terms)` is true for `allowed`, true for `conditional` and `unclear` only once `acknowledged_at` is set, and always false for `prohibited`. Some plans document a headless flag and still forbid automation, so a CLI flag is never read as permission.
-- `credential`: either `{kind: "provider_cli_session"}` (HIVE holds nothing) or `{kind: "os_keychain", ref}`.
+- `terms`: whether The Hive may run this connection **as an automated worker**. `verdict` is `allowed`, `conditional`, `prohibited` or `unclear`, with nullable `evidence_url`, `verified_at` and `acknowledged_at`. `termsAllowAutomation(terms)` is true for `allowed`, true for `conditional` and `unclear` only once `acknowledged_at` is set, and always false for `prohibited`. Some plans document a headless flag and still forbid automation, so a CLI flag is never read as permission.
+- `credential`: either `{kind: "provider_cli_session"}` (The Hive holds nothing) or `{kind: "os_keychain", ref}`.
 - `CloudConnection` is the same object without `credential`. It is strict, so an object that still has `credential` fails to parse.
 
 **Provider definition** (the registry): `id` (slug), `display_name`, `runtime_kind`, `docs_url`, `usage_url` (nullable), and `methods`. Each method has `method`, `billing_sources`, `terms`, `login_check` (`documented_command`, `none`), `quota_readable` (`yes`, `no`, `unknown`) and `platforms` (`macos`, `windows`). Exactly one entry per method. A provider or method that is not in the registry cannot be connected.

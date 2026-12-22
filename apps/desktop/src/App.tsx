@@ -142,8 +142,8 @@ export function App() {
   if (!tauri)
     return (
       <main className="outside">
-        <h1>HIVE</h1>
-        <p>Open this in the HIVE app to continue.</p>
+        <h1>The Hive</h1>
+        <p>Open this in the Hive app to continue.</p>
       </main>
     );
   const runnerOn = status.state === "running";
@@ -160,7 +160,7 @@ export function App() {
         <nav className="side" aria-label="Areas">
           <div className="brand">
             <Mark />
-            <span>HIVE</span>
+            <span>The Hive</span>
           </div>
           <div className="nav-groups" onKeyDown={keyNav}>
             {Object.entries(groups).map(([group, items]) => (
@@ -290,8 +290,8 @@ export function App() {
                               {removeId === p.id ? (
                                 <div className="confirm-row">
                                   <span>
-                                    Remove from HIVE? Nothing will be deleted
-                                    from disk.
+                                    Remove from The Hive? Nothing will be
+                                    deleted from disk.
                                   </span>
                                   <button
                                     className="btn"
@@ -341,10 +341,10 @@ export function App() {
                 <section className="pane policy">
                   <h2>Open source and provider accounts</h2>
                   <p>
-                    HIVE is free and open source. You connect your own accounts
-                    and are responsible for them and their provider terms. HIVE
-                    never sells, shares or pools access. Being free does not
-                    lift provider rules.
+                    The Hive is free and open source. You connect your own
+                    accounts and are responsible for them and their provider
+                    terms. The Hive never sells, shares or pools access. Being
+                    free does not lift provider rules.
                   </p>
                 </section>
               </div>
@@ -352,13 +352,13 @@ export function App() {
               <>
                 <div className="head-copy">
                   <p>
-                    Your own accounts, on this computer. HIVE is free and never
-                    resells access.
+                    Your own accounts, on this computer. The Hive is free and
+                    never resells access.
                   </p>
                   <p className="muted">
                     You are responsible for your accounts and for following each
-                    provider's terms. HIVE keeps a connection out of automatic
-                    work when its provider forbids that.
+                    provider's terms. The Hive keeps a connection out of
+                    automatic work when its provider forbids that.
                   </p>
                 </div>
                 <div className="pane provider-empty">

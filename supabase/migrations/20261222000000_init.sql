@@ -1,4 +1,4 @@
--- First Supabase migration for HIVE (implements docs/architecture/database.md).
+-- First Supabase migration for The Hive (implements docs/architecture/database.md).
 -- Not applied to any Supabase project yet.
 -- Cloud tables only. No raw secrets, no provider credential column, no local paths.
 -- Text limits and enum values follow docs/api/contracts.md (titles 200, descriptions

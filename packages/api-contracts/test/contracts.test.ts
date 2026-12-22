@@ -247,7 +247,7 @@ test("every contract object schema accepts a valid object and rejects an extra k
         from_run_id: u,
         base_commit: "a",
         head_commit: "b",
-        branch: "hive/x",
+        branch: "the-hive/x",
         files_changed: [],
         criteria: [],
         tests: [],

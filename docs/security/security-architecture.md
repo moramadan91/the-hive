@@ -12,13 +12,13 @@
 
 | Identity | Proof |
 |---|---|
-| HIVE account | Supabase session |
+| The Hive account | Supabase session |
 | Device | Ed25519 key made on that device, plus the session bound to it |
 | Provider account | Held by the provider CLI or an API key in the OS keychain |
 | Operating system user | Permissions on the local socket and data directory |
 | Project access | Local allow list of approved roots, and per-project remote access |
 
-A stolen HIVE session alone cannot run anything: commands need a paired phone's private key.
+A stolen The Hive session alone cannot run anything: commands need a paired phone's private key.
 
 ## Pairing
 
@@ -50,8 +50,8 @@ Any failure gives a signed-off reason code to the phone and a local audit entry.
 
 - Levels and actions are in `../api/contracts.md`. Critical actions always ask.
 - The digest covers project, command arguments, branch, commit and target. If any of them changes, the approval is void.
-- Push, merge, deploy, delete and paid billing are done **by HIVE after approval**, not by the agent, wherever HIVE can take that step over.
-- An agent may still try such a command itself. HIVE runs agents with the provider's own sandbox and permission flags and without bypass flags. That is a strong barrier, not a perfect one, and the documentation for users must say so.
+- Push, merge, deploy, delete and paid billing are done **by The Hive after approval**, not by the agent, wherever The Hive can take that step over.
+- An agent may still try such a command itself. The Hive runs agents with the provider's own sandbox and permission flags and without bypass flags. That is a strong barrier, not a perfect one, and the documentation for users must say so.
 - Phone approval of critical actions requires device unlock at that moment, and is off until the user turns it on. There is also a setting to require the desktop for all writes.
 
 ## Threats
@@ -59,7 +59,7 @@ Any failure gives a signed-off reason code to the phone and a local audit entry.
 | # | Threat | Defence | What remains |
 |---|---|---|---|
 | 1 | Cloud or its operator is compromised and sends commands | Phone signature checked locally | It can drop or delay commands, and read titles and summaries |
-| 2 | HIVE account is stolen | Pairing needs the desktop's screen and a Yes on the desktop | The thief reads the device list, can revoke devices, and can register a fake device. A fake device sees and can falsify synced metadata, but no paired desktop obeys it. New devices are shown and notified |
+| 2 | The Hive account is stolen | Pairing needs the desktop's screen and a Yes on the desktop | The thief reads the device list, can revoke devices, and can register a fake device. A fake device sees and can falsify synced metadata, but no paired desktop obeys it. New devices are shown and notified |
 | 3 | Phone is stolen | Device unlock, revoke from website or desktop, critical approvals off by default | Standard tasks until revoked, if the phone is unlocked |
 | 4 | Replay or reordering | `request_id` saved, short expiry, one target | None known |
 | 5 | QR photographed | Single use, 5 minutes, same account, desktop confirmation | User approves the wrong phone |
@@ -75,7 +75,7 @@ Any failure gives a signed-off reason code to the phone and a local audit entry.
 | 15 | Bad update | Signed updates, signed and notarized builds, protected release key | Theft of the signing key |
 | 16 | Surprise costs | Unknown billing is paid, consent on change, ceilings, key variables removed | Estimates can be wrong |
 | 17 | Flooding | 30 commands per minute per phone, size limits, Supabase limits | Cloud cost during an attack |
-| 18 | Symlink or path tricks leave the worktree | Resolve real paths before HIVE file operations, relative paths in contracts | Agents have their own file access, limited by their sandbox |
+| 18 | Symlink or path tricks leave the worktree | Resolve real paths before The Hive file operations, relative paths in contracts | Agents have their own file access, limited by their sandbox |
 
 ## Rules for code
 

@@ -12,8 +12,8 @@ import {
 import { homedir } from "node:os";
 import { isAbsolute, join, parse, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { openDatabase } from "@hive/database";
-import { PROTOCOL_VERSION } from "@hive/api-contracts";
+import { openDatabase } from "@the-hive/database";
+import { PROTOCOL_VERSION } from "@the-hive/api-contracts";
 import { RequestSchema, type Request } from "./protocol.ts";
 
 const VERSION = "0.0.0";
@@ -29,15 +29,15 @@ function option(name: string): string | undefined {
 }
 function defaultDir(): string {
   if (process.platform === "darwin")
-    return join(homedir(), "Library", "Application Support", "HIVE");
+    return join(homedir(), "Library", "Application Support", "The Hive");
   if (process.platform === "win32")
     return join(
       process.env.LOCALAPPDATA ?? join(homedir(), "AppData", "Local"),
-      "HIVE Data",
+      "The Hive Data",
     ); // Keep user data outside the NSIS install directory.
   return join(
     process.env.XDG_DATA_HOME ?? join(homedir(), ".local", "share"),
-    "HIVE",
+    "The Hive",
   );
 }
 const helloTimeoutRaw = Number(option("--hello-timeout-ms") ?? "5000");
@@ -49,7 +49,7 @@ const dataDir = resolve(option("--data-dir") ?? defaultDir());
 const socketPath =
   option("--socket") ??
   (process.platform === "win32"
-    ? `\\\\.\\pipe\\hive-runner-${process.env.USERNAME ?? "user"}`
+    ? `\\\\.\\pipe\\the-hive-runner-${process.env.USERNAME ?? "user"}`
     : join(dataDir, "runner.sock"));
 if (process.platform !== "win32" && Buffer.byteLength(socketPath) >= 104) {
   console.error("Socket path must be shorter than 104 bytes on macOS and Unix");
@@ -65,7 +65,7 @@ try {
   startupLock.exec("PRAGMA busy_timeout=0; BEGIN EXCLUSIVE");
 } catch {
   startupLock.close();
-  console.error("Another HIVE runner instance is already running");
+  console.error("Another Hive runner instance is already running");
   process.exit(3);
 }
 if (process.platform !== "win32") {
@@ -86,7 +86,7 @@ if (process.platform !== "win32") {
     },
   );
   if (active === "active") {
-    console.error("Another HIVE runner instance is already running");
+    console.error("Another Hive runner instance is already running");
     process.exit(3);
   }
   if (active === "error") {
@@ -105,7 +105,7 @@ if (process.platform !== "win32") {
     }
   }
 }
-const db = openDatabase(join(dataDir, "hive.sqlite"));
+const db = openDatabase(join(dataDir, "the-hive.sqlite"));
 const started = Date.now();
 let server: Server;
 let shuttingDown = false;
@@ -400,7 +400,7 @@ function listen(): void {
   });
   server.once("error", (error: NodeJS.ErrnoException) => {
     if (error.code === "EADDRINUSE") {
-      console.error("Another HIVE runner instance is already running");
+      console.error("Another Hive runner instance is already running");
       process.exitCode = 3;
     } else {
       console.error(

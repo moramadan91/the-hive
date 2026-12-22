@@ -19,7 +19,7 @@ import {
 
 test("authenticates, manages projects, removes private files on shutdown", async () => {
   const dir = temp();
-  const projBase = temp("hive-proj-");
+  const projBase = temp("the-hive-proj-");
   const socket = socketFor(dir);
   const project = join(projBase, "project");
   mkdirSync(project);

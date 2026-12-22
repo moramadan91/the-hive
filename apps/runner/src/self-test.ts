@@ -2,12 +2,12 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
-import { openDatabase } from "@hive/database";
+import { openDatabase } from "@the-hive/database";
 import * as pty from "node-pty";
 import { Entry } from "@napi-rs/keyring";
 
 export async function runSelfTest(): Promise<number> {
-  const dir = mkdtempSync(join(tmpdir(), "hive-self-test-"));
+  const dir = mkdtempSync(join(tmpdir(), "the-hive-self-test-"));
   const result: Record<string, boolean> = {
     pty: false,
     sqlite: false,
@@ -42,7 +42,7 @@ export async function runSelfTest(): Promise<number> {
         new Promise<boolean>((resolve) => {
           const child = pty.spawn(
             process.execPath,
-            ["-e", "process.stdout.write('hive-pty-ok')"],
+            ["-e", "process.stdout.write('the-hive-pty-ok')"],
             {
               name: "xterm",
               cols: 80,
@@ -56,10 +56,10 @@ export async function runSelfTest(): Promise<number> {
             output += data;
             // No kill: the child ends by itself, and on Windows killing a
             // finished one makes node-pty's console helper crash.
-            if (output.includes("hive-pty-ok")) resolve(true);
+            if (output.includes("the-hive-pty-ok")) resolve(true);
           });
           child.onExit(({ exitCode }) =>
-            resolve(exitCode === 0 && output.includes("hive-pty-ok")),
+            resolve(exitCode === 0 && output.includes("the-hive-pty-ok")),
           );
         }),
     );
@@ -78,7 +78,7 @@ export async function runSelfTest(): Promise<number> {
       }
     });
     await part("keyring", () => {
-      const service = "dev.hive.selftest",
+      const service = "dev.thehive.selftest",
         account = randomUUID(),
         secret = randomUUID(),
         entry = new Entry(service, account);

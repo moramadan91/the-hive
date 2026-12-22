@@ -9,7 +9,7 @@ import { socketFor, rmTemp, ask, hello, start, stop, temp } from "./helpers.ts";
 test("Windows and macOS path casing is canonicalized", async () => {
   if (process.platform !== "darwin" && process.platform !== "win32") return;
   const dir = temp();
-  const base = temp("hive-proj-");
+  const base = temp("the-hive-proj-");
   const good = join(base, "GoodProject");
   mkdirSync(good);
   let child: ChildProcess | undefined;
@@ -37,7 +37,7 @@ test("Windows and macOS path casing is canonicalized", async () => {
 
 test("path rules for projects.add", async () => {
   const dir = temp();
-  const base = temp("hive-proj-");
+  const base = temp("the-hive-proj-");
   const socket = socketFor(dir);
   let child: ChildProcess | undefined;
   try {

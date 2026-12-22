@@ -24,7 +24,7 @@ export const descriptions: Record<string, string> = {
   "Git and Diff":
     "This area will show repository changes and diffs when it is built.",
   Preview: "This area will show project previews when it is built.",
-  "Agent Manager": "This area will manage HIVE agents when it is built.",
+  "Agent Manager": "This area will manage The Hive agents when it is built.",
   "AI Providers and Model Router":
     "This area will manage provider connections and model routing when it is built.",
   Usage: "This area will show usage records when it is built.",

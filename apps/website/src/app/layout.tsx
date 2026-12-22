@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "HIVE",
+  title: "The Hive",
   description:
     "Free, open source desktop app for working with several AI coding agents on your own computer.",
 };
@@ -17,7 +17,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         </a>
         <header className="site-header">
           <a className="brand" href="/">
-            HIVE
+            The Hive
           </a>
           <nav aria-label="Main">
             <a href="/download">Download</a>
@@ -32,7 +32,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             <a href="/terms">Terms</a>
             <a href="/login">Sign in</a>
           </nav>
-          <p>HIVE is free and open source under the Apache License 2.0.</p>
+          <p>The Hive is free and open source under the Apache License 2.0.</p>
         </footer>
       </body>
     </html>

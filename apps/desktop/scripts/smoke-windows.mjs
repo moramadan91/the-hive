@@ -4,10 +4,10 @@ import { setTimeout as delay } from "node:timers/promises";
 import { join } from "node:path";
 import { connect } from "node:net";
 
-const dataDir = join(process.env.LOCALAPPDATA, "HIVE Data");
+const dataDir = join(process.env.LOCALAPPDATA, "The Hive Data");
 const tokenPath = join(dataDir, "runner.token");
 const app = spawn(
-  "apps/desktop/src-tauri/target/release/hive-desktop.exe",
+  "apps/desktop/src-tauri/target/release/the-hive-desktop.exe",
   [],
   { stdio: "ignore" },
 );
@@ -25,7 +25,9 @@ async function waitForToken() {
 }
 function exchange(token, methods) {
   return new Promise((resolve, reject) => {
-    const socket = connect(`\\\\.\\pipe\\hive-runner-${process.env.USERNAME}`);
+    const socket = connect(
+      `\\\\.\\pipe\\the-hive-runner-${process.env.USERNAME}`,
+    );
     let text = "";
     const replies = [];
     socket.setEncoding("utf8");

@@ -272,6 +272,9 @@ export const UsageSnapshot = z
   .refine(
     (value) =>
       value.source !== "hive_observed" || value.confidence === "estimated",
-    { message: "Hive observed usage must be estimated", path: ["confidence"] },
+    {
+      message: "The Hive observed usage must be estimated",
+      path: ["confidence"],
+    },
   );
 export type UsageSnapshot = z.infer<typeof UsageSnapshot>;

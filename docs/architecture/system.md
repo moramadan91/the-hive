@@ -5,14 +5,14 @@ flowchart LR
   subgraph Computer["User's computer (executes)"]
     UI[Desktop window<br/>React webview] --> Shell[Tauri shell<br/>Rust]
     Shell -- local socket --> Runner[Runner<br/>Node 26]
-    MCP[HIVE MCP<br/>stdio] -- local socket --> Runner
+    MCP[The Hive MCP<br/>stdio] -- local socket --> Runner
     Runner --> DB[(SQLite)]
     Runner --> Keys[OS keychain]
     Runner --> PTY[User terminals]
     Runner --> CLI[Agent CLIs<br/>one worktree each]
     CLI -. Lead calls tools .-> MCP
   end
-  subgraph Cloud["HIVE Cloud (routes)"]
+  subgraph Cloud["The Hive Cloud (routes)"]
     Auth[Supabase Auth]
     PG[(Postgres + RLS)]
     RT[Realtime nudges]
@@ -37,7 +37,7 @@ flowchart LR
 | Desktop window | Shows state, asks for approvals | Reads files, keys or processes directly |
 | Tauri shell | Window, tray, updates, deep links, starts and watches the runner | Business rules |
 | Runner | Everything local, policy, router, cloud sync | Listen on a network port |
-| HIVE MCP | Gives the Lead tools: plan, dispatch, status, checkpoint, finish | Approve anything. Approval needs a person |
+| The Hive MCP | Gives the Lead tools: plan, dispatch, status, checkpoint, finish | Approve anything. Approval needs a person |
 | Cloud | Identity, pairing, routing, notifications | Hold source code or provider credentials, or start work |
 | Phone | Sends typed signed commands, approves, watches | Send shell text |
 | Website | Public pages, downloads, account, device revocation | Send commands |
@@ -72,4 +72,4 @@ Local work continues without the cloud. A command waits until its expiry, at mos
 - *Routing*: Lead and backups, rules, fallback chain, paid connections and ceilings, parallel limits, and **Explain** (dry run).
 - *History*: which model did which task, why, and any fallback.
 
-Provider-reported usage and HIVE-observed usage are always separate rows with their source and time. There is no combined balance.
+Provider-reported usage and The Hive-observed usage are always separate rows with their source and time. There is no combined balance.

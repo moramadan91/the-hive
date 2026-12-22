@@ -60,7 +60,7 @@ function loadPackages(): PackageInput[] {
       }
       packages.push({
         dir,
-        name: String(manifest["name"] ?? `@hive/${entry.name}`),
+        name: String(manifest["name"] ?? `@the-hive/${entry.name}`),
         dependencies: deps,
         files: collectFiles(dir, root),
       });
@@ -71,7 +71,7 @@ function loadPackages(): PackageInput[] {
 
 function pkg(partial: Partial<PackageInput> & { dir: string }): PackageInput {
   return {
-    name: `@hive/${partial.dir.split("/").at(-1)}`,
+    name: `@the-hive/${partial.dir.split("/").at(-1)}`,
     dependencies: {},
     files: [],
     ...partial,
@@ -120,7 +120,7 @@ test("rule 1: api-contracts may depend only on Zod", () => {
     files: [
       {
         path: "packages/api-contracts/src/a.ts",
-        imports: ["react", "@hive/database"],
+        imports: ["react", "@the-hive/database"],
       },
     ],
   });
@@ -150,7 +150,7 @@ test("rule 2: packages never import apps or integrations", () => {
     files: [
       {
         path: "packages/security/src/a.ts",
-        imports: ["@hive/runner", "@hive/codex-cli"],
+        imports: ["@the-hive/runner", "@the-hive/codex-cli"],
       },
     ],
   });
@@ -167,7 +167,11 @@ test("rule 3: integrations import api-contracts only", () => {
     files: [
       {
         path: "integrations/codex-cli/src/a.ts",
-        imports: ["@hive/terminal", "@hive/claude-code", "@hive/api-contracts"],
+        imports: [
+          "@the-hive/terminal",
+          "@the-hive/claude-code",
+          "@the-hive/api-contracts",
+        ],
       },
     ],
   });
@@ -182,7 +186,7 @@ test("rule 3: integrations import api-contracts only", () => {
     files: [
       {
         path: "integrations/codex-cli/src/a.ts",
-        imports: ["@hive/api-contracts", "node:fs"],
+        imports: ["@the-hive/api-contracts", "node:fs"],
       },
     ],
   });
@@ -193,7 +197,7 @@ test("rule 4: website and mobile use only api-contracts, auth and ui", () => {
   for (const dir of ["apps/website", "apps/mobile"]) {
     const bad = pkg({
       dir,
-      files: [{ path: `${dir}/src/a.ts`, imports: ["@hive/database"] }],
+      files: [{ path: `${dir}/src/a.ts`, imports: ["@the-hive/database"] }],
     });
     assert.ok(
       rulesFor([bad, database]).has(
@@ -210,7 +214,7 @@ test("rule 5: desktop uses only api-contracts, ui and auth", () => {
     files: [
       {
         path: "apps/desktop/src/a.ts",
-        imports: ["@hive/database", "@hive/terminal"],
+        imports: ["@the-hive/database", "@the-hive/terminal"],
       },
     ],
   });

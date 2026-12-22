@@ -3,26 +3,26 @@ export default function Policy() {
     <>
       <h1>Open source, free, and your own accounts</h1>
       <p>
-        HIVE is a free, open source, non-commercial project under the Apache
+        The Hive is a free, open source, non-commercial project under the Apache
         License 2.0. It has no paid plan, no ads, no resale of AI usage, and no
         revenue from providers.
       </p>
       <h2>How connections work</h2>
       <ul>
         <li>
-          You connect your own accounts, subscriptions, or API keys. HIVE does
-          not supply, share, pool, or sell access.
+          You connect your own accounts, subscriptions, or API keys. The Hive
+          does not supply, share, pool, or sell access.
         </li>
         <li>
           Sign-in happens with the provider, in its own CLI or its own browser
-          page. HIVE never asks for your provider password.
+          page. The Hive never asks for your provider password.
         </li>
         <li>
-          Everything runs on your computer. HIVE servers never receive provider
-          credentials.
+          Everything runs on your computer. The Hive servers never receive
+          provider credentials.
         </li>
         <li>
-          Usage counts against your own plan or bill. HIVE shows which
+          Usage counts against your own plan or bill. The Hive shows which
           connection each task will use, and asks before anything moves from a
           plan to paid usage.
         </li>
@@ -34,7 +34,7 @@ export default function Policy() {
         and for reviewing what agents do on your computer.
       </p>
       <p>
-        The HIVE project is responsible for the software doing what these
+        The Hive project is responsible for the software doing what these
         documents say: not bypassing limits, not reading or copying provider
         tokens, and not offering a connection we know a provider forbids. The
         software comes without warranty, as the license says.
@@ -49,13 +49,15 @@ export default function Policy() {
         providers document a way for open source, locally hosted apps to use a
         person&apos;s plan; others allow only their unmodified CLI, each person
         signing in with their own account, with no reselling. Some forbid
-        automated use whoever makes the tool. HIVE follows each provider&apos;s
-        documented route and will not use a connection a provider forbids.
+        automated use whoever makes the tool. The Hive follows each
+        provider&apos;s documented route and will not use a connection a
+        provider forbids.
       </p>
       <h2>No endorsement</h2>
       <p>
-        Provider names belong to their owners and are used only to say what HIVE
-        can work with. HIVE is not made, approved, or sponsored by any of them.
+        Provider names belong to their owners and are used only to say what The
+        Hive can work with. The Hive is not made, approved, or sponsored by any
+        of them.
       </p>
       <h2>If you are a provider</h2>
       <p>
@@ -63,11 +65,12 @@ export default function Policy() {
         supported way, please open an issue in the repository. We will correct
         it or remove the connection.
       </p>
-      <h2>Copies of HIVE</h2>
+      <h2>Copies of The Hive</h2>
       <p>
-        Anyone may change and share HIVE under the license. A person who sells a
-        modified version, or runs it as a hosted service, has a different
-        relationship with the providers and must check the terms again.
+        Anyone may change and share The Hive under the license. A person who
+        sells a modified version, or runs it as a hosted service, has a
+        different relationship with the providers and must check the terms
+        again.
       </p>
     </>
   );

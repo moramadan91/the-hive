@@ -6,11 +6,11 @@ Evidence, sources and dates: `../integrations/coding-providers.md`. Terms verdic
 
 Verdicts use the contract values. Everything is checked again just before its adapter is built.
 
-| Provider | Method | Automation | Roles HIVE would offer |
+| Provider | Method | Automation | Roles The Hive would offer |
 |---|---|---|---|
 | Claude Code | CLI login | `conditional`: unmodified CLI, user's own sign-in, all sign-in methods intact, vendor accepts Commercial Terms | Lead, Worker, Reviewer |
 | Claude Code | API key | `allowed` | Lead, Worker, Reviewer |
-| Codex app-server | **Sign in with ChatGPT**, open source flow | `conditional`: only while HIVE is open source and runs locally | Lead, Worker, Reviewer |
+| Codex app-server | **Sign in with ChatGPT**, open source flow | `conditional`: only while The Hive is open source and runs locally | Lead, Worker, Reviewer |
 | Codex CLI | Existing ChatGPT login via `codex exec` | `unclear`: offered with acknowledgement, not the default | Lead, Worker, Reviewer |
 | Codex CLI | API key | `allowed` | Lead, Worker, Reviewer |
 | Codex app-server | Codex's own ChatGPT login | Not used: Sign in with ChatGPT replaces it | none |
@@ -28,20 +28,20 @@ Verdicts use the contract values. Everything is checked again just before its ad
 | DeepSeek | API key | `allowed` (inference) | Worker, Reviewer |
 | OpenCode | Any | Follows the provider behind it, `unclear` if not known | Worker, Reviewer |
 
-"User terminal only" means the user can run that CLI by hand in a HIVE terminal, and the router never sees it.
+"User terminal only" means the user can run that CLI by hand in a Hive terminal, and the router never sees it.
 
 Antigravity's consumer terms allow Google to use interactions, including human review, unless the user changes a setting. The connection screen must say this before the first run.
 
-Role columns are HIVE's proposal from documented headless, MCP and sandbox features. None has been tested.
+Role columns are The Hive's proposal from documented headless, MCP and sandbox features. None has been tested.
 
 ## CLI login lifecycle
 
 1. **Detect** the executable at known paths and `PATH`. Save path and version. A path inside the project is refused.
 2. **Check** login with the documented status command. Where none exists, the state is `unknown`, not `connected`.
-3. **Sign in** by opening the provider's own login command in a visible terminal. HIVE does not read the output of that terminal.
-4. **Use** the CLI, which reads its own session. HIVE never opens its credential files or keychain items.
+3. **Sign in** by opening the provider's own login command in a visible terminal. The Hive does not read the output of that terminal.
+4. **Use** the CLI, which reads its own session. The Hive never opens its credential files or keychain items.
 5. **Recheck** at start, after an auth error, and when the version changes.
-6. **Disconnect** removes HIVE's record. Signing out of the CLI is a separate, explicit choice, because the user also uses it outside HIVE.
+6. **Disconnect** removes The Hive's record. Signing out of the CLI is a separate, explicit choice, because the user also uses it outside The Hive.
 
 Two accounts for one CLI are supported only if the CLI documents separate profile directories.
 
@@ -51,7 +51,7 @@ Two accounts for one CLI are supported only if the CLI documents separate profil
 2. Validate with a free documented endpoint, such as model listing. If there is none, say the key is saved but not verified. Never validate with a paid call.
 3. Show billing unit, official billing page and ceilings before the connection can be enabled for automatic routing.
 4. `getSecret()` hands the key to the adapter at the moment of use.
-5. Delete removes the keychain item. HIVE tells the user to revoke the key at the provider too.
+5. Delete removes the keychain item. The Hive tells the user to revoke the key at the provider too.
 
 ## Keeping four things apart
 
@@ -60,9 +60,9 @@ Two accounts for one CLI are supported only if the CLI documents separate profil
 | Entitlement (may I use it) | `entitlement` | Only the provider's own answer makes it `verified` |
 | Quota (how much is left) | usage `subscription_quota`, `rate_limit` | Official source or `unavailable` |
 | Billing (who pays) | `billing.source`, usage `api_billing` | Never moves to a paid source without consent |
-| HIVE-observed | usage `hive_observed` | Always labelled an estimate |
+| The Hive-observed | usage `hive_observed` | Always labelled an estimate |
 
-Spending ceilings are checked before a run against an estimate and during a run against observed use. HIVE cannot guarantee a hard limit at the provider, and says so. The user should also set a limit in the provider's console.
+Spending ceilings are checked before a run against an estimate and during a run against observed use. The Hive cannot guarantee a hard limit at the provider, and says so. The user should also set a limit in the provider's console.
 
 ## Before building any adapter
 

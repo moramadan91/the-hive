@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { connect, type Socket } from "node:net";
-import { PROTOCOL_VERSION } from "@hive/api-contracts";
+import { PROTOCOL_VERSION } from "@the-hive/api-contracts";
 
 export const entry = join(process.cwd(), "apps/runner/src/main.ts");
 
@@ -22,7 +22,7 @@ export function rmTemp(path: string): void {
   });
 }
 
-export function temp(prefix = "hive-runner-"): string {
+export function temp(prefix = "the-hive-runner-"): string {
   return mkdtempSync(join(tmpdir(), prefix));
 }
 

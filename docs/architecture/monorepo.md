@@ -5,14 +5,14 @@ A folder with a README and no `package.json` is **reserved**: its purpose is fix
 | Path | Purpose | Phase |
 |---|---|---|
 | `packages/api-contracts` | Domain types, wire schemas, adapter interfaces, state tables | 0, exists |
-| `packages/auth` | HIVE sign-in shared by the clients | 1 |
+| `packages/auth` | The Hive sign-in shared by the clients | 1 |
 | `packages/ui` | Design tokens, and components used by two or more web surfaces | 1 |
 | `packages/database` | Local SQLite schema and access | 1 |
 | `packages/security` | Policy checks, signing, verification, redaction, digests | 3 |
 | `packages/terminal` | PTY and process manager | 3 |
 | `packages/git-workspaces` | Worktrees, checkpoints, conflict checks | 3 |
 | `packages/provider-registry` | Connections, catalog, capability cache | 4 |
-| `packages/mcp` | HIVE MCP server | 4 |
+| `packages/mcp` | The Hive MCP server | 4 |
 | `packages/orchestrator` | Task lifecycle, router, fallback, usage | 5 |
 | `packages/creative-studio` | Image jobs and assets | 10 |
 | `apps/runner` | Local core process | 1 |

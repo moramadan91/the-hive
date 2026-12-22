@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "HIVE",
+  "productName": "The Hive",
   "version": "0.0.1",
-  "identifier": "dev.hive.desktop",
+  "identifier": "dev.thehive.desktop",
   "build": {
     "beforeBuildCommand": "npm run build",
     "frontendDist": "../dist",
@@ -13,7 +13,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "HIVE",
+        "title": "The Hive",
         "width": 1280,
         "height": 820,
         "minWidth": 760,
