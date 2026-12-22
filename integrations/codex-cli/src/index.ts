@@ -66,6 +66,8 @@ export const codex: CliAdapter = {
     macos: "npm install -g @openai/codex",
     windows: "npm install -g @openai/codex",
   },
+  models: [],
+  efforts: [],
   signInArgs: ["login"],
   statusArgs: ["login", "status"],
   signedIn: (result) => result.exit_code === 0,

@@ -111,8 +111,17 @@ export class Connections {
               ]
             : null,
         connected_at: c?.connected_at ?? null,
+        models: this.adapters.get(a.id)?.models ?? [],
+        efforts: this.adapters.get(a.id)?.efforts ?? [],
       };
     });
+  }
+  checkChoice(agentId: string, model: string | null, effort: string | null) {
+    const a = this.adapters.get(agentId);
+    if (model !== null && !a?.models.some((m) => m.id === model))
+      throw fail("INVALID_REQUEST", "This agent does not have that model");
+    if (effort !== null && !a?.efforts.includes(effort))
+      throw fail("INVALID_REQUEST", "This agent does not have that effort");
   }
   invocation(agentId: string) {
     const adapter = this.adapter(agentId);

@@ -102,6 +102,9 @@ export type AgentRunRequest = {
   cwd: string;
   /** Path of a file with the Hive MCP server, or null. */
   mcp_config: string | null;
+  /** One of the adapter's models and efforts, or null for the agent's own. */
+  model?: string | null;
+  effort?: string | null;
 };
 export type CliInvocation = { args: string[]; stdin: string };
 export type AgentFailure =
@@ -119,6 +122,9 @@ export type CliAdapter = {
   id: string;
   /** The provider's official install command. */
   install: { macos: string; windows: string };
+  /** What a person can choose from. Empty when there is no choice. */
+  models: { id: string; name: string }[];
+  efforts: string[];
   signInArgs: string[];
   statusArgs: string[];
   signedIn(result: { exit_code: number | null; stdout: string }): boolean;

@@ -106,7 +106,7 @@ test("version 1 projects are preserved through the latest migration", () => {
           .prepare("SELECT max(version) version FROM schema_migrations")
           .get() as { version: number }
       ).version,
-      3,
+      4,
     );
     upgraded.close();
   } finally {
@@ -127,7 +127,7 @@ test("failed migration work rolls back", () => {
               "INSERT INTO projects(id,name,root_path) VALUES('x','x','/x')",
             ).run();
             db.exec(
-              "INSERT INTO schema_migrations(version,name,checksum) VALUES(4,'0004.sql','y')",
+              "INSERT INTO schema_migrations(version,name,checksum) VALUES(5,'0005.sql','y')",
             );
             throw new Error("migration failed");
           }),
@@ -141,7 +141,7 @@ test("failed migration work rolls back", () => {
       assert.equal(
         (
           db
-            .prepare("SELECT count(*) c FROM schema_migrations WHERE version=4")
+            .prepare("SELECT count(*) c FROM schema_migrations WHERE version=5")
             .get() as { c: number }
         ).c,
         0,

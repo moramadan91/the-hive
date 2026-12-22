@@ -174,6 +174,38 @@ test("not connected is refused", async () => {
   }
 });
 
+test("the chosen model and effort reach Claude and stay on the run", async () => {
+  const ctx = await setup();
+  try {
+    const row = await startTask(ctx, {
+      agentId: "claude",
+      model: "sonnet",
+      effort: "low",
+    });
+    assert.deepEqual([row.model, row.effort], ["sonnet", "low"]);
+    assert.match(
+      records(ctx).at(-1)!.argv.join(" "),
+      /--model sonnet --effort low/,
+    );
+    for (const choice of [
+      { agentId: "claude", model: "--mcp-config" },
+      { agentId: "claude", effort: "silly" },
+      { agentId: "codex", model: "sonnet" },
+    ]) {
+      const reply = await ctx.call("tasks.start", {
+        projectId: ctx.projectId,
+        prompt: "read it",
+        access: "read",
+        mayDelegate: false,
+        ...choice,
+      });
+      assert.equal(reply.error?.code, "INVALID_REQUEST");
+    }
+  } finally {
+    await cleanup(ctx);
+  }
+});
+
 test("read task completes with summary and tokens, prompt stays out of argv", async () => {
   const ctx = await setup();
   try {

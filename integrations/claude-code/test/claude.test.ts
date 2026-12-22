@@ -91,3 +91,23 @@ test("project settings and servers never load, the task is not an argument", () 
     assert.equal(stdin, request.prompt);
   }
 });
+test("passes the chosen model and effort, and nothing when there is no choice", () => {
+  const args = (choice: object) =>
+    claude
+      .buildInvocation({ ...request, access: "read", ...choice })
+      .args.join(" ");
+  assert.match(
+    args({ model: "opus", effort: "high" }),
+    /--model opus --effort high/,
+  );
+  assert.doesNotMatch(args({ model: null, effort: null }), /--model|--effort/);
+});
+test("a model without credits counts as a reached limit", () => {
+  const [x] = line({
+    type: "result",
+    subtype: "success",
+    is_error: true,
+    result: "You're out of usage credits. Switch to another model.",
+  });
+  assert.equal(x?.type === "failed" && x.reason, "limit_reached");
+});

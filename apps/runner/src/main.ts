@@ -533,14 +533,18 @@ async function handle(socket: Socket, request: Request): Promise<unknown> {
     return terminals.close(request.terminalId);
   if (request.method === "runs.start")
     return runs.start(request.projectId, request.command, request.isolated);
-  if (request.method === "tasks.start")
+  if (request.method === "tasks.start") {
+    connections.checkChoice(request.agentId, request.model, request.effort);
     return runs.startAgent({
       projectId: request.projectId,
       agentId: request.agentId,
       prompt: request.prompt,
       access: request.access,
       mayDelegate: request.mayDelegate,
+      model: request.model,
+      effort: request.effort,
     });
+  }
   if (request.method === "runs.list") return runs.list();
   if (request.method === "runs.log")
     return runs.log(request.runId, request.after);

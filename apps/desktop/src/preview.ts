@@ -46,6 +46,8 @@ let runs: Run[] = [
     input_tokens: null,
     output_tokens: null,
     may_delegate: false,
+    model: null,
+    effort: null,
   },
   {
     id: "r2",
@@ -70,6 +72,8 @@ let runs: Run[] = [
     input_tokens: null,
     output_tokens: null,
     may_delegate: false,
+    model: null,
+    effort: null,
   },
   {
     id: "r3",
@@ -94,6 +98,8 @@ let runs: Run[] = [
     input_tokens: null,
     output_tokens: null,
     may_delegate: false,
+    model: null,
+    effort: null,
   },
 ];
 if (empty) runs = [];
@@ -376,6 +382,8 @@ mockIPC(async (cmd, payload) => {
       input_tokens: null,
       output_tokens: null,
       may_delegate: false,
+      model: null,
+      effort: null,
     };
     runs.unshift(r);
     return r;
@@ -425,7 +433,19 @@ mockIPC(async (cmd, payload) => {
           code: "WORKTREE_HAS_WORK",
           message: "This worktree has changes.",
         });
-  if (method === "agents.list") return agentRows;
+  if (method === "agents.list")
+    return agentRows.map((a) => ({
+      ...a,
+      models:
+        a.id === "claude"
+          ? ["Fable", "Opus", "Sonnet", "Haiku"].map((name) => ({
+              id: name.toLowerCase(),
+              name,
+            }))
+          : [],
+      efforts:
+        a.id === "claude" ? ["low", "medium", "high", "xhigh", "max"] : [],
+    }));
   if (method === "agents.check") {
     const id = String(fields.agentId);
     return {
@@ -507,6 +527,8 @@ mockIPC(async (cmd, payload) => {
       input_tokens: 1245,
       output_tokens: 678,
       may_delegate: !!fields.mayDelegate,
+      model: (fields.model as string) ?? null,
+      effort: (fields.effort as string) ?? null,
     };
     runs.unshift(r);
     const text = `I’ll inspect the project and work through: ${r.command.split("\n")[0]}\n[tool] Read project files\nThe task is complete.\n`;

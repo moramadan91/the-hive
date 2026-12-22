@@ -126,6 +126,8 @@ const methods = [
     prompt: z.string().min(1).max(20000),
     access: z.enum(["read", "edit"]),
     mayDelegate: z.boolean(),
+    model: z.string().max(80).nullable().default(null),
+    effort: z.string().max(20).nullable().default(null),
   }),
   z.strictObject({ method: z.literal("settings.get"), id }),
   z.strictObject({

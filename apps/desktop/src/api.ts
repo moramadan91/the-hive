@@ -31,6 +31,8 @@ export type Run = {
   input_tokens: number | null;
   output_tokens: number | null;
   may_delegate: boolean;
+  model: string | null;
+  effort: string | null;
 };
 export type Worktree = {
   id: string;
@@ -72,6 +74,8 @@ export type Agent = {
     | "signed_out";
   install_command: string | null;
   connected_at: string | null;
+  models: { id: string; name: string }[];
+  efforts: string[];
 };
 export type Settings = {
   retention_days: number | null;

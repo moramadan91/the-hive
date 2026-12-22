@@ -61,6 +61,8 @@ export type RunRow = {
   input_tokens: number | null;
   output_tokens: number | null;
   may_delegate: boolean;
+  model: string | null;
+  effort: string | null;
 };
 type DbRun = Omit<
   RunRow,
@@ -88,6 +90,8 @@ type Job = {
   agentId?: string;
   access?: "read" | "edit";
   mayDelegate?: boolean;
+  model?: string | null;
+  effort?: string | null;
   parent?: string;
   direct?: boolean;
   done: Promise<void>;
@@ -202,6 +206,8 @@ export class Runs {
       agentId?: string;
       access?: "read" | "edit";
       mayDelegate?: boolean;
+      model?: string | null;
+      effort?: string | null;
       parent?: string;
       direct?: boolean;
       baseCommit?: string;
@@ -245,7 +251,7 @@ export class Runs {
       commandSafe = redact(command);
     this.db
       .prepare(
-        "INSERT INTO runs(id,project_id,command,cwd,status,agent_id,access,parent_run_id,may_delegate) VALUES(?,?,?,?,?,?,?,?,?)",
+        "INSERT INTO runs(id,project_id,command,cwd,status,agent_id,access,parent_run_id,may_delegate,model,effort) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
       )
       .run(
         id,
@@ -257,6 +263,8 @@ export class Runs {
         fields.access ?? null,
         fields.parent ?? null,
         fields.mayDelegate ? 1 : 0,
+        fields.model ?? null,
+        fields.effort ?? null,
       );
     this.db
       .prepare(
@@ -282,6 +290,8 @@ export class Runs {
       ...(fields.mayDelegate !== undefined
         ? { mayDelegate: fields.mayDelegate }
         : {}),
+      model: fields.model ?? null,
+      effort: fields.effort ?? null,
       ...(fields.parent ? { parent: fields.parent } : {}),
       ...(fields.direct ? { direct: true } : {}),
       ...(fields.cwd ? { cwd: fields.cwd } : {}),
@@ -304,6 +314,8 @@ export class Runs {
     prompt: string;
     access: "read" | "edit";
     mayDelegate: boolean;
+    model?: string | null;
+    effort?: string | null;
     parent?: string;
   }): Promise<RunRow> {
     if (!this.connections?.isConnected(input.agentId))
@@ -314,6 +326,8 @@ export class Runs {
       agentId: input.agentId,
       access: input.access,
       mayDelegate: input.mayDelegate,
+      model: input.model ?? null,
+      effort: input.effort ?? null,
       ...(input.parent ? { parent: input.parent } : {}),
     });
   }
@@ -553,6 +567,8 @@ export class Runs {
         access: job.access!,
         cwd,
         mcp_config: mcpConfig,
+        model: job.model ?? null,
+        effort: job.effort ?? null,
       });
       const agentLines: AgentFailure[] = [];
       let lastMessage = "";

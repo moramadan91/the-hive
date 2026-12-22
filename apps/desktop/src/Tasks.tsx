@@ -21,6 +21,22 @@ export const failures: Record<string, string> = {
   network: "No connection to the provider.",
   other: "The agent stopped with an error. See the log.",
 };
+const efforts: Record<string, string> = {
+  low: "Low",
+  medium: "Medium",
+  high: "High",
+  xhigh: "Extra high",
+  max: "Max",
+};
+/** The last choice for each agent, kept on this computer. */
+type Choice = { model: string; effort: string };
+function savedChoices(): Record<string, Choice> {
+  try {
+    return JSON.parse(localStorage.getItem("the-hive.models") || "{}") || {};
+  } catch {
+    return {};
+  }
+}
 const statusOf = (r: Run) =>
   r.reason === "device_restarted"
     ? "Stopped because The Hive closed"
@@ -42,6 +58,7 @@ export function Tasks({
     [agents, setAgents] = useState<Agent[]>([]),
     [mode, setMode] = useState<"agent" | "command">("command"),
     [agentId, setAgentId] = useState(""),
+    [choices, setChoices] = useState(savedChoices),
     [prompt, setPrompt] = useState(""),
     [mayEdit, setMayEdit] = useState(false),
     [delegate, setDelegate] = useState(false),
@@ -56,6 +73,14 @@ export function Tasks({
     [now, setNow] = useState(Date.now());
   const p = projects.find((x) => x.id === project),
     connected = agents.filter((a) => a.state === "connected"),
+    agent = connected.find((a) => a.id === agentId),
+    // A saved choice that the agent no longer offers falls back to its own.
+    model = agent?.models.some((m) => m.id === choices[agentId]?.model)
+      ? choices[agentId].model
+      : "",
+    effort = agent?.efforts.includes(choices[agentId]?.effort)
+      ? choices[agentId].effort
+      : "",
     // Only Claude Code can hand work on, and only to another connected agent.
     canDelegate = agentId === "claude" && connected.length > 1;
   const fail = (action: string, e: unknown) =>
@@ -145,6 +170,13 @@ export function Tasks({
     const el = logRef.current;
     if (el && stickLog.current) el.scrollTop = el.scrollHeight;
   }, [log]);
+  function choose(next: Partial<Choice>) {
+    const all = { ...choices, [agentId]: { model, effort, ...next } };
+    setChoices(all);
+    try {
+      localStorage.setItem("the-hive.models", JSON.stringify(all));
+    } catch {}
+  }
   async function start(cmd = command, action = "run") {
     try {
       const r = await call<Run>("runs.start", {
@@ -172,6 +204,8 @@ export function Tasks({
         prompt: again?.command ?? prompt,
         access: again?.access ?? (mayEdit && p?.git ? "edit" : "read"),
         mayDelegate: again?.may_delegate ?? (delegate && canDelegate),
+        model: again ? again.model : model || null,
+        effort: again ? again.effort : effort || null,
       });
       setRuns((old) => [r, ...old]);
       setSelected(r.id);
@@ -185,6 +219,18 @@ export function Tasks({
   }
   const agentName = (r: Run) =>
     agents.find((a) => a.id === r.agent_id)?.name || r.agent_id;
+  /** For example "Opus, High effort". Empty when nothing was chosen. */
+  const choiceOf = (r: Run) =>
+    [
+      r.model &&
+        (agents
+          .find((a) => a.id === r.agent_id)
+          ?.models.find((m) => m.id === r.model)?.name ??
+          r.model),
+      r.effort && `${efforts[r.effort] ?? r.effort} effort`,
+    ]
+      .filter(Boolean)
+      .join(", ");
   const projectName = (r: Run) =>
     projects.find((x) => x.id === r.project_id)?.name;
   const row = (r: Run, worker = false) => (
@@ -215,7 +261,7 @@ export function Tasks({
     const lines = clean(log).trimEnd().split("\n").slice(-200).join("\n");
     void navigator.clipboard
       .writeText(
-        `# Run report\n\n- ${run.agent_id ? `Agent: ${agentName(run)}\n- Task: ${run.command}` : `Command: \`${run.command}\``}\n- Project: ${projects.find((x) => x.id === run.project_id)?.name || run.project_id}\n- Status: ${statusOf(run)}\n- Created: ${run.created_at}\n- Started: ${run.started_at || "Not started"}\n- Ended: ${run.ended_at || "Still running"}\n- Exit code: ${run.exit_code ?? "—"}\n- Ran in: ${run.worktree_id ? "a separate copy" : "the project folder"}\n\n## Last log lines\n\n\`\`\`text\n${lines}\n\`\`\``,
+        `# Run report\n\n- ${run.agent_id ? `Agent: ${agentName(run)}${choiceOf(run) && `, ${choiceOf(run)}`}\n- Task: ${run.command}` : `Command: \`${run.command}\``}\n- Project: ${projects.find((x) => x.id === run.project_id)?.name || run.project_id}\n- Status: ${statusOf(run)}\n- Created: ${run.created_at}\n- Started: ${run.started_at || "Not started"}\n- Ended: ${run.ended_at || "Still running"}\n- Exit code: ${run.exit_code ?? "—"}\n- Ran in: ${run.worktree_id ? "a separate copy" : "the project folder"}\n\n## Last log lines\n\n\`\`\`text\n${lines}\n\`\`\``,
       )
       .then(() => succeed("detail"))
       .catch((e) => fail("detail", e));
@@ -330,6 +376,38 @@ export function Tasks({
                 ))}
               </select>
             </label>
+            {!!agent?.models.length && (
+              <label>
+                Model
+                <select
+                  value={model}
+                  onChange={(e) => choose({ model: e.target.value })}
+                >
+                  <option value="">Default</option>
+                  {agent.models.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {!!agent?.efforts.length && (
+              <label>
+                Effort
+                <select
+                  value={effort}
+                  onChange={(e) => choose({ effort: e.target.value })}
+                >
+                  <option value="">Default</option>
+                  {agent.efforts.map((x) => (
+                    <option key={x} value={x}>
+                      {efforts[x] ?? x}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             <label className="task-text">
               Task
               <textarea
@@ -429,6 +507,7 @@ export function Tasks({
                       {failures[run.failure] || failures.other}
                     </p>
                   )}
+                  {choiceOf(run) && <p className="muted">{choiceOf(run)}</p>}
                   {run.input_tokens != null && (
                     <p className="muted">
                       {run.input_tokens.toLocaleString("en")} tokens in,{" "}

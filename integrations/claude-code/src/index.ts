@@ -5,7 +5,10 @@ import type {
 } from "@the-hive/api-contracts";
 
 const patterns: [AgentFailure, RegExp][] = [
-  ["limit_reached", /usage limit|rate.?limit|\b429\b|quota|limit reached/i],
+  [
+    "limit_reached",
+    /usage limit|usage credits|rate.?limit|\b429\b|quota|limit reached/i,
+  ],
   ["overloaded", /overloaded|\b503\b|\b529\b|at capacity/i],
   [
     "signed_out",
@@ -60,6 +63,14 @@ export const claude: CliAdapter = {
     macos: "curl -fsSL https://claude.ai/install.sh | bash",
     windows: "irm https://claude.ai/install.ps1 | iex",
   },
+  // Short names always mean the newest model that this Claude Code knows.
+  models: [
+    { id: "fable", name: "Fable" },
+    { id: "opus", name: "Opus" },
+    { id: "sonnet", name: "Sonnet" },
+    { id: "haiku", name: "Haiku" },
+  ],
+  efforts: ["low", "medium", "high", "xhigh", "max"],
   signInArgs: ["auth", "login"],
   statusArgs: ["auth", "status", "--json"],
   signedIn: (result) =>
@@ -81,6 +92,8 @@ export const claude: CliAdapter = {
       request.access === "edit"
         ? "Read,Grep,Glob,Edit,Write"
         : "Read,Grep,Glob",
+      ...(request.model ? ["--model", request.model] : []),
+      ...(request.effort ? ["--effort", request.effort] : []),
       ...(request.mcp_config
         ? [
             "--mcp-config",
