@@ -1673,8 +1673,9 @@ tr:nth-child(even) .project-glyph {
 /* Agent integration screens */
 .agent-row {
   grid-template-columns:
-    8px minmax(100px, 1.1fr) minmax(120px, 1fr) minmax(60px, 0.6fr)
-    104px;
+    8px minmax(80px, 1fr) minmax(118px, 1fr) minmax(52px, 0.5fr)
+    100px;
+  gap: 2px 10px;
   min-height: 57px;
   align-items: center;
   padding: 12px 0;
@@ -1778,6 +1779,7 @@ span.step-heading:focus,
   border: 0;
 }
 .mode-switch label {
+  white-space: nowrap;
   position: relative;
   padding: 7px 13px;
   border: 1px solid var(--line);
@@ -1837,9 +1839,14 @@ span.step-heading:focus,
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-@media (max-width: 960px) {
+@container content (min-width: 761px) and (max-width: 1010px) {
+  .page-scene:has(.agent-row) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+@media (max-width: 1240px) {
   .agent-row {
-    grid-template-columns: 8px minmax(90px, 1fr) minmax(100px, 1fr) 104px;
+    grid-template-columns: 8px minmax(80px, 1fr) minmax(118px, 1fr) 100px;
   }
   .agent-row > span:nth-of-type(2) {
     display: none;

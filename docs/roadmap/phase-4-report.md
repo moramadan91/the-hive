@@ -27,6 +27,7 @@ Date: 2026-12-22. Status: **built and tested on a Mac, not released**.
 - Stop pressed while an agent was starting did not stop it. Fixed, with a test.
 - The new Task Queue had lost delete, copy report and error messages, and choosing a project allowed file changes. Fixed.
 - On Windows the sign-in terminal could not start an agent installed as a `.cmd` file, which is how npm installs them. The Windows tests found it. Fixed.
+- In a window of the default size the Connect button was cut off. Seen in the packaged app, fixed for every width from 760.
 
 ## Not tested yet
 
