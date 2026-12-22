@@ -1,0 +1,10 @@
+# Replaces .gitignore for `vercel deploy`.
+.env*
+!.env.example
+node_modules
+.next
+*.tsbuildinfo
+.DS_Store
+.git
+dist
+apps/desktop/src-tauri
