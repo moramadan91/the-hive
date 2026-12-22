@@ -61,6 +61,103 @@ test("password sign-in registers device and stores refresh session", async () =>
   assert.equal(s.value?.refresh_token, "refresh");
   s.account.close();
 });
+test("uses a non-empty profile display name and stores the fallback name", async () => {
+  const s = setup(async (url, init) => {
+    if (String(url).includes("grant_type=password"))
+      return Response.json(okAuth());
+    if (String(url).includes("register_device"))
+      return Response.json({ device_id: "device-profile" });
+    assert.equal(init?.method, "GET");
+    assert.equal(
+      new Headers(init?.headers).get("authorization"),
+      "Bearer access",
+    );
+    return Response.json([{ display_name: "Profile Ada" }]);
+  });
+  await s.account.signIn("a@b.test", "pw");
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(s.account.status().name, "Profile Ada");
+  assert.equal(s.value?.name, "Profile Ada");
+  assert.equal(s.value?.fallback_name, "Ada");
+  s.account.close();
+});
+test("empty profile display name falls back to metadata name", async () => {
+  const s = setup(async (url) => {
+    if (String(url).includes("grant_type=password"))
+      return Response.json(okAuth());
+    if (String(url).includes("register_device"))
+      return Response.json({ device_id: "device-empty" });
+    return Response.json([{ display_name: "   " }]);
+  });
+  await s.account.signIn("a@b.test", "pw");
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(s.account.status().name, "Ada");
+  assert.equal(s.value?.name, "Ada");
+  assert.equal(s.value?.fallback_name, "Ada");
+  s.account.close();
+});
+test("profile read failure preserves the saved name", async () => {
+  const s = setup(async (url) => {
+    if (String(url).includes("grant_type=password"))
+      return Response.json(okAuth());
+    if (String(url).includes("register_device"))
+      return Response.json({ device_id: "device-failure" });
+    throw new Error("offline");
+  });
+  await s.account.signIn("a@b.test", "pw");
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(s.account.status().name, "Ada");
+  assert.equal(s.value?.name, "Ada");
+  s.account.close();
+});
+test("sign-out during profile read stays signed out and leaves the store empty", async () => {
+  let release!: (response: Response) => void;
+  const waiting = new Promise<Response>((resolve) => (release = resolve));
+  const s = setup(async (url) => {
+    if (String(url).includes("grant_type=password"))
+      return Response.json(okAuth());
+    if (String(url).includes("register_device"))
+      return Response.json({ device_id: "device-signout" });
+    if (String(url).includes("profiles?")) return waiting;
+    return Response.json({});
+  });
+  await s.account.signIn("a@b.test", "pw");
+  await new Promise((r) => setTimeout(r, 10));
+  await s.account.signOut();
+  release(Response.json([{ display_name: "Late name" }]));
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(s.account.status().state, "signed_out");
+  assert.equal(s.value, null);
+  s.account.close();
+});
+test("refresh during profile read keeps the newer refresh token", async () => {
+  let release!: (response: Response) => void;
+  const waiting = new Promise<Response>((resolve) => (release = resolve));
+  const s = setup(async (url) => {
+    const path = String(url);
+    if (path.includes("grant_type=password"))
+      return Response.json({ ...okAuth(), expires_in: 300 });
+    if (path.includes("register_device"))
+      return Response.json({ device_id: "device-refresh" });
+    if (path.includes("profiles?")) return waiting;
+    if (path.includes("grant_type=refresh_token"))
+      return Response.json({
+        access_token: "new-access",
+        refresh_token: "new-refresh",
+        expires_in: 3600,
+      });
+    return Response.json({});
+  });
+  await s.account.signIn("a@b.test", "pw");
+  await new Promise((r) => setTimeout(r, 10));
+  const heartbeat = s.account.heartbeat();
+  await new Promise((r) => setTimeout(r, 10));
+  release(Response.json([{ display_name: "Profile Ada" }]));
+  await heartbeat;
+  assert.equal(s.value?.refresh_token, "new-refresh");
+  assert.equal(s.value?.name, "Profile Ada");
+  s.account.close();
+});
 test("wrong password returns fixed safe error", async () => {
   const s = setup(
     async () =>
@@ -98,7 +195,7 @@ test("Google PKCE callback exchanges code and wrong state is ignored", async () 
   assert.equal(good.status, 302);
   await new Promise((r) => setTimeout(r, 15));
   assert.equal(s.account.status().state, "signed_in");
-  assert.equal(calls, 2);
+  assert.equal(calls, 3); // token, device, profile
   s.account.close();
 });
 test("cancel closes pending Google listener", async () => {
@@ -121,6 +218,7 @@ test("stored session fits Windows credential limit", () => {
     refresh_token: "r".repeat(400),
     email: "ada@example.test",
     name: "Ada Lovelace",
+    fallback_name: "Ada Lovelace",
     device_id: "550e8400-e29b-41d4-a716-446655440000",
     private_key: Buffer.alloc(48).toString("base64"),
   };

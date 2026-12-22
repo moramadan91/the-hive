@@ -1,6 +1,6 @@
 # Phase 1 report
 
-Date: 2026-12-22. Status: **partly complete**. Everything that needs no outside account is built. Sign-in inside the desktop app and notarization are open.
+Date: 2026-12-22. Status: **partly complete**. Everything that needs no outside account is built. The table shows the state when the report was first written. Later work is under "Update" at the end.
 
 | Step                          | State                         | Evidence or what is missing                                                        |
 | ----------------------------- | ----------------------------- | ---------------------------------------------------------------------------------- |
@@ -52,3 +52,4 @@ Not proven: Developer ID signing, notarization, opening on another Mac, an updat
 - Google sign-in works on the local website. Email sign-up and password reset are not tested on the live project.
 - Website redesigned and published at https://thehive-app.vercel.app. Repository made public with the owner's approval.
 - Preview v0.0.1 published for Mac (signed, not notarized) and Windows (unsigned). Checksums are on the download page.
+- Sign-in works inside the desktop app. Preview v0.0.2 published.

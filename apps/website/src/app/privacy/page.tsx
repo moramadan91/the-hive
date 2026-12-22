@@ -13,8 +13,9 @@ export default function Privacy() {
       </p>
       <p>
         An account is optional. If you create one, the website stores your email
-        address and a list of your devices: name, platform and when each was
-        last seen.
+        address. A display name is stored if you give one. Your sessions list
+        the browser type and last activity. The desktop app asks this website if
+        a newer version exists; no account data is sent with that request.
       </p>
     </div>
   );

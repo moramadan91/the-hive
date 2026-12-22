@@ -85,3 +85,17 @@ Limits in the preview: no hosted Responses tools such as image generation, and a
 The runner listens on `\\.\pipe\the-hive-runner-<user>`. The desktop app checks that the server process belongs to the same Windows user before it sends the token.
 
 Known limit: Node creates the pipe with default permissions, so other users on the same PC can open it for reading. They cannot complete the hello step, because they do not have the token.
+
+## 18. The desktop app updates itself
+
+The app asks `https://thehive-app.vercel.app/updates/latest.json` 15 seconds after it starts and every 6 hours. It downloads a newer version in the background and installs it when the user quits, or at once with "Restart to update". The user can turn the automatic part off. No account data is sent.
+
+Every update is signed with The Hive's own key, separate from Apple and Windows signing. The app refuses a file whose signature or signed version does not match. The private key and its password stay on the owner's Mac. They are not in the repository or in GitHub. If the key is lost, installed apps can no longer update themselves and users must install by hand.
+
+## 19. An ended session loses access at once
+
+Supabase access tokens stay valid until they expire, even after a sign-out. Database rules therefore also check that the session still exists. This costs one indexed lookup.
+
+## 20. No passkeys yet
+
+Supabase passkeys are in beta, and a passkey is bound to the site's domain. Changing the domain makes every passkey useless. Decide again when The Hive has its final domain.

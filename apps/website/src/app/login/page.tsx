@@ -1,14 +1,15 @@
 export const dynamic = "force-dynamic";
 import { isSupabaseConfigured } from "../../lib/config.ts";
+import { problemMessage } from "../../lib/account.ts";
 import { createSupabaseServerClient } from "../../lib/supabase-server.ts";
 import { AuthForm, NotConfigured } from "../auth-form.tsx";
 import { login } from "../actions.ts";
-
 export default async function Login({
   searchParams,
 }: {
-  searchParams: Promise<{ joined?: string }>;
+  searchParams: Promise<{ joined?: string; problem?: string }>;
 }) {
+  const params = await searchParams;
   if (!isSupabaseConfigured())
     return (
       <div className="page">
@@ -17,7 +18,7 @@ export default async function Login({
       </div>
     );
   let joined: string | undefined;
-  if ((await searchParams).joined) {
+  if (params.joined) {
     const supabase = await createSupabaseServerClient();
     if ((await supabase?.auth.getUser())?.data.user) joined = "/account";
   }
@@ -30,6 +31,7 @@ export default async function Login({
       passwordAutoComplete="current-password"
       forgot
       joined={joined}
+      problem={problemMessage(params.problem)}
     >
       <p className="switch">
         New here? <a href="/signup">Create an account</a>

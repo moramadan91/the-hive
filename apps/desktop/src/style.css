@@ -290,6 +290,12 @@ kbd {
   padding: 0 6px;
   white-space: nowrap;
 }
+.update-quick {
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  white-space: nowrap;
+}
 .dot {
   display: inline-block;
   width: 8px;
@@ -803,6 +809,21 @@ tr:nth-child(even) .project-glyph {
 }
 .settings dt {
   min-width: 100px;
+}
+.update-actions {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+.update-auto {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+}
+.update-auto input {
+  accent-color: var(--purple-solid);
 }
 .segmented {
   display: inline-flex;

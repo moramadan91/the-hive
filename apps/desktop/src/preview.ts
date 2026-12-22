@@ -39,6 +39,28 @@ mockIPC((command, payload) => {
       version: "preview",
       data_location: "Browser preview, nothing is saved",
     };
+  if (command === "update_status")
+    return {
+      state: "idle",
+      current: "0.0.3",
+      version: null,
+      progress: null,
+      checked_at: Date.now(),
+      auto: true,
+      error: null,
+    };
+  if (command === "update_check") return undefined;
+  if (command === "update_install") return undefined;
+  if (command === "update_set_auto")
+    return {
+      state: "idle",
+      current: "0.0.3",
+      version: null,
+      progress: null,
+      checked_at: Date.now(),
+      auto: (payload as { enabled: boolean }).enabled,
+      error: null,
+    };
   if (command === "projects_add") {
     const name = args.path.split(/[\\/]/).filter(Boolean).pop() ?? args.path;
     projects = [

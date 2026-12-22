@@ -18,6 +18,7 @@ export type Session = {
   refresh_token: string;
   email: string;
   name: string;
+  fallback_name?: string;
   device_id: string;
   private_key: string;
 };
@@ -101,13 +102,14 @@ export function createAccount(options: Options) {
     path: string,
     body?: unknown,
     token?: string,
+    method = "POST",
   ): Promise<{ response: Response; data: any }> {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 15000);
     timeout.unref?.();
     try {
       const response = await fetcher(`${cloud}${path}`, {
-        method: "POST",
+        method,
         headers: headers(token),
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
         signal: controller.signal,
@@ -187,6 +189,7 @@ export function createAccount(options: Options) {
       refresh_token: refreshToken,
       email: String(user.email ?? ""),
       name,
+      fallback_name: name,
       device_id: String(deviceId),
       private_key: privateKey,
     };
@@ -205,6 +208,7 @@ export function createAccount(options: Options) {
     else if (!saved)
       status.error =
         "Signed in, but the session could not be saved on this computer.";
+    if (id === attempt) await readProfile(id, token, session);
   }
   async function acceptAuth(data: any, id: number) {
     if (id !== attempt) return;
@@ -248,7 +252,13 @@ export function createAccount(options: Options) {
         if (!data?.access_token || !data?.refresh_token) return false;
         const next = { ...old, refresh_token: data.refresh_token };
         session = next;
-        if (!(await save(next)))
+        const saved = await save(next);
+        if (id !== attempt) {
+          // Signed out while saving: leave nothing behind.
+          if (!session) await options.store.clear();
+          return false;
+        }
+        if (!saved)
           status.error =
             "Signed in, but the session could not be saved on this computer.";
         accessToken = data.access_token;
@@ -262,24 +272,65 @@ export function createAccount(options: Options) {
     })();
     return refreshTask;
   }
+  async function readProfile(id: number, token: string, original: Session) {
+    try {
+      const { response, data } = await request(
+        "/rest/v1/profiles?select=display_name",
+        undefined,
+        token,
+        "GET",
+      );
+      if (!response.ok || id !== attempt || !session) return;
+      if (
+        session.device_id !== original.device_id ||
+        session.private_key !== original.private_key
+      )
+        return;
+      const profileName = Array.isArray(data)
+        ? data[0]?.display_name
+        : data?.display_name;
+      const fallback = session.fallback_name ?? session.name;
+      const name =
+        typeof profileName === "string" && profileName.trim()
+          ? profileName.trim().slice(0, 200)
+          : fallback;
+      if (session.name === name) return;
+      const next = { ...session, fallback_name: fallback, name };
+      session = next;
+      status = { ...status, name };
+      const saved = await save(next);
+      // Signed out while saving: leave nothing behind.
+      if (!session) await options.store.clear();
+      else if (!saved && session === next)
+        status.error =
+          "Signed in, but the session could not be saved on this computer.";
+    } catch {}
+  }
   async function heartbeat() {
     if (!session) return;
     if (expiresAt < Date.now() + 360000) await refresh();
     if (!session || !accessToken) return;
+    const id = attempt;
+    const activeSession = session;
+    const token = accessToken;
     try {
       const { response, data } = await request(
         "/rest/v1/rpc/record_heartbeat",
         {},
-        accessToken,
+        token,
       );
+      if (id !== attempt || session !== activeSession) return;
       if (
         !response.ok &&
         String(data?.message ?? data?.hint ?? "").includes("no live device")
       ) {
         await options.store.clear();
         setSignedOut("This computer was removed from your account.");
+        return;
       }
     } catch {}
+    if (id === attempt && session === activeSession)
+      await readProfile(id, token, activeSession);
   }
   timer = setInterval(() => {
     void heartbeat();
@@ -449,5 +500,13 @@ export function createAccount(options: Options) {
     } catch {}
     return status;
   }
-  return { status: () => status, signIn, google, cancel, signOut, close };
+  return {
+    status: () => status,
+    signIn,
+    google,
+    cancel,
+    signOut,
+    heartbeat,
+    close,
+  };
 }

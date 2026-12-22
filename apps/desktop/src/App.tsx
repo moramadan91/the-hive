@@ -5,6 +5,7 @@ import { Icon, Mark } from "./icons";
 import { Graph } from "./Graph";
 import { Palette } from "./Palette";
 import { AccountPage, useAccount } from "./Account";
+import { useUpdates, updateMessage } from "./Updates";
 
 type Theme = "system" | "dark" | "light";
 type LogEvent = { time: string; text: string };
@@ -94,6 +95,7 @@ export function App() {
     return () => window.clearInterval(timer);
   }, []);
   const [account, runAccount] = useAccount(tauri && status.state === "running");
+  const updates = useUpdates(tauri);
   // The runner can take seconds to start, so ask for projects once it is up.
   useEffect(() => {
     if (tauri && status.state === "running") void refresh();
@@ -289,6 +291,14 @@ export function App() {
                 <i className={`dot${runnerOn ? " good" : ""}`} />
                 {runnerOn ? "Runner on" : `Runner ${status.state}`}
               </span>
+              {updates.status.state === "ready" && (
+                <button
+                  className="text-button update-quick"
+                  onClick={updates.install}
+                >
+                  Restart to update
+                </button>
+              )}
             </div>
           </header>
           <main className="content">
@@ -407,7 +417,7 @@ export function App() {
                           {status.state}
                         </dd>
                         <dt>Version</dt>
-                        <dd className="mono">{status.version}</dd>
+                        <dd className="mono">{updates.status.current}</dd>
                         <dt>Projects</dt>
                         <dd>{count}</dd>
                       </dl>
@@ -574,12 +584,51 @@ export function App() {
                     </div>
                   </section>
                   <section className="settings">
+                    <h2>Updates</h2>
+                    <dl>
+                      <dt>Current version</dt>
+                      <dd className="mono">{updates.status.current}</dd>
+                    </dl>
+                    <p role="status" aria-live="polite">
+                      {updateMessage(updates.status)}
+                    </p>
+                    <div className="update-actions">
+                      <button
+                        className="btn"
+                        disabled={
+                          updates.status.state === "checking" ||
+                          updates.status.state === "downloading" ||
+                          updates.status.state === "installing"
+                        }
+                        onClick={() =>
+                          updates.status.state === "ready"
+                            ? updates.install()
+                            : updates.check()
+                        }
+                      >
+                        {updates.status.state === "ready"
+                          ? "Restart to update"
+                          : updates.status.state === "checking"
+                            ? "Checking…"
+                            : "Check for updates"}
+                      </button>
+                      <label className="update-auto">
+                        <input
+                          type="checkbox"
+                          checked={updates.status.auto}
+                          onChange={(e) => updates.setAuto(e.target.checked)}
+                        />{" "}
+                        Install updates automatically
+                      </label>
+                    </div>
+                  </section>
+                  <section className="settings">
                     <h2>Runner</h2>
                     <dl>
                       <dt>Status</dt>
                       <dd>{status.state}</dd>
                       <dt>Version</dt>
-                      <dd className="mono">{status.version}</dd>
+                      <dd className="mono">{updates.status.current}</dd>
                       <dt>Data location</dt>
                       <dd className="mono">{status.data_location}</dd>
                     </dl>
@@ -645,7 +694,7 @@ export function App() {
               <i className={`dot${runnerOn ? " good" : ""}`} />
               {status.state}
             </span>
-            <code>{status.version}</code>
+            <code>{updates.status.current}</code>
             <span>
               {count} {count === 1 ? "project" : "projects"}
             </span>
@@ -663,6 +712,7 @@ export function App() {
         theme={theme}
         onTheme={setTheme}
         onRefresh={() => void refresh()}
+        onCheckUpdates={updates.check}
       />
     </div>
   );

@@ -3,7 +3,7 @@ import { useRouter } from "next/navigation";
 import { useActionState, useState, type ReactNode } from "react";
 import { JoinScene, type JoinState } from "@the-hive/ui/join-scene.tsx";
 import type { AuthState } from "./actions.ts";
-import { google } from "./actions.ts";
+import { google, resend } from "./actions.ts";
 
 type Action = (state: AuthState, form: FormData) => Promise<AuthState>;
 
@@ -60,6 +60,7 @@ export function AuthForm({
   showGoogle = true,
   forgot = false,
   joined,
+  problem,
   children,
 }: {
   title: string;
@@ -74,12 +75,18 @@ export function AuthForm({
   forgot?: boolean;
   /** Where to go when sign-in already happened, as after Google. */
   joined?: string | undefined;
+  /** Why an email link or Google brought the visitor back here. */
+  problem?: string | null;
   children?: ReactNode;
 }) {
   const router = useRouter();
   const [state, dispatch, pending] = useActionState(action, { next: joined });
   const [gState, gDispatch, gPending] = useActionState(google, {});
   const [email, setEmail] = useState("");
+  const [resendState, resendDispatch, resendPending] = useActionState(
+    resend,
+    {},
+  );
   const [visible, setVisible] = useState(false);
   const error = state.error ?? gState.error;
   const busy = pending || gPending;
@@ -106,6 +113,26 @@ export function AuthForm({
           <p role="status" className="notice">
             {state.notice}
           </p>
+        ) : null}
+        {problem && !state.error && !state.notice && !next ? (
+          <p role="alert" className="error problem">
+            {problem}
+          </p>
+        ) : null}
+        {state.email ? (
+          <form action={resendDispatch} className="resend">
+            <input type="hidden" name="email" value={state.email} />
+            <button className="quiet" disabled={resendPending}>
+              {resendPending ? "Sending" : "Send the confirmation again"}
+            </button>
+            {resendState.error ? (
+              <p role="alert" className="error">
+                {resendState.error}
+              </p>
+            ) : resendState.notice ? (
+              <p role="status">{resendState.notice}</p>
+            ) : null}
+          </form>
         ) : null}
         {showGoogle ? (
           <>

@@ -10,13 +10,15 @@ declare
   desk uuid; phone uuid; desk_b uuid; proj uuid; n int; r text := ''; t text;
 begin
   insert into auth.users (id) values (a), (b);
+  insert into auth.sessions (id, user_id) values
+    (s_desk, a), (s_phone, a), (s_web, a), (s_b, b);
 
   -- User A: desktop with one project, then a linked phone. User B: desktop.
   perform set_config('request.jwt.claims', json_build_object('sub', a, 'session_id', s_desk, 'role', 'authenticated')::text, true);
   execute 'set local role authenticated';
   desk := public.register_device('a-desk', 'macos', key, '{}');
   insert into public.projects (user_id, display_name) values (a, 'a-project') returning id into proj;
-  perform set_config('request.jwt.claims', json_build_object('sub', a, 'session_id', s_phone, 'role', 'authenticated')::text, true);
+  perform set_config('request.jwt.claims', json_build_object('sub', a, 'session_id', s_desk, 'role', 'authenticated')::text, true);
   phone := public.register_device('a-phone', 'ios', key, '{}');
   perform set_config('request.jwt.claims', json_build_object('sub', b, 'session_id', s_b, 'role', 'authenticated')::text, true);
   desk_b := public.register_device('b-desk', 'macos', key, '{}');
@@ -39,6 +41,12 @@ begin
   end;
 
   execute 'reset role';
+  begin
+    perform public.revoke_session(s_desk);
+    r := r || 'FAIL B cannot end A session' || chr(10);
+  exception when others then
+    r := r || 'PASS B cannot end A session' || chr(10);
+  end;
   insert into public.device_links (user_id, mobile_device_id, desktop_device_id) values (a, phone, desk);
 
   -- A's phone sends a command: the trigger must notify A's desktop channel.
@@ -89,7 +97,18 @@ begin
   select count(*) into n from public.projects;
   r := r || case when n = 0 then 'PASS' else 'FAIL' end || ' website session cannot read projects' || chr(10);
   execute 'reset role';
-  update public.devices set revoked_at = now() where id = desk;
+  delete from auth.sessions where id = s_web;
+  perform set_config('request.jwt.claims', json_build_object('sub', a, 'session_id', s_web, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  select count(*) into n from public.devices;
+  r := r || case when n = 0 then 'PASS' else 'FAIL' end || ' ended website session reads nothing' || chr(10);
+  execute 'reset role';
+  perform set_config('request.jwt.claims', json_build_object('sub', a, 'session_id', s_phone, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  perform public.revoke_device(desk);
+  execute 'reset role';
+  select count(*) into n from auth.sessions where id = s_desk;
+  r := r || case when n = 0 then 'PASS' else 'FAIL' end || ' revoked device auth session is gone' || chr(10);
   perform set_config('request.jwt.claims', json_build_object('sub', a, 'session_id', s_desk, 'role', 'authenticated')::text, true);
   perform set_config('realtime.topic', t, true);
   execute 'set local role authenticated';

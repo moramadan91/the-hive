@@ -11,6 +11,7 @@ export function Palette({
   theme,
   onTheme,
   onRefresh,
+  onCheckUpdates,
 }: {
   open: boolean;
   onClose: () => void;
@@ -19,6 +20,7 @@ export function Palette({
   theme: Theme;
   onTheme: (t: Theme) => void;
   onRefresh: () => void;
+  onCheckUpdates: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null),
     input = useRef<HTMLInputElement>(null),
@@ -37,12 +39,14 @@ export function Palette({
       "Use light theme",
       "Use system theme",
       "Refresh",
+      "Check for updates",
     ].map((label) => ({
       group: "Actions",
       label,
       run: () => {
         if (label === "Add project") onNavigate("Projects");
         else if (label === "Refresh") onRefresh();
+        else if (label === "Check for updates") onCheckUpdates();
         else
           onTheme(
             label === "Use dark theme"

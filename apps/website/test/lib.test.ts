@@ -106,3 +106,45 @@ test("a desktop sign-in code only goes back to this computer", () => {
     );
   assert.equal(go("port=50123&state=short&code=a"), null);
 });
+
+import {
+  authErrorMessage,
+  browserLabel,
+  buildCsp,
+  problemMessage,
+  validateDisplayName,
+} from "../src/lib/account.ts";
+test("browser labels are short and safe", () => {
+  assert.equal(
+    browserLabel(
+      "Mozilla/5.0 (Macintosh; Intel Mac OS X) AppleWebKit/537.36 Chrome/120.0 Safari/537.36",
+    ),
+    "Chrome on macOS",
+  );
+  assert.equal(browserLabel("node"), "Browser");
+});
+test("problem keys map only to fixed messages", () => {
+  assert.match(problemMessage("link")!, /expired or was already used/);
+  assert.equal(problemMessage("https://bad"), null);
+  assert.match(problemMessage("link", true)!, /Ask for a new one/);
+});
+test("display name validation trims and permits empty", () => {
+  assert.equal(validateDisplayName("  "), null);
+  assert.equal(validateDisplayName("  Alice  "), null);
+  assert.ok(validateDisplayName("x".repeat(81)));
+});
+test("CSP uses a nonce and omits inline scripts", () => {
+  const csp = buildCsp("abc", false);
+  assert.match(csp, /nonce-abc/);
+  assert.doesNotMatch(csp, /script-src[^;]*unsafe-inline/);
+});
+test("auth errors use fixed send failure messages", () => {
+  assert.equal(
+    authErrorMessage("over_email_send_rate_limit", "x"),
+    "Too many emails were sent. Try again in an hour",
+  );
+  assert.equal(
+    authErrorMessage("weak_password", "x"),
+    "Choose a stronger password and try again.",
+  );
+});

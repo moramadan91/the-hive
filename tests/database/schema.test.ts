@@ -1,6 +1,6 @@
 import test, { before, after } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 import { randomUUID } from "node:crypto";
@@ -16,13 +16,22 @@ const { PGlite } = createRequire(import.meta.url)("@electric-sql/pglite") as {
   PGlite: new () => PGliteLike;
 };
 
-const schemaPath = fileURLToPath(
-  new URL("../../supabase/migrations/20261222000000_init.sql", import.meta.url),
-);
-const fullSql = readFileSync(schemaPath, "utf8");
 const marker = "\n-- SUPABASE ONLY";
-const markerAt = fullSql.indexOf(marker);
-const sql = markerAt >= 0 ? fullSql.slice(0, markerAt) : fullSql;
+const migrationsDir = fileURLToPath(
+  new URL("../../supabase/migrations/", import.meta.url),
+);
+const migrations = readdirSync(migrationsDir)
+  .filter((name) => name.endsWith(".sql"))
+  .sort();
+const migrationSql = migrations.map((name) => {
+  const contents = readFileSync(
+    new URL(`../../supabase/migrations/${name}`, import.meta.url),
+    "utf8",
+  );
+  const markerAt = contents.indexOf(marker);
+  return markerAt >= 0 ? contents.slice(0, markerAt) : contents;
+});
+const fullSql = migrationSql.join("\n");
 
 const KEY = "A".repeat(43) + "=";
 const SIG = "A".repeat(86) + "==";
@@ -36,6 +45,7 @@ const HASH_0 = "0".repeat(64);
 const HASH_1 = "1".repeat(64);
 
 let db: PGliteLike;
+const seenSessions = new Set<string>();
 
 const userA = randomUUID();
 const userB = randomUUID();
@@ -76,6 +86,7 @@ async function asUser<T extends Row>(
   text: string,
   params?: unknown[],
 ): Promise<T[]> {
+  await ensureSession(userId, sessionId);
   await db.exec("RESET ROLE; SET ROLE authenticated;");
   await db.query("select set_config('request.jwt.claims', $1, false)", [
     JSON.stringify({ sub: userId, session_id: sessionId }),
@@ -90,11 +101,21 @@ async function asUserQuery(
   text: string,
   params?: unknown[],
 ): Promise<QueryResult<Row>> {
+  await ensureSession(userId, sessionId);
   await db.exec("RESET ROLE; SET ROLE authenticated;");
   await db.query("select set_config('request.jwt.claims', $1, false)", [
     JSON.stringify({ sub: userId, session_id: sessionId }),
   ]);
   return db.query<Row>(text, params);
+}
+
+async function ensureSession(userId: string, sessionId: string): Promise<void> {
+  if (seenSessions.has(sessionId)) return;
+  seenSessions.add(sessionId);
+  await admin("insert into auth.sessions (id, user_id) values ($1, $2)", [
+    sessionId,
+    userId,
+  ]);
 }
 
 async function asAnon<T extends Row>(
@@ -190,7 +211,16 @@ async function linkPhone(
 }
 
 before(async () => {
-  assert.ok(markerAt > 0, "schema must contain the SUPABASE ONLY marker");
+  assert.ok(
+    readFileSync(
+      new URL(
+        "../../supabase/migrations/20261222000000_init.sql",
+        import.meta.url,
+      ),
+      "utf8",
+    ).includes(marker),
+    "base schema must contain the SUPABASE ONLY marker",
+  );
   db = new PGlite();
   await db.exec(`
     do $$ begin
@@ -200,6 +230,11 @@ before(async () => {
     end $$;
     create schema if not exists auth;
     create table if not exists auth.users (id uuid primary key);
+    create table if not exists auth.sessions (
+      id uuid primary key, user_id uuid not null references auth.users (id) on delete cascade,
+      created_at timestamptz not null default now(), updated_at timestamptz,
+      refreshed_at timestamp, user_agent text, ip inet, not_after timestamptz
+    );
     create or replace function auth.jwt() returns jsonb language sql stable as
       $fn$ select coalesce(nullif(current_setting('request.jwt.claims', true), '')::jsonb, '{}'::jsonb) $fn$;
     create or replace function auth.uid() returns uuid language plpgsql stable as
@@ -208,7 +243,7 @@ before(async () => {
     grant execute on function auth.jwt() to anon, authenticated, service_role;
     grant execute on function auth.uid() to anon, authenticated, service_role;
   `);
-  await db.exec(sql);
+  for (const sql of migrationSql) await db.exec(sql);
 
   await admin("insert into auth.users (id) values ($1), ($2)", [userA, userB]);
 
@@ -438,7 +473,7 @@ test("every public table has RLS enabled and forced, exactly the cloud tables", 
   }
 });
 
-test("anon has no table privileges and cannot execute the eight functions", async () => {
+test("anon has no table privileges and cannot execute protected functions", async () => {
   assert.equal(
     await adminScalar(
       "select count(*)::int as c from information_schema.role_table_grants where grantee = 'anon' and table_schema = 'public'",
@@ -454,6 +489,9 @@ test("anon has no table privileges and cannot execute the eight functions", asyn
     "public.submit_command(uuid,text,text)",
     "public.ack_command(uuid,text,text,uuid)",
     "public.record_heartbeat()",
+    "public.list_sessions()",
+    "public.revoke_session(uuid)",
+    "public.revoke_other_sessions()",
   ];
   for (const fn of fns) {
     assert.equal(
@@ -1031,7 +1069,14 @@ test("functions-only tables stay unwritable by clients", async () => {
 });
 
 test("realtime and locking rules in the SUPABASE ONLY block", async () => {
-  const supa = fullSql.slice(markerAt);
+  const baseSql = readFileSync(
+    new URL(
+      "../../supabase/migrations/20261222000000_init.sql",
+      import.meta.url,
+    ),
+    "utf8",
+  );
+  const supa = baseSql.slice(baseSql.indexOf(marker));
   assert.ok(!fullSql.includes("#variable_conflict"));
   assert.ok(fullSql.includes("revoke_device.device_id"));
   assert.ok(
@@ -1500,6 +1545,17 @@ test("website session cannot read projects but can revoke; revoked device loses 
     "expired",
   );
 
+  assert.equal(
+    await adminScalar("select count(*)::int from auth.sessions where id = $1", [
+      sessDeskA,
+    ]),
+    0,
+  );
+  assert.equal(
+    await scalar(userA, sessDeskA, "select public.is_website_session()"),
+    false,
+  );
+
   // The revoked desktop session now reads nothing.
   for (const t of ["projects", "tasks", "task_events"]) {
     const rows = await asUser<Row>(
@@ -1516,5 +1572,129 @@ test("website session cannot read projects but can revoke; revoked device loses 
       validPayload(phoneA, deskA),
       SIG,
     ]),
+  );
+});
+
+test("session liveness, listing and revocation follow auth.sessions", async () => {
+  const endedWeb = randomUUID();
+  await ensureSession(userA, endedWeb);
+  await admin("delete from auth.sessions where id = $1", [endedWeb]);
+  assert.equal(
+    await scalar(userA, endedWeb, "select public.is_website_session()"),
+    false,
+  );
+  assert.equal(
+    await scalar(userA, endedWeb, "select count(*)::int from public.devices"),
+    0,
+  );
+
+  const expired = randomUUID();
+  await ensureSession(userA, expired);
+  await admin(
+    "update auth.sessions set not_after = now() - interval '1 second' where id = $1",
+    [expired],
+  );
+  assert.equal(
+    await scalar(userA, expired, "select public.current_session_id()"),
+    null,
+  );
+
+  const browser = randomUUID();
+  await ensureSession(userA, browser);
+  await admin("update auth.sessions set user_agent = 'browser' where id = $1", [
+    browser,
+  ]);
+  const listed = await asUser<Row>(
+    userA,
+    sessWebA,
+    "select * from public.list_sessions()",
+  );
+  assert.ok(
+    listed.some((row) => row["id"] === sessWebA && row["is_current"] === true),
+  );
+  assert.ok(listed.every((row) => !Object.hasOwn(row, "ip")));
+  assert.ok(
+    listed.every(
+      (row) =>
+        ![String(sessWebB), String(sessDeskB)].includes(String(row["id"])),
+    ),
+  );
+  assert.equal(
+    await scalar(userA, sessWebA, "select public.revoke_session($1)", [
+      browser,
+    ]),
+    "revoked",
+  );
+  assert.equal(
+    await adminScalar("select count(*)::int from auth.sessions where id = $1", [
+      browser,
+    ]),
+    0,
+  );
+  assert.equal(
+    await adminScalar(
+      "select summary from public.audit_events where event_type = 'session_revoked' order by created_at desc limit 1",
+    ),
+    "Browser session ended",
+  );
+  assert.equal(
+    await scalar(userA, sessWebA, "select public.revoke_session($1)", [
+      sessDeskA2,
+    ]),
+    "revoked",
+  );
+  assert.equal(
+    await adminScalar("select count(*)::int from auth.sessions where id = $1", [
+      sessDeskA2,
+    ]),
+    0,
+  );
+  await assert.rejects(
+    scalar(userB, sessWebB, "select public.revoke_session($1)", [sessWebA]),
+    /session not found/,
+  );
+  assert.equal(
+    await adminScalar("select count(*)::int from auth.sessions where id = $1", [
+      sessWebA,
+    ]),
+    1,
+  );
+});
+
+test("revoke_other_sessions preserves the caller's website or device session", async () => {
+  const browserA = randomUUID();
+  await ensureSession(userA, browserA);
+  const beforeCount = Number(
+    await adminScalar(
+      "select count(*)::int from auth.sessions where user_id = $1",
+      [userA],
+    ),
+  );
+  assert.equal(
+    await scalar(userA, sessWebA, "select public.revoke_other_sessions()"),
+    beforeCount - 1,
+  );
+  assert.equal(
+    await adminScalar("select count(*)::int from auth.sessions where id = $1", [
+      sessWebA,
+    ]),
+    1,
+  );
+  assert.equal(
+    await adminScalar(
+      "select count(*)::int from auth.sessions where user_id = $1",
+      [userA],
+    ),
+    1,
+  );
+  assert.equal(
+    await scalar(userB, sessDeskB, "select public.revoke_other_sessions()"),
+    2,
+  );
+  assert.equal(
+    await adminScalar("select count(*)::int from auth.sessions where id = $1", [
+      sessDeskB,
+    ]),
+    1,
   );
 });

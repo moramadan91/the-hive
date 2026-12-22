@@ -4,15 +4,18 @@ Migrations, functions, seed. Rules: `docs/architecture/monorepo.md`.
 
 ## Migrations
 
-`migrations/20261222000000_init.sql` is the first migration. It has not been applied to any Supabase project yet.
+| File                          | What it does                                      | Live project |
+| ----------------------------- | ------------------------------------------------- | ------------ |
+| `20261222000000_init.sql`     | Tables, row level security, device functions      | Applied      |
+| `20261223000000_sessions.sql` | List and end sessions; ended sessions lose access | Not applied  |
 
-To apply it later, once a Supabase project exists:
+Apply the second one before deploying a website that has the account page from Phase 2. To apply:
 
 ```bash
 npx supabase link --project-ref <project-ref>
 npx supabase db push
 ```
 
-For a local stack instead: `npx supabase start`, then `npx supabase migration up`.
+Then run `tests/database/live-rls-check.sql` in the SQL editor. It rolls back its own test data.
 
-Warning: the block after `-- SUPABASE ONLY` in the migration is untested. It has never run on a real Supabase stack, so test it there before relying on it.
+For a local stack instead: `npx supabase start`, then `npx supabase migration up`.
