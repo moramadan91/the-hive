@@ -54,7 +54,7 @@ The review found these, all fixed: a command refused as too early could have run
 ## Known limits
 
 - A person who turns a project off while offline and then signs in with another account leaves the old copy in the first account's cloud.
-- An answer can quote code. The screen says so.
+- A title or an answer can name a file, such as `src/app.ts`, or quote code. The screen says so. Full folder paths are removed.
 - A folder name with spaces, outside the project, can be removed only in part.
 
 ## Not tested yet

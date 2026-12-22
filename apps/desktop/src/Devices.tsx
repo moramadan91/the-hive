@@ -302,8 +302,9 @@ export function Devices({ navigate }: { navigate: (area: string) => void }) {
             ))}
             <small>
               For these projects, the cloud gets the project name, a short task
-              title, the status and the agent's answer. An answer can quote your
-              code. Your files, folder paths and logs stay here.
+              title, the status and the agent's answer. A title or an answer can
+              name a file or quote code. Your files, full folder paths and logs
+              stay here.
             </small>
           </section>
         </div>
