@@ -132,7 +132,9 @@ export class Terminals {
     const invocation = executableInvocation(executable, args);
     const terminal = openTerminal({
       shell: invocation.executable,
-      args: invocation.args,
+      args: invocation.windowsVerbatimArguments
+        ? invocation.args.join(" ")
+        : invocation.args,
       cwd: homedir(),
       env,
       cols,

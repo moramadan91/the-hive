@@ -3,7 +3,16 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { ask, hello, rmTemp, socketFor, start, stop, temp } from "./helpers.ts";
+import {
+  ask,
+  hello,
+  rmTemp,
+  socketFor,
+  start,
+  stop,
+  temp,
+  waitExit,
+} from "./helpers.ts";
 import { makeFakes } from "./fake-agents.ts";
 
 type Reply = Record<string, any>;
@@ -94,6 +103,15 @@ async function setup(connect = true): Promise<Ctx> {
 }
 
 async function cleanup(ctx: Ctx): Promise<void> {
+  // On Windows a signal ends the runner at once and leaves its agents behind.
+  // The app asks it to shut down, so do the same.
+  if (ctx.child && ctx.child.exitCode === null) {
+    await ctx.call("shutdown").catch(() => {});
+    await Promise.race([
+      waitExit(ctx.child),
+      new Promise((r) => setTimeout(r, 10000).unref()),
+    ]);
+  }
   await stop(ctx.child);
   rmTemp(ctx.data);
   rmTemp(ctx.bins);

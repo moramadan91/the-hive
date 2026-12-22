@@ -23,7 +23,8 @@ export type Terminal = {
 
 export function openTerminal(options: {
   shell: string;
-  args: string[];
+  /** On Windows, a string is passed on as it is, without more quoting. */
+  args: string[] | string;
   cwd: string;
   env: Record<string, string>;
   cols: number;
