@@ -383,7 +383,10 @@ export function App() {
                           Plan it
                         </button>
                       </div>
-                      <p>Planning turns on when agent connections arrive.</p>
+                      <p>
+                        Planning comes in the next phase. Until then, give one
+                        agent a task in Task Queue.
+                      </p>
                     </form>
                   </div>
                   <section

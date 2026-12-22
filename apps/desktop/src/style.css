@@ -490,9 +490,6 @@ kbd {
 .node-circle.on-dark {
   color: #fff;
 }
-.node-agent .node-circle {
-  background: var(--dot);
-}
 .node-idle .node-circle {
   background: var(--dot);
   color: var(--text);
@@ -525,6 +522,10 @@ kbd {
 .node-text small {
   font-size: 12px;
   color: var(--muted);
+}
+.node-agent .node-text {
+  right: calc(100% + 11px);
+  left: auto;
 }
 .node-hub .node-text,
 .node-runner .node-text,
@@ -1451,6 +1452,10 @@ tr:nth-child(even) .project-glyph {
   flex-direction: column;
   gap: 12px;
   min-height: 0;
+  overflow-y: auto;
+}
+.run-detail .run-log {
+  flex: 1 0 160px;
 }
 .run-log,
 .diff-view {
@@ -1655,68 +1660,101 @@ tr:nth-child(even) .project-glyph {
 /* Agent integration screens */
 .agent-row {
   grid-template-columns:
-    8px minmax(110px, 1.1fr) minmax(120px, 1fr) minmax(64px, 0.6fr)
-    auto;
+    8px minmax(100px, 1.1fr) minmax(120px, 1fr) minmax(60px, 0.6fr)
+    104px;
+  min-height: 57px;
   align-items: center;
   padding: 12px 0;
 }
 .agent-row code {
   grid-column: auto;
 }
+.agent-row > .btn {
+  justify-self: end;
+}
 .agent-row .confirm-inline {
+  grid-column: 2 / -1;
   margin: 0;
   padding: 0;
   background: none;
   border: 0;
 }
-.connect-page {
-  height: 100%;
-  overflow: auto;
-  padding: 24px clamp(20px, 5vw, 64px) 40px;
-}
-.connect-page > h2 {
-  margin: 22px 0 18px;
-}
 .connect-steps {
-  max-width: 760px;
-  margin: 0;
+  width: 100%;
+  margin: 12px 0 0;
   padding: 0;
   list-style: none;
 }
 .connect-steps > li {
-  border-top: 1px solid var(--line);
+  position: relative;
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  column-gap: 14px;
+  padding-bottom: 20px;
 }
-.connect-steps > li:last-child {
-  border-bottom: 1px solid var(--line);
+/* The line that joins one step to the next. */
+.connect-steps > li:not(:last-child)::before {
+  position: absolute;
+  top: 34px;
+  bottom: 6px;
+  left: 13px;
+  width: 2px;
+  background: color-mix(in srgb, var(--text) 16%, transparent);
+  content: "";
+}
+.step-mark {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border: 1px solid color-mix(in srgb, var(--text) 28%, transparent);
+  border-radius: 50%;
+  font-size: 13px;
+  font-weight: 600;
+}
+.connect-steps > li.open > .step-mark {
+  color: #fff;
+  background: var(--purple-solid);
+  border-color: var(--purple-solid);
 }
 .step-heading {
-  width: 100%;
-  padding: 16px 0;
+  justify-self: start;
+  padding: 0;
+  line-height: 28px;
   text-align: left;
   font-size: 16px;
   font-weight: 600;
+  outline-offset: 4px;
 }
-.connect-steps li[aria-current="step"] .step-heading {
-  color: var(--blue-text);
+.connect-steps > li:not(.open) > span.step-heading {
+  color: var(--muted);
 }
 .step-content {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-column: 2;
   justify-items: start;
   gap: 12px;
-  padding: 0 0 20px 28px;
+  padding-top: 8px;
 }
 .step-content p {
-  max-width: 70ch;
+  max-width: 56ch;
 }
 .step-content code.selectable {
   user-select: text;
   -webkit-user-select: text;
   overflow-wrap: anywhere;
 }
+/* Focus moves here for screen readers; it is not a control. */
+span.step-heading:focus,
+.words h2:focus {
+  outline: none;
+}
 .connect-terminal {
-  width: min(100%, 760px);
-  height: 230px;
-  flex: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  width: 100%;
+  height: 300px;
 }
 .task-form .mode-switch {
   display: flex;
@@ -1737,25 +1775,58 @@ tr:nth-child(even) .project-glyph {
   margin: 0 7px 0 0;
   accent-color: var(--purple-solid);
 }
-.task-prompt {
-  min-height: 92px;
-  padding: 10px 12px;
+.task-form .task-text {
+  width: 100%;
+}
+.task-text textarea {
+  height: 60px;
+  padding: 9px 12px;
+  font-family: inherit;
   resize: vertical;
-  font: inherit;
+  font-weight: 500;
+}
+.task-form .task-text + .task-copy {
+  flex: 1;
+  align-self: center;
+  width: auto;
+}
+.task-none {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.rows time,
+.rows time ~ span + span {
+  justify-self: end;
+}
+.rows b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .worker-row {
   padding-left: 40px !important;
 }
 .run-summary {
-  padding-bottom: 4px;
+  display: grid;
+  flex: none;
+  gap: 4px;
 }
 .run-summary h3 {
-  margin-bottom: 6px;
+  margin: 0;
   font-size: 15px;
+}
+.run-summary p {
+  max-width: 75ch;
+  margin: 0 0 8px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 @media (max-width: 960px) {
   .agent-row {
-    grid-template-columns: 8px minmax(90px, 1fr) minmax(100px, 1fr) auto;
+    grid-template-columns: 8px minmax(90px, 1fr) minmax(100px, 1fr) 104px;
   }
   .agent-row > span:nth-of-type(2) {
     display: none;

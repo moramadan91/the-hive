@@ -80,7 +80,7 @@ export function XtermView({
   }, [terminalId, theme]);
   return (
     <div
-      className="terminal-surface connect-terminal"
+      className="terminal-surface"
       ref={host}
       aria-label="Sign-in terminal"
     />

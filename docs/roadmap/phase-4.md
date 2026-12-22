@@ -153,6 +153,6 @@ Limits: same project only, a worker cannot delegate, at most 3 running workers f
 2. A real Codex task edits a file in a copy, and the change shows in Git and Diff.
 3. Claude Code hands a task to Codex through MCP and gets its result. This needs the person to sign in to Claude Code.
 4. Tests on macOS and Windows pass, with fake agent programs, never with real accounts.
-5. Report, then a user guide and a video of the steps.
+5. Report. The user guide and the video come once, at the end of the whole project (decided on 2026-12-22).
 
 Not in this phase: API keys, choice of model, automatic choice of agent, quota display (Phase 5).

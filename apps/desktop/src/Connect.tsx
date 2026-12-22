@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { call, errorMessage, type Agent, type TerminalInfo } from "./api";
+import { Stage } from "./Stage";
 import { XtermView } from "./Terminal";
 import { failures } from "./Tasks";
 
@@ -166,7 +167,7 @@ export function Connect({
     }
   }
   return (
-    <main className="connect-page">
+    <Stage scene="Agent Manager">
       <button className="btn" onClick={back}>
         Back
       </button>
@@ -197,19 +198,24 @@ export function Connect({
                   aria-current={open ? "step" : undefined}
                   className={open ? "open" : ""}
                 >
+                  <span className="step-mark" aria-hidden="true">
+                    {n < step ? (
+                      <svg width="14" height="14" viewBox="0 0 16 16">
+                        <path
+                          d="m3 8 3 3 7-7"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                        />
+                      </svg>
+                    ) : (
+                      n
+                    )}
+                  </span>
                   {n < step ? (
                     <button className="step-heading" onClick={() => setStep(n)}>
-                      <span aria-hidden="true">
-                        <svg width="14" height="14" viewBox="0 0 16 16">
-                          <path
-                            d="m3 8 3 3 7-7"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="2"
-                          />
-                        </svg>
-                      </span>
-                      <span className="sr-only">Done </span> {title}
+                      {title}
+                      <span className="sr-only">, done</span>
                     </button>
                   ) : (
                     <span
@@ -223,11 +229,12 @@ export function Connect({
                       tabIndex={open ? -1 : undefined}
                       className="step-heading"
                     >
-                      {n}. {title}
+                      {title}
                     </span>
                   )}
                   {open && (
                     <div className="step-content">
+                      {message && <p role="status">{message}</p>}
                       {n === 1 && (
                         <>
                           {currentAgent.installed ? (
@@ -314,15 +321,17 @@ export function Connect({
                                   ? "Not signed in on this computer yet."
                                   : "Checking sign-in status…"}
                               </p>
-                              <button
-                                className="btn primary"
-                                disabled={!check || !!terminal || busy}
-                                onClick={() => void signIn()}
-                              >
-                                Open sign-in
-                              </button>
+                              {!terminal && (
+                                <button
+                                  className="btn primary"
+                                  disabled={!check || busy}
+                                  onClick={() => void signIn()}
+                                >
+                                  Open sign-in
+                                </button>
+                              )}
                               {terminal && (
-                                <div style={{ height: 320 }}>
+                                <div className="connect-terminal">
                                   <XtermView
                                     terminalId={terminal.id}
                                     theme={theme}
@@ -338,13 +347,14 @@ export function Connect({
                               )}
                             </>
                           )}
-                          <button
-                            className="btn"
-                            disabled={!check?.signed_in}
-                            onClick={() => setStep(3)}
-                          >
-                            Continue
-                          </button>
+                          {check?.signed_in && (
+                            <button
+                              className="btn primary"
+                              onClick={() => setStep(3)}
+                            >
+                              Continue
+                            </button>
+                          )}
                         </>
                       )}
                       {n === 3 && (
@@ -357,16 +367,16 @@ export function Connect({
                               ? "Claude Code: legal and compliance"
                               : "OpenAI: non-interactive mode"}
                             <br />
-                            <code className="selectable">{url}</code>{" "}
-                            <button
-                              className="btn"
-                              onClick={() =>
-                                void navigator.clipboard.writeText(url)
-                              }
-                            >
-                              Copy
-                            </button>
+                            <code className="selectable">{url}</code>
                           </p>
+                          <button
+                            className="btn"
+                            onClick={() =>
+                              void navigator.clipboard.writeText(url)
+                            }
+                          >
+                            Copy the address
+                          </button>
                           <label className="check-line">
                             <input
                               type="checkbox"
@@ -378,7 +388,10 @@ export function Connect({
                           <button
                             className="btn primary"
                             disabled={!ack || !check?.signed_in}
-                            onClick={() => setStep(4)}
+                            onClick={() => {
+                              setMessage("");
+                              setStep(4);
+                            }}
                           >
                             Continue
                           </button>
@@ -428,6 +441,6 @@ export function Connect({
           {error}
         </p>
       )}
-    </main>
+    </Stage>
   );
 }

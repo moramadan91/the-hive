@@ -18,10 +18,10 @@ export function Agents({
   useEffect(() => {
     if (confirm) keepRef.current?.focus();
   }, [confirm]);
-  async function load() {
+  async function load(rescan: boolean) {
     setLooking(true);
     try {
-      setAgents(await call<Agent[]>("agents.list", { rescan: true }));
+      setAgents(await call<Agent[]>("agents.list", { rescan }));
       setError("");
     } catch (e) {
       setError(errorMessage(e));
@@ -29,7 +29,7 @@ export function Agents({
     setLooking(false);
   }
   useEffect(() => {
-    void load();
+    void load(true);
   }, []);
   if (connect)
     return (
@@ -38,7 +38,9 @@ export function Agents({
         theme={theme}
         back={() => {
           setConnect(null);
-          void load();
+          // The old rows still say "Not connected".
+          setAgents([]);
+          void load(false);
         }}
         tasks={() => navigate?.("Task Queue")}
       />
@@ -84,7 +86,7 @@ export function Agents({
                         void call("agents.disconnect", { agentId: a.id })
                           .then(() => {
                             setConfirm("");
-                            void load();
+                            void load(false);
                           })
                           .catch((e) => setError(errorMessage(e)))
                       }
@@ -119,7 +121,11 @@ export function Agents({
           </div>
         ))}
       </div>
-      <button className="btn" disabled={looking} onClick={() => void load()}>
+      <button
+        className="btn"
+        disabled={looking}
+        onClick={() => void load(true)}
+      >
         {looking ? "Looking…" : "Look again"}
       </button>
     </Stage>

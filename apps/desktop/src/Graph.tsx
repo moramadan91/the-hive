@@ -47,6 +47,7 @@ function layout(
   const k = Math.max(0.7, Math.min(1.25, w / 700, H / 330));
   const hub = { x: w / 2, y: H * 0.46 };
   const running = status === "running";
+  const connected = agents.filter((a) => a.state === "connected");
   const shown = projects.slice(0, MAX_PROJECTS);
   const right: Node[] = shown.map((p, i) => ({
     id: `project:${p.id}`,
@@ -81,7 +82,8 @@ function layout(
     open: onAdd,
   });
   const rx = Math.min(230 * k, w / 2 - 140);
-  const ry = Math.min(150 * k, H * 0.44);
+  // The top node keeps its whole circle inside the canvas.
+  const ry = Math.min(150 * k, hub.y - 24 * k - 14);
   const spread = right.length === 1 ? 0 : right.length === 2 ? 26 : 56;
   right.forEach((n, i) => {
     const step = right.length === 1 ? 0 : i / (right.length - 1);
@@ -110,18 +112,22 @@ function layout(
       linked: running,
       open: () => open("Settings"),
     },
-    ...agents
-      .filter((a) => a.state === "connected")
-      .map((a, i): Node => ({
+    ...connected.map((a, i): Node => {
+      // Fan out on the left, above the runner.
+      const angle =
+        ((connected.length === 1 ? 192 : 180 + i * 34) * Math.PI) / 180;
+      return {
         id: `agent:${a.id}`,
         kind: "agent",
         label: a.name,
-        sub: "Connected",
-        x: Math.max(30, hub.x - 285 * k),
-        y: hub.y + (i * 66 - 104) * k,
-        r: 11 * k,
+        x: hub.x + rx * 0.9 * Math.cos(angle),
+        y: hub.y + rx * 0.9 * Math.sin(angle),
+        r: 22 * k,
+        color: i % 2 ? BLUE : PURPLE,
+        linked: true,
         open: () => open("Agent Manager"),
-      })),
+      };
+    }),
     ...right,
   ];
 }
@@ -435,14 +441,16 @@ export function Graph({
           >
             {n.kind === "hub" ? (
               <Mark light />
-            ) : n.kind === "agent" ? null : (
+            ) : (
               <Icon
                 name={
                   n.kind === "add"
                     ? "Plus"
                     : n.kind === "project"
                       ? "Projects"
-                      : "Runner"
+                      : n.kind === "agent"
+                        ? "Agent Manager"
+                        : "Runner"
                 }
               />
             )}

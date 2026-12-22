@@ -139,6 +139,82 @@ const diff =
   "diff --git a/src/App.tsx b/src/App.tsx\n@@ -1,3 +1,4 @@\n import React from 'react';\n+import { ProjectPanel } from './ProjectPanel';\n-const title = 'Old';\n+const title = 'The Hive';\n";
 Object.assign(globalThis, { isTauri: true });
 const out = { email: null, name: null, device: null, error: null };
+const agentRows = [
+  {
+    id: "codex",
+    name: "Codex CLI",
+    installed: true,
+    path: "/opt/homebrew/bin/codex",
+    version: "0.171.0",
+    supported: true,
+    state: "not_connected",
+    install_command: null,
+    connected_at: null,
+    problem: null,
+  },
+  {
+    id: "claude",
+    name: "Claude Code",
+    installed: true,
+    path: "/opt/homebrew/bin/claude",
+    version: "2.1.330",
+    supported: true,
+    state: "not_connected",
+    install_command: null,
+    connected_at: null,
+    problem: null,
+  },
+  {
+    id: "gemini",
+    name: "Gemini CLI",
+    installed: false,
+    path: null,
+    version: null,
+    supported: false,
+    state: "not_installed",
+    install_command: "npm install -g @google/gemini-cli",
+    connected_at: null,
+    problem: null,
+  },
+  {
+    id: "antigravity",
+    name: "Antigravity",
+    installed: false,
+    path: null,
+    version: null,
+    supported: false,
+    state: "not_installed",
+    install_command: null,
+    connected_at: null,
+    problem: null,
+  },
+  {
+    id: "opencode",
+    name: "OpenCode",
+    installed: true,
+    path: "/opt/homebrew/bin/opencode",
+    version: "1.0.0",
+    supported: false,
+    state: "not_supported",
+    install_command: null,
+    connected_at: null,
+    problem: null,
+  },
+  {
+    id: "muse",
+    name: "Muse Code",
+    installed: true,
+    path: "/opt/homebrew/bin/muse",
+    version: "1.0.0",
+    supported: false,
+    state: "not_supported",
+    install_command: null,
+    connected_at: null,
+    problem: null,
+  },
+] as Agent[];
+const signed: Record<string, number> = {};
+const tests: Record<string, { at: number; agent: string }> = {};
 let account: Record<string, unknown> = { ...out, state: "signed_out" };
 mockIPC(async (cmd, payload) => {
   if (cmd.startsWith("account_")) {
@@ -349,86 +425,6 @@ mockIPC(async (cmd, payload) => {
           code: "WORKTREE_HAS_WORK",
           message: "This worktree has changes.",
         });
-  const agentRows = [
-    {
-      id: "codex",
-      name: "Codex CLI",
-      installed: true,
-      path: "/opt/homebrew/bin/codex",
-      version: "0.171.0",
-      supported: true,
-      state: "not_connected",
-      install_command: null,
-      connected_at: null,
-      problem: null,
-    },
-    {
-      id: "claude",
-      name: "Claude Code",
-      installed: true,
-      path: "/opt/homebrew/bin/claude",
-      version: "2.1.330",
-      supported: true,
-      state: "not_connected",
-      install_command: null,
-      connected_at: null,
-      problem: null,
-    },
-    {
-      id: "gemini",
-      name: "Gemini CLI",
-      installed: false,
-      path: null,
-      version: null,
-      supported: false,
-      state: "not_installed",
-      install_command: "npm install -g @google/gemini-cli",
-      connected_at: null,
-      problem: null,
-    },
-    {
-      id: "antigravity",
-      name: "Antigravity",
-      installed: false,
-      path: null,
-      version: null,
-      supported: false,
-      state: "not_installed",
-      install_command: null,
-      connected_at: null,
-      problem: null,
-    },
-    {
-      id: "opencode",
-      name: "OpenCode",
-      installed: true,
-      path: "/opt/homebrew/bin/opencode",
-      version: "1.0.0",
-      supported: false,
-      state: "not_supported",
-      install_command: null,
-      connected_at: null,
-      problem: null,
-    },
-    {
-      id: "muse",
-      name: "Muse Code",
-      installed: true,
-      path: "/opt/homebrew/bin/muse",
-      version: "1.0.0",
-      supported: false,
-      state: "not_supported",
-      install_command: null,
-      connected_at: null,
-      problem: null,
-    },
-  ] as Agent[];
-  const signed: Record<string, number> =
-    (globalThis as any).__previewSigned ||
-    ((globalThis as any).__previewSigned = {});
-  const tests: Record<string, { at: number; agent: string }> =
-    (globalThis as any).__previewTests ||
-    ((globalThis as any).__previewTests = {});
   if (method === "agents.list") return agentRows;
   if (method === "agents.check") {
     const id = String(fields.agentId);

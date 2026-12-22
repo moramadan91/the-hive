@@ -1,4 +1,1 @@
-# packages/mcp
-
-The Hive MCP server. Reserved: code starts in Phase 4.
-Rules: `docs/architecture/monorepo.md`.
+This is the MCP server that gives a lead agent tools to list agents, delegate tasks, and collect results. The runner starts it for one lead run with a token that ends with that run. The rules are in docs/roadmap/phase-4.md.
