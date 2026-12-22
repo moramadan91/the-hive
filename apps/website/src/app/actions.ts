@@ -7,7 +7,11 @@ import { getSiteOrigin, isUuid, validatePassword } from "../lib/config.ts";
 const GENERIC = "Something went wrong. Check your details and try again.";
 const NOT_OPEN = "Accounts are not open yet.";
 
-export type AuthState = { error?: string; notice?: string };
+export type AuthState = {
+  error?: string;
+  notice?: string;
+  next?: string | undefined;
+};
 
 async function client() {
   return createSupabaseServerClient();
@@ -19,8 +23,15 @@ export async function login(_: AuthState, form: FormData): Promise<AuthState> {
   const email = String(form.get("email") ?? "");
   const password = String(form.get("password") ?? "");
   const { error } = await supabase.auth.signInWithPassword({ email, password });
-  if (error) return { error: GENERIC };
-  redirect(safeRedirectPath(String(form.get("next") ?? "/account")));
+  if (error)
+    return {
+      error:
+        error.code === "invalid_credentials"
+          ? "Email or password is not right."
+          : GENERIC,
+    };
+  // The form plays the joining scene, then opens this page.
+  return { next: safeRedirectPath(String(form.get("next") ?? "/account")) };
 }
 
 export async function signup(_: AuthState, form: FormData): Promise<AuthState> {

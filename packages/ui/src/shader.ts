@@ -1,4 +1,4 @@
-export const BALLS = 8;
+export const BALLS = 5;
 
 export const vertex = `#version 300 es
 in vec2 a;
@@ -6,7 +6,7 @@ void main() { gl_Position = vec4(a, 0.0, 1.0); }`;
 
 // The whole hive is one liquid: the symbol, the agents and the drops are
 // distance fields blended together, then lit as tinted glass that bends the
-// headline and the dot grid behind it.
+// dot grid behind it.
 export const fragment = `#version 300 es
 precision highp float;
 precision highp sampler2D;
@@ -25,14 +25,10 @@ uniform float uLogoOn;
 uniform vec2 uTurn;
 uniform sampler2D uSymbol;
 uniform vec2 uSymbolSize;
-uniform sampler2D uText;
-uniform vec4 uTextRect;
-uniform float uTextOn;
-uniform vec2 uPointer;
-uniform float uGlow;
 uniform float uPortal;
 uniform float uInside;
 uniform float uDive;
+uniform float uClear; // 1 draws clear glass on nothing, for the app intro
 
 const float FOCAL = 2.4;
 const vec3 GROUND = vec3(0.055, 0.057, 0.085);
@@ -123,21 +119,11 @@ vec3 studio(vec3 r) {
   return c;
 }
 
-// What sits behind the glass, in screen pixels from the top left.
+// What sits behind the glass, in screen pixels from the top left: the same dot
+// grid the app draws its network on.
 vec4 behind(vec2 px) {
-  vec2 q = px / uUnit;
-  vec2 cell = mod(q, 28.0) - 14.0;
-  vec2 away = q - uPointer;
-  float near = exp(-dot(away, away) / 16000.0) * uGlow;
-  float dotv = smoothstep(0.6, -0.6, length(cell) - 0.9 - near * 4.5);
-  vec3 dotc = mix(vec3(0.34, 0.35, 0.46), mix(PURPLE, BLUE, smoothstep(0.2, 0.8, px.x / uRes.x)), min(near * 3.0, 1.0));
-  vec4 c = vec4(dotc, 1.0) * dotv * (0.65 + 0.6 * min(near * 2.0, 1.0));
-  vec2 t = (px - uTextRect.xy) / uTextRect.zw;
-  if (uTextOn > 0.5 && t.x > 0.0 && t.x < 1.0 && t.y > 0.0 && t.y < 1.0) {
-    float a = texture(uText, t).a;
-    c = mix(c, vec4(0.97, 0.97, 0.985, 1.0), a);
-  }
-  return c;
+  vec2 cell = mod(px / uUnit, 28.0) - 14.0;
+  return vec4(0.34, 0.35, 0.46, 1.0) * smoothstep(0.6, -0.6, length(cell) - 0.9) * 0.6 * (1.0 - uClear);
 }
 
 vec3 glass(vec3 n, vec3 rd, float tint, vec2 px, float thick) {
@@ -175,8 +161,8 @@ vec3 inside(vec2 uv) {
       vec3 base = mix(PURPLE, BLUE, m.y);
       float rim = pow(1.0 - clamp(-dot(n, rd), 0.0, 1.0), 3.0);
       float wrap = 0.5 + 0.5 * dot(n, normalize(vec3(-0.4, 0.8, 0.5)));
-      vec3 c = base * (0.25 + 0.85 * wrap) + studio(reflect(rd, n)) * (0.1 + 0.7 * rim);
-      col = mix(GROUND, c, exp(-t * t * 0.011) * smoothstep(0.35, 1.1, t));
+      vec3 c = base * (0.25 + 0.85 * wrap) + studio(reflect(rd, n)) * (0.03 + 0.3 * rim);
+      col = mix(GROUND, c, exp(-t * t * 0.018) * smoothstep(1.0, 3.2, t) * 0.62);
       break;
     }
     // Each cell only knows its own shape, so never step past its wall.
@@ -207,10 +193,6 @@ void main() {
     if (t > 14.0) break;
   }
   vec4 back = behind(px);
-  // The real headline is sharp DOM text under this canvas, so outside the
-  // glass only the dots are drawn.
-  vec2 tr = (px - uTextRect.xy) / uTextRect.zw;
-  if (uTextOn > 0.5 && tr.x > 0.0 && tr.x < 1.0 && tr.y > 0.0 && tr.y < 1.0 && texture(uText, tr).a > 0.02) back = vec4(0.0);
   vec4 col = vec4(back.rgb * back.a, back.a);
   if (hit) {
     vec3 p = uCam + rd * t;
@@ -219,7 +201,11 @@ void main() {
     vec3 view = vec3(dot(n, r), dot(n, cross(r, f)), -dot(n, f));
     vec3 c = glass(view, vec3(uv, -FOCAL) / length(vec3(uv, FOCAL)), m.y, px, 1.0);
     if (uPortal > 0.001) c = mix(c, inside(uv + view.xy * 0.35 * (1.0 - uPortal)), uPortal * smoothstep(0.15, 0.75, view.z));
-    col = vec4(c, 1.0);
+    // One band of light crosses the finished symbol.
+    c += uClear * 0.7 * smoothstep(0.2, 0.0, abs(p.x + p.y * 0.45 - (uTime - 2.15) * 5.0));
+    float solid = mix(1.0, 0.76 + 0.24 * pow(1.0 - clamp(view.z, 0.0, 1.0), 1.5), uClear);
+    solid = max(solid, uClear * smoothstep(0.7, 1.2, dot(c, vec3(0.333))));
+    col = vec4(c * solid, solid);
   } else {
     float edge = clamp(1.0 - closest * uRes.y * FOCAL * 0.42, 0.0, 1.0);
     col = mix(col, vec4(mix(PURPLE, BLUE, m.y), 1.0), edge);

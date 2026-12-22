@@ -9,10 +9,11 @@
     "devUrl": "http://localhost:1420"
   },
   "app": {
-    "macOSPrivateApi": false,
+    "macOSPrivateApi": true,
     "windows": [
       {
         "label": "main",
+        "visible": false,
         "title": "The Hive",
         "width": 1280,
         "height": 820,
@@ -22,6 +23,22 @@
         "trafficLightPosition": { "x": 18, "y": 24 },
         "hiddenTitle": true,
         "backgroundColor": "#20212B"
+      },
+      {
+        "label": "splash",
+        "url": "splash.html",
+        "title": "The Hive",
+        "width": 560,
+        "height": 560,
+        "center": true,
+        "visible": false,
+        "decorations": false,
+        "transparent": true,
+        "resizable": false,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "shadow": false,
+        "focus": false
       }
     ],
     "security": {

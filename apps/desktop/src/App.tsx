@@ -4,6 +4,7 @@ import { descriptions, groups, type Project, type Status } from "./types";
 import { Icon, Mark } from "./icons";
 import { Graph } from "./Graph";
 import { Palette } from "./Palette";
+import { AccountPage, useAccount } from "./Account";
 
 type Theme = "system" | "dark" | "light";
 type LogEvent = { time: string; text: string };
@@ -92,6 +93,7 @@ export function App() {
     const timer = window.setInterval(poll, 2000);
     return () => window.clearInterval(timer);
   }, []);
+  const [account, runAccount] = useAccount(tauri && status.state === "running");
   // The runner can take seconds to start, so ask for projects once it is up.
   useEffect(() => {
     if (tauri && status.state === "running") void refresh();
@@ -148,7 +150,9 @@ export function App() {
   useLayoutEffect(() => {
     const row = navRef.current?.querySelector<HTMLElement>("[aria-current]");
     const mark = indicatorRef.current;
-    if (!row || !mark) return;
+    if (!mark) return;
+    mark.hidden = !row;
+    if (!row) return;
     mark.style.transform = `translateY(${row.offsetTop}px)`;
     const id = requestAnimationFrame(() => mark.classList.add("ready"));
     return () => cancelAnimationFrame(id);
@@ -199,6 +203,7 @@ export function App() {
         <p>Open this in the Hive app to continue.</p>
       </main>
     );
+  const signedIn = account.state === "signed_in";
   const runnerOn = status.state === "running",
     navigate = (next: string) => setArea(next),
     count = projects.length;
@@ -240,6 +245,15 @@ export function App() {
               </section>
             ))}
           </div>
+          <button
+            className="me"
+            aria-current={area === "Account" ? "page" : undefined}
+            aria-label={signedIn ? `Account, ${account.email}` : "Sign in"}
+            onClick={() => navigate("Account")}
+          >
+            <i aria-hidden="true">{signedIn ? account.email?.[0] : null}</i>
+            <span>{signedIn ? account.name || account.email : "Sign in"}</span>
+          </button>
         </nav>
         <div className="main-column">
           <header className="topbar" data-tauri-drag-region>
@@ -362,6 +376,24 @@ export function App() {
                   </section>
 
                   <aside className="right-rail">
+                    <section className="rail-panel">
+                      <h2>Account</h2>
+                      {signedIn ? (
+                        <p className="muted">
+                          This computer is on your account.
+                        </p>
+                      ) : (
+                        <p className="muted">
+                          Sign in to add this computer to your account.
+                        </p>
+                      )}
+                      <button
+                        className="btn"
+                        onClick={() => navigate("Account")}
+                      >
+                        {signedIn ? "Open account" : "Sign in"}
+                      </button>
+                    </section>
                     <section className="rail-panel">
                       <h2>Needs you</h2>
                       <p className="muted">Nothing needs you.</p>
@@ -517,6 +549,8 @@ export function App() {
                     </div>
                   )}
                 </div>
+              ) : area === "Account" ? (
+                <AccountPage account={account} run={runAccount} />
               ) : area === "Settings" ? (
                 <div className="area-page">
                   <section className="settings">
@@ -552,7 +586,10 @@ export function App() {
                   </section>
                   <section className="settings">
                     <h2>Account</h2>
-                    <p>Sign-in is not available in this build.</p>
+                    <p>{signedIn ? account.email : "You are not signed in."}</p>
+                    <button className="btn" onClick={() => navigate("Account")}>
+                      {signedIn ? "Open account" : "Sign in"}
+                    </button>
                   </section>
                   <section className="settings">
                     <h2>Open source and provider accounts</h2>

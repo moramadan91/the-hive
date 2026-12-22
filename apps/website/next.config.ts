@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { downloads } from "./src/lib/release.ts";
 
 function supabaseOrigin(): string | null {
   const raw = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
@@ -28,6 +29,15 @@ if (process.env.NODE_ENV === "production") {
 const csp = directives.join("; ");
 
 const nextConfig: NextConfig = {
+  transpilePackages: ["@the-hive/ui"],
+  // Temporary, so the next version is not cached away by browsers.
+  async redirects() {
+    return Object.entries(downloads).map(([system, file]) => ({
+      source: `/download/${system}`,
+      destination: file.href,
+      permanent: false,
+    }));
+  },
   async headers() {
     return [
       {

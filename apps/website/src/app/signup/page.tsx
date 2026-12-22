@@ -4,24 +4,23 @@ import { AuthForm, NotConfigured } from "../auth-form.tsx";
 import { signup } from "../actions.ts";
 
 export default function Signup() {
-  return (
-    <div className="page glass">
+  return isSupabaseConfigured() && getSiteOrigin() ? (
+    <AuthForm
+      title="Create an account"
+      action={signup}
+      submitLabel="Create account"
+      pendingLabel="Creating account"
+      passwordAutoComplete="new-password"
+      passwordHint="At least 12 characters"
+    >
+      <p className="switch">
+        Already have an account? <a href="/login">Sign in</a>
+      </p>
+    </AuthForm>
+  ) : (
+    <div className="page">
       <h1>Create an account</h1>
-      {isSupabaseConfigured() && getSiteOrigin() ? (
-        <>
-          <p>Use a password of at least 12 characters.</p>
-          <AuthForm
-            action={signup}
-            submitLabel="Create account"
-            passwordAutoComplete="new-password"
-          />
-          <p>
-            Already have an account? <a href="/login">Sign in</a>.
-          </p>
-        </>
-      ) : (
-        <NotConfigured />
-      )}
+      <NotConfigured />
     </div>
   );
 }

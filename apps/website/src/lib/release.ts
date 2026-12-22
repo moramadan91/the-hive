@@ -1,4 +1,4 @@
-export const REPO = "https://github.com/moramadan91/the-hive";
+const REPO = "https://github.com/moramadan91/the-hive";
 export const VERSION = "0.0.1";
 const files = `${REPO}/releases/download/v${VERSION}`;
 

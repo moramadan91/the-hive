@@ -1,6 +1,6 @@
 export default function Terms() {
   return (
-    <div className="page glass">
+    <div className="page">
       <p>Draft — not final.</p>
       <h1>Terms (Draft)</h1>
       <p>

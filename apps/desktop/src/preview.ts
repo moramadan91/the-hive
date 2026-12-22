@@ -5,7 +5,32 @@ import type { Project } from "./types";
 
 let projects: Project[] = [];
 Object.assign(globalThis, { isTauri: true });
+const out = { email: null, name: null, device: null, error: null };
+let account: Record<string, unknown> = { ...out, state: "signed_out" };
+const later = (next: Record<string, unknown>) =>
+  setTimeout(() => (account = { ...out, ...next }), 1800);
+const sara = {
+  state: "signed_in",
+  email: "sara@example.com",
+  name: "Sara Example",
+  device: "Sara's MacBook",
+};
 mockIPC((command, payload) => {
+  if (command === "account_sign_in") {
+    account = { ...out, state: "working" };
+    later(
+      (payload as { password: string }).password === "wrong"
+        ? { state: "signed_out", error: "Email or password is not right." }
+        : sara,
+    );
+  }
+  if (command === "account_google") {
+    account = { ...out, state: "waiting" };
+    later(sara);
+  }
+  if (command === "account_sign_out" || command === "account_cancel")
+    account = { ...out, state: "signed_out" };
+  if (command.startsWith("account_")) return account;
   const args = payload as { path: string; id: string };
   if (command === "projects_list") return projects;
   if (command === "runner_status")

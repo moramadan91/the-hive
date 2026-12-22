@@ -1,8 +1,8 @@
-import { REPO, VERSION, downloads } from "../../lib/release.ts";
+import { VERSION, downloads } from "../../lib/release.ts";
 
 export default function Download() {
   return (
-    <div className="page glass wide">
+    <div className="page wide">
       <h1>Download The Hive</h1>
       <p>
         Version {VERSION} is an early preview. You can add projects and see them
@@ -12,7 +12,7 @@ export default function Download() {
         <section>
           <h2>Mac</h2>
           <p>Apple silicon, macOS 13 or later. {downloads.mac.size}.</p>
-          <a className="button" href={downloads.mac.href}>
+          <a className="primary" href="/download/mac">
             Download for Mac
           </a>
           <h3>First time you open it</h3>
@@ -32,7 +32,7 @@ export default function Download() {
         <section>
           <h2>Windows</h2>
           <p>64-bit (x64). {downloads.windows.size}.</p>
-          <a className="button" href={downloads.windows.href}>
+          <a className="primary" href="/download/windows">
             Download for Windows
           </a>
           <h3>First time you open it</h3>
@@ -58,10 +58,6 @@ export default function Download() {
           <code>{downloads.windows.sha256}</code>
         </dd>
       </dl>
-      <p>
-        <a href={`${REPO}/releases`}>All versions</a> and the{" "}
-        <a href={REPO}>source code</a> are on GitHub.
-      </p>
     </div>
   );
 }

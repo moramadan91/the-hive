@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { safeRedirectPath } from "../src/lib/redirect.ts";
+import { loopbackTarget } from "../src/lib/loopback.ts";
 import {
   getSiteOrigin,
   getSupabaseConfig,
@@ -85,4 +86,23 @@ test("isUuid validates device ids", () => {
 test("password needs at least 12 characters", () => {
   assert.ok(validatePassword("short"));
   assert.equal(validatePassword("a".repeat(12)), null);
+});
+
+test("a desktop sign-in code only goes back to this computer", () => {
+  const go = (q: string) => loopbackTarget(new URLSearchParams(q));
+  const state = "s".repeat(43);
+  assert.equal(
+    go(`port=50123&state=${state}&code=abc`),
+    `http://127.0.0.1:50123/callback?state=${state}&code=abc`,
+  );
+  assert.match(
+    go(`port=50123&state=${state}&error=x`)!,
+    /error=sign_in_failed/,
+  );
+  for (const port of ["80", "70000", "1e4", "50123@evil.com", ""])
+    assert.equal(
+      go(`port=${encodeURIComponent(port)}&state=${state}&code=a`),
+      null,
+    );
+  assert.equal(go("port=50123&state=short&code=a"), null);
 });

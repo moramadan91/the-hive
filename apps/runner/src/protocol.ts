@@ -28,6 +28,28 @@ export const RequestSchema = z.discriminatedUnion("method", [
     projectId: z.string().uuid(),
   }),
   z.strictObject({
+    method: z.literal("account.status"),
+    id: z.string().min(1).max(200),
+  }),
+  z.strictObject({
+    method: z.literal("account.sign_in"),
+    id: z.string().min(1).max(200),
+    email: z.string().min(3).max(320),
+    password: z.string().min(1).max(1024),
+  }),
+  z.strictObject({
+    method: z.literal("account.google"),
+    id: z.string().min(1).max(200),
+  }),
+  z.strictObject({
+    method: z.literal("account.cancel"),
+    id: z.string().min(1).max(200),
+  }),
+  z.strictObject({
+    method: z.literal("account.sign_out"),
+    id: z.string().min(1).max(200),
+  }),
+  z.strictObject({
     method: z.literal("shutdown"),
     id: z.string().min(1).max(200),
   }),

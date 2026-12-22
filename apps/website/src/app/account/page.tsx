@@ -34,7 +34,7 @@ export default async function Account({
   const revokeFailed = params.revoke === "error";
 
   return (
-    <div className="page glass">
+    <div className="page">
       <h1>Your account</h1>
       <p>{user.email}</p>
       <h2>Devices</h2>

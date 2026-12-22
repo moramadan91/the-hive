@@ -9,12 +9,13 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
-import { homedir } from "node:os";
+import { homedir, hostname } from "node:os";
 import { isAbsolute, join, parse, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { openDatabase } from "@the-hive/database";
 import { PROTOCOL_VERSION } from "@the-hive/api-contracts";
 import { RequestSchema, type Request } from "./protocol.ts";
+import { createAccount, keychainStore } from "./account.ts";
 
 const VERSION = "0.0.0";
 const MAX_FRAME = 1024 * 1024;
@@ -106,6 +107,14 @@ if (process.platform !== "win32") {
   }
 }
 const db = openDatabase(join(dataDir, "the-hive.sqlite"));
+const account = createAccount({
+  store: keychainStore(dataDir),
+  deviceName:
+    hostname()
+      .replace(/\.(local|lan)$/i, "")
+      .slice(0, 80) || "This computer",
+  platform: process.platform === "win32" ? "windows" : "macos",
+});
 const started = Date.now();
 let server: Server;
 let shuttingDown = false;
@@ -136,6 +145,7 @@ function finish(): void {
 function shutdown(): void {
   if (shuttingDown) return;
   shuttingDown = true;
+  account.close();
   server.close(() => finish());
   for (const socket of sockets) socket.end();
   setTimeout(() => {
@@ -243,6 +253,12 @@ function handle(socket: Socket, request: Request): unknown {
         db.prepare("DELETE FROM projects WHERE id=?").run(request.projectId)
           .changes === 1,
     };
+  if (request.method === "account.status") return account.status();
+  if (request.method === "account.sign_in")
+    return account.signIn(request.email, request.password);
+  if (request.method === "account.google") return account.google();
+  if (request.method === "account.cancel") return account.cancel();
+  if (request.method === "account.sign_out") return account.signOut();
   if (request.method === "shutdown") {
     queueMicrotask(shutdown);
     return { shuttingDown: true };
@@ -336,9 +352,11 @@ function serve(socket: Socket): void {
       return true;
     }
     active++;
-    try {
-      send(socket, { id: request.id, result: handle(socket, request) });
-    } catch (error) {
+    const finished = () => {
+      active--;
+      if (active === 0 && finalizeWhenIdle) finalizeWhenIdle();
+    };
+    const failed = (error: unknown) => {
       const e = error as Error & { code?: string };
       const known = e.code === "INVALID_PATH" || e.code === "DUPLICATE_PROJECT";
       send(socket, {
@@ -348,10 +366,22 @@ function serve(socket: Socket): void {
           known ? e.message : "Request could not be completed",
         ),
       });
-    } finally {
-      active--;
-      if (active === 0 && finalizeWhenIdle) finalizeWhenIdle();
+    };
+    // Answer at once when possible: a shutdown closes the socket right after.
+    try {
+      const result = handle(socket, request);
+      if (result instanceof Promise) {
+        void result
+          .then((value) => send(socket, { id: request.id, result: value }))
+          .catch(failed)
+          .finally(finished);
+        return true;
+      }
+      send(socket, { id: request.id, result });
+    } catch (error) {
+      failed(error);
     }
+    finished();
     return true;
   }
   socket.on("data", (chunk: Buffer) => {

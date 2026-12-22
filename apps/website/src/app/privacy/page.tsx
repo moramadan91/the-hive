@@ -1,6 +1,6 @@
 export default function Privacy() {
   return (
-    <div className="page glass">
+    <div className="page">
       <p>Draft — not final.</p>
       <h1>Privacy (Draft)</h1>
       <p>
