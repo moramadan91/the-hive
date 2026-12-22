@@ -1,0 +1,16 @@
+export default function Terms() {
+  return (
+    <>
+      <p>Draft — not final.</p>
+      <h1>Terms (Draft)</h1>
+      <p>
+        This is a draft page. The final terms will be published before any
+        release.
+      </p>
+      <p>
+        HIVE is free, open source software under the Apache License 2.0 and
+        comes without warranty, as the license says.
+      </p>
+    </>
+  );
+}

@@ -1,0 +1,12 @@
+node_modules/
+dist/
+target/
+.env*
+!.env.example
+.DS_Store
+.worktrees/
+apps/desktop/src-tauri/gen/
+apps/desktop/src-tauri/resources/
+apps/desktop/src-tauri/binaries/
+.next/
+*.tsbuildinfo

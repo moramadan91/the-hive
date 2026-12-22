@@ -1,0 +1,13 @@
+{
+  "name": "@hive/runner",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@hive/api-contracts": "*",
+    "@hive/database": "*",
+    "@napi-rs/keyring": "^2.1.3",
+    "node-pty": "^1.1.0",
+    "zod": "^4.6.7"
+  }
+}
