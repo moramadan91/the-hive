@@ -6,6 +6,7 @@ import {
   type Run,
   type RemoteStatus,
 } from "./api";
+import { Mic } from "./Mic";
 import { Stage } from "./Stage";
 import type { Project } from "./types";
 const active = (s: string) =>
@@ -28,11 +29,14 @@ export const failures: Record<string, string> = {
   other: "The agent stopped with an error. See the log.",
 };
 const efforts: Record<string, string> = {
+  none: "None",
+  minimal: "Minimal",
   low: "Low",
   medium: "Medium",
   high: "High",
   xhigh: "Extra high",
   max: "Max",
+  ultra: "Ultra",
 };
 /** The last choice for each agent, kept on this computer. */
 type Choice = { model: string; effort: string };
@@ -85,7 +89,11 @@ export function Tasks({
     model = agent?.models.some((m) => m.id === choices[agentId]?.model)
       ? choices[agentId].model
       : "",
-    effort = agent?.efforts.includes(choices[agentId]?.effort)
+    modelEfforts =
+      agent?.models.find((m) => m.id === model)?.efforts ??
+      agent?.efforts ??
+      [],
+    effort = modelEfforts.includes(choices[agentId]?.effort)
       ? choices[agentId].effort
       : "",
     // Only Claude Code can hand work on, and only to another connected agent.
@@ -186,6 +194,11 @@ export function Tasks({
     const el = logRef.current;
     if (el && stickLog.current) el.scrollTop = el.scrollHeight;
   }, [log]);
+  // The list can arrive after this page, and a project can be removed.
+  useEffect(() => {
+    if (!projects.some((x) => x.id === project))
+      setProject(projects[0]?.id || "");
+  }, [projects, project]);
   function choose(next: Partial<Choice>) {
     const all = { ...choices, [agentId]: { model, effort, ...next } };
     setChoices(all);
@@ -414,7 +427,7 @@ export function Tasks({
                 </select>
               </label>
             )}
-            {!!agent?.efforts.length && (
+            {!!modelEfforts.length && (
               <label>
                 Effort
                 <select
@@ -422,7 +435,7 @@ export function Tasks({
                   onChange={(e) => choose({ effort: e.target.value })}
                 >
                   <option value="">Default</option>
-                  {agent.efforts.map((x) => (
+                  {modelEfforts.map((x) => (
                     <option key={x} value={x}>
                       {efforts[x] ?? x}
                     </option>
@@ -430,22 +443,33 @@ export function Tasks({
                 </select>
               </label>
             )}
-            <label className="task-text">
-              Task
-              <textarea
-                className="field"
-                value={prompt}
-                onChange={(e) => setPrompt(e.target.value)}
-                placeholder="Explain how sign-in works in this project"
-                required
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
-                    e.preventDefault();
-                    e.currentTarget.form?.requestSubmit();
+            <div className="task-text">
+              <label htmlFor="task-prompt">Task</label>
+              <div className="task-box">
+                <textarea
+                  id="task-prompt"
+                  className="field"
+                  dir="auto"
+                  value={prompt}
+                  onChange={(e) => setPrompt(e.target.value)}
+                  placeholder="Explain how sign-in works in this project"
+                  required
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+                      e.preventDefault();
+                      e.currentTarget.form?.requestSubmit();
+                    }
+                  }}
+                />
+                <Mic
+                  onText={(text) =>
+                    setPrompt((old) =>
+                      old.trim() ? `${old.trimEnd()} ${text}` : text,
+                    )
                   }
-                }}
-              />
-            </label>
+                />
+              </div>
+            </div>
             <div className="task-copy">
               <label className="check-line">
                 <input
@@ -465,6 +489,18 @@ export function Tasks({
                   />
                   May hand work to your other agents
                 </label>
+              )}
+              {!p && (
+                <p className="muted">
+                  A task needs a project.{" "}
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={() => navigate("Projects")}
+                  >
+                    Add a project
+                  </button>
+                </p>
               )}
               {p && !p.git && (
                 <p className="muted">

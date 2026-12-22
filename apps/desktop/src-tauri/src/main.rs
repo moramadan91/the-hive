@@ -1,4 +1,5 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+mod speech;
 mod transport;
 mod updater;
 use serde::{Deserialize, Serialize};
@@ -79,6 +80,15 @@ async fn runner_request(method:String,fields:Value)->Result<Value,Value>{ tauri:
 }).await.map_err(|e|json!({"code":"RUNNER_UNAVAILABLE","message":e.to_string()}))? }
 #[tauri::command]
 async fn pick_folder(app:tauri::AppHandle)->Option<String>{use tauri_plugin_dialog::DialogExt;app.dialog().file().blocking_pick_folder().map(|p|p.to_string())}
+/// Whether macOS lets The Hive read every folder. None where there is no such setting.
+/// Opening this file is the usual way to ask: only Full Disk Access allows it. Nothing is read.
+#[tauri::command]
+fn disk_access() -> Option<bool> { #[cfg(target_os = "macos")] { std::env::var_os("HOME").map(|h| fs::File::open(PathBuf::from(h).join("Library/Application Support/com.apple.TCC/TCC.db")).is_ok()) } #[cfg(not(target_os = "macos"))] { None } }
+#[tauri::command]
+fn open_privacy(page: String) -> Result<(), String> {
+    let mac = match page.as_str() { "files" => "Privacy_AllFiles", "microphone" => "Privacy_Microphone", _ => return Err("Invalid page".into()) };
+    if cfg!(target_os = "windows") { open_url("ms-settings:privacy-microphone") } else { open_url(&format!("x-apple.systempreferences:com.apple.preference.security?{mac}")) }
+}
 #[cfg(unix)] fn request(method: &str, fields: Value) -> Result<Value, String> { request_inner(method, fields) }
 #[cfg(windows)] fn request(method: &str, fields: Value) -> Result<Value, String> {
     let method = method.to_string();
@@ -145,8 +155,9 @@ pub(crate) fn resume_runner_after_update_failure(app: &tauri::AppHandle) { QUITT
 #[tauri::command] fn splash_done(app:tauri::AppHandle){if let Some(w)=app.get_webview_window("splash"){show(&app);let _=w.destroy();}}
 fn show(app: &tauri::AppHandle) { if let Some(w) = app.get_webview_window("main") { let _ = w.show(); let _ = w.set_focus(); } }
 fn main() {
- tauri::Builder::default().plugin(tauri_plugin_single_instance::init(|app,_,_| show(app))).plugin(tauri_plugin_updater::Builder::new().build()).setup(|app| {
+ tauri::Builder::default().plugin(tauri_plugin_single_instance::init(|app,_,_| show(app))).plugin(tauri_plugin_updater::Builder::new().build()).plugin(tauri_plugin_dialog::init()).setup(|app| {
   updater::setup(app)?;
+  app.manage(speech::Speech::default());
   let state = Arc::new(Mutex::new(Runner { child: None, stdin: None, owned: false, launching: false, status: Status { state:"starting".into(), version:"—".into(), data_location:data_dir().display().to_string() }, restart_times:Vec::new() })); app.manage(state.clone()); launch(state.clone(), app.handle().clone(), false); let splash=app.handle().clone(); thread::spawn(move||{thread::sleep(Duration::from_secs(6));let callback=splash.clone();let _=splash.run_on_main_thread(move||{splash_done(callback);});});
   let monitor = state; let handle = app.handle().clone(); thread::spawn(move || loop { thread::sleep(Duration::from_millis(500)); if QUITTING.load(Ordering::SeqCst) { continue; }
     let dead = { let mut r = monitor.lock().unwrap(); r.child.as_mut().map(|c| c.try_wait().ok().flatten().is_some()).unwrap_or(false) };
@@ -154,6 +165,6 @@ fn main() {
   });
   let open = MenuItem::with_id(app,"open","Open",true,None::<&str>)?; let quit = MenuItem::with_id(app,"quit","Quit",true,None::<&str>)?; let menu = Menu::with_items(app,&[&open,&quit])?;
   TrayIconBuilder::new().menu(&menu).on_menu_event(|app,event| match event.id().as_ref() { "open" => show(app), "quit" => { stop_once(app); app.exit(0); }, _ => {} }).on_tray_icon_event(|tray,event| if let TrayIconEvent::Click{button:MouseButton::Left,button_state:MouseButtonState::Up,..}=event { show(tray.app_handle()); }).build(app)?; Ok(())
- }).on_window_event(|window,event| if window.label()=="main" { if let tauri::WindowEvent::CloseRequested{api,..}=event { api.prevent_close(); let _ = window.hide(); } }).invoke_handler(tauri::generate_handler![runner_status,projects_list,projects_add,projects_remove,runner_request,pick_folder,account_status,account_sign_in,account_google,account_cancel,account_sign_out,open_site,splash_show,splash_reveal,splash_done,updater::update_status,updater::update_check,updater::update_install,updater::update_set_auto]).build(tauri::generate_context!()).expect("The Hive desktop failed").run(|app,event| match event { tauri::RunEvent::Exit => { updater::install_on_exit(app); stop_once(app); }, #[cfg(target_os="macos")] tauri::RunEvent::Reopen { .. } => show(app), _ => {} });
+ }).on_window_event(|window,event| if window.label()=="main" { if let tauri::WindowEvent::CloseRequested{api,..}=event { api.prevent_close(); let _ = window.hide(); } }).invoke_handler(tauri::generate_handler![runner_status,projects_list,projects_add,projects_remove,runner_request,pick_folder,disk_access,open_privacy,speech::speech_status,speech::speech_download,speech::speech_stop,speech::speech_remove,speech::speech_text,account_status,account_sign_in,account_google,account_cancel,account_sign_out,open_site,splash_show,splash_reveal,splash_done,updater::update_status,updater::update_check,updater::update_install,updater::update_set_auto]).build(tauri::generate_context!()).expect("The Hive desktop failed").run(|app,event| match event { tauri::RunEvent::Exit => { updater::install_on_exit(app); stop_once(app); }, #[cfg(target_os="macos")] tauri::RunEvent::Reopen { .. } => show(app), _ => {} });
 }
 #[cfg(test)] mod tests { use super::*; #[test] fn verbatim_prefix_is_removed() { assert_eq!(strip_verbatim_prefix(r"\\?\C:\Users\The Hive"), r"C:\Users\The Hive"); assert_eq!(strip_verbatim_prefix("/tmp/hive"), "/tmp/hive"); } #[test] fn hello_has_exact_strict_contract_keys() { let h = hello("secret"); assert_eq!(h.as_object().unwrap().keys().map(String::as_str).collect::<Vec<_>>(), vec!["hello","id","method","token"]); assert_eq!(h["hello"].as_object().unwrap().keys().map(String::as_str).collect::<Vec<_>>(), vec!["app_version","max_protocol","min_protocol","surface"]); assert_eq!(h["hello"]["surface"],"desktop"); } #[test] fn reply_requires_matching_id_and_result() { assert!(checked_reply(r#"{"id":"x","result":{}}"#, "x").is_ok()); assert!(checked_reply(r#"{"id":"y","result":{}}"#, "x").is_err()); assert!(checked_reply(r#"{"id":"x","error":{}}"#, "x").is_err()); } #[test] fn restart_limit_is_three_in_sixty_seconds() { let now=Instant::now(); let mut t=Vec::new(); assert!(restart_allowed(&mut t,now)); assert!(restart_allowed(&mut t,now+Duration::from_secs(1))); assert!(restart_allowed(&mut t,now+Duration::from_secs(2))); assert!(!restart_allowed(&mut t,now+Duration::from_secs(3))); assert!(restart_allowed(&mut t,now+Duration::from_secs(62))); } #[test] fn frame_reader_is_bounded() { let mut r=BufReader::new(&b"{}\n"[..]); assert_eq!(read_frame(&mut r).unwrap(),"{}\n"); let b=vec![b'x';MAX_FRAME+1]; assert!(read_frame(&mut BufReader::new(b.as_slice())).is_err()); } #[test] fn runner_allow_list_is_explicit(){assert!(RUNNER_METHODS.contains(&"terminal.read"));assert!(RUNNER_METHODS.contains(&"settings.set"));assert!(RUNNER_METHODS.contains(&"agents.connect"));assert!(RUNNER_METHODS.contains(&"tasks.start"));assert!(RUNNER_METHODS.contains(&"remote.status"));assert!(!RUNNER_METHODS.contains(&"mcp.delegate"));assert!(!RUNNER_METHODS.contains(&"projects.add"));assert!(!RUNNER_METHODS.contains(&"terminal.open_url"));} #[test] fn caller_cannot_override_method_or_id(){let req=request_message("terminal.read","unique".into(),&json!({"method":"projects.remove","id":"fixed","terminalId":"t"}));assert_eq!(req["method"],"terminal.read");assert_eq!(req["id"],"unique");assert_eq!(req["terminalId"],"t");} }

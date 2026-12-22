@@ -176,6 +176,8 @@ export function checkDependencyRules(packages: PackageInput[]): Violation[] {
 
   const reactVersions = new Map<string, string[]>();
   for (const pkg of packages) {
+    // The phone app is outside the workspaces: React Native needs its exact React.
+    if (pkg.dir === "apps/mobile") continue;
     const version = pkg.dependencies["react"];
     if (version) {
       const list = reactVersions.get(version) ?? [];
@@ -188,7 +190,7 @@ export function checkDependencyRules(packages: PackageInput[]): Violation[] {
       .map(([v, dirs]) => `${v} in ${dirs.join(", ")}`)
       .join("; ");
     for (const pkg of packages) {
-      if (pkg.dependencies["react"]) {
+      if (pkg.dependencies["react"] && pkg.dir !== "apps/mobile") {
         violations.push({
           rule: "single-react-version",
           packageDir: pkg.dir,

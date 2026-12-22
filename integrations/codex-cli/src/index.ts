@@ -1,41 +1,14 @@
-import type {
-  AgentFailure,
-  AgentLine,
-  CliAdapter,
-} from "@the-hive/api-contracts";
-
-const patterns: [AgentFailure, RegExp][] = [
-  ["limit_reached", /usage limit|rate.?limit|\b429\b|quota|limit reached/i],
-  ["overloaded", /overloaded|\b503\b|\b529\b|at capacity/i],
-  [
-    "signed_out",
-    /\b401\b|not logged in|log ?in\b|unauthorized|authentication|token (has )?expired/i,
-  ],
-  [
-    "network",
-    /network|connection|ENOTFOUND|ETIMEDOUT|ECONNREFUSED|stream disconnected/i,
-  ],
-];
-const failed = (text: string): AgentLine => ({
-  type: "failed",
-  reason: patterns.find(([, pattern]) => pattern.test(text))?.[0] ?? "other",
+import {
+  count,
+  failed,
+  fields,
+  list,
+  parse,
   text,
-});
-
-type Fields = Record<string, unknown>;
-const fields = (value: unknown): Fields =>
-  value && typeof value === "object" ? (value as Fields) : {};
-const list = (value: unknown): Fields[] =>
-  Array.isArray(value) ? value.map(fields) : [];
-const text = (value: unknown) => (typeof value === "string" ? value : "");
-const count = (value: unknown) => (typeof value === "number" ? value : 0);
-const parse = (line: string): Fields => {
-  try {
-    return fields(JSON.parse(line));
-  } catch {
-    return {};
-  }
-};
+  type AgentLine,
+  type CliAdapter,
+  type Fields,
+} from "@the-hive/api-contracts";
 
 function item(value: Fields): AgentLine[] {
   if (value.type === "agent_message")

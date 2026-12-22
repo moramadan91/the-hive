@@ -1,44 +1,14 @@
-import type {
-  AgentFailure,
-  AgentLine,
-  CliAdapter,
-} from "@the-hive/api-contracts";
-
-const patterns: [AgentFailure, RegExp][] = [
-  [
-    "limit_reached",
-    /usage limit|usage credits|rate.?limit|\b429\b|quota|limit reached/i,
-  ],
-  ["overloaded", /overloaded|\b503\b|\b529\b|at capacity/i],
-  [
-    "signed_out",
-    /\b401\b|not logged in|log ?in\b|unauthorized|authentication|token (has )?expired/i,
-  ],
-  [
-    "network",
-    /network|connection|ENOTFOUND|ETIMEDOUT|ECONNREFUSED|stream disconnected/i,
-  ],
-];
-const failed = (text: string): AgentLine => ({
-  type: "failed",
-  reason: patterns.find(([, pattern]) => pattern.test(text))?.[0] ?? "other",
+import {
+  count,
+  failed,
+  fields,
+  list,
+  parse,
   text,
-});
-
-type Fields = Record<string, unknown>;
-const fields = (value: unknown): Fields =>
-  value && typeof value === "object" ? (value as Fields) : {};
-const list = (value: unknown): Fields[] =>
-  Array.isArray(value) ? value.map(fields) : [];
-const text = (value: unknown) => (typeof value === "string" ? value : "");
-const count = (value: unknown) => (typeof value === "number" ? value : 0);
-const parse = (line: string): Fields => {
-  try {
-    return fields(JSON.parse(line));
-  } catch {
-    return {};
-  }
-};
+  type AgentLine,
+  type CliAdapter,
+  type Fields,
+} from "@the-hive/api-contracts";
 
 function block(value: Fields): AgentLine[] {
   if (value.type === "text")
@@ -57,18 +27,32 @@ function block(value: Fields): AgentLine[] {
   ];
 }
 
+const withoutXhigh = ["low", "medium", "high", "max"];
+
 export const claude: CliAdapter = {
   id: "claude",
   install: {
     macos: "curl -fsSL https://claude.ai/install.sh | bash",
     windows: "irm https://claude.ai/install.ps1 | iex",
   },
-  // Short names always mean the newest model that this Claude Code knows.
+  // Every version Anthropic lists as active. Checked 2026-12-23:
+  // https://platform.claude.com/docs/en/about-claude/model-deprecations
   models: [
-    { id: "fable", name: "Fable" },
-    { id: "opus", name: "Opus" },
-    { id: "sonnet", name: "Sonnet" },
-    { id: "haiku", name: "Haiku" },
+    { id: "claude-fable-5-2", name: "Fable 5.2" },
+    { id: "claude-fable-5-1", name: "Fable 5.1" },
+    { id: "claude-fable-5", name: "Fable 5" },
+    { id: "claude-opus-5-6", name: "Opus 5.6" },
+    { id: "claude-opus-5-5", name: "Opus 5.5" },
+    { id: "claude-opus-5", name: "Opus 5" },
+    { id: "claude-opus-4-8", name: "Opus 4.8" },
+    { id: "claude-opus-4-7", name: "Opus 4.7" },
+    { id: "claude-opus-4-6", name: "Opus 4.6", efforts: withoutXhigh },
+    { id: "claude-sonnet-5-6", name: "Sonnet 5.6" },
+    { id: "claude-sonnet-5-5", name: "Sonnet 5.5" },
+    { id: "claude-sonnet-5", name: "Sonnet 5" },
+    { id: "claude-sonnet-4-6", name: "Sonnet 4.6", efforts: withoutXhigh },
+    { id: "claude-haiku-5-5", name: "Haiku 5.5" },
+    { id: "claude-haiku-4-5-20251001", name: "Haiku 4.5", efforts: [] },
   ],
   efforts: ["low", "medium", "high", "xhigh", "max"],
   signInArgs: ["auth", "login"],

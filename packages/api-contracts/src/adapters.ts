@@ -105,6 +105,8 @@ export type AgentRunRequest = {
   /** One of the adapter's models and efforts, or null for the agent's own. */
   model?: string | null;
   effort?: string | null;
+  /** Path of a file that holds the prompt, when the adapter asks for one. */
+  prompt_file?: string | null;
 };
 export type CliInvocation = { args: string[]; stdin: string };
 export type AgentFailure =
@@ -118,13 +120,19 @@ export type AgentLine =
   | { type: "usage"; input_tokens: number; output_tokens: number }
   | { type: "failed"; reason: AgentFailure; text: string }
   | { type: "result"; text: string };
+/** efforts: only when they differ from the adapter's own list. */
+export type AgentModel = { id: string; name: string; efforts?: string[] };
 export type CliAdapter = {
   id: string;
   /** The provider's official install command. */
   install: { macos: string; windows: string };
   /** What a person can choose from. Empty when there is no choice. */
-  models: { id: string; name: string }[];
+  models: AgentModel[];
   efforts: string[];
+  /** Asks the program itself for its models. `models` is the fallback. */
+  modelList?: { args: string[]; parse(stdout: string): AgentModel[] };
+  /** The program reads the prompt from a file, not from stdin. */
+  promptFile?: true;
   signInArgs: string[];
   statusArgs: string[];
   signedIn(result: { exit_code: number | null; stdout: string }): boolean;

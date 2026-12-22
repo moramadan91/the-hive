@@ -1,5 +1,5 @@
 import { Stage } from "./Stage";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import type { Project } from "./types";
 
@@ -16,7 +16,21 @@ export function Projects({
 }) {
   const [path, setPath] = useState(""),
     [error, setError] = useState(""),
-    [asking, setAsking] = useState("");
+    [asking, setAsking] = useState(""),
+    [diskAccess, setDiskAccess] = useState<boolean | null>(null),
+    [later, setLater] = useState(
+      () => localStorage.getItem("the-hive.disk-access") === "later",
+    );
+  useEffect(() => {
+    const check = () =>
+      void invoke<boolean | null>("disk_access")
+        .then(setDiskAccess)
+        .catch(() => {});
+    check();
+    // The person comes back from System Settings.
+    window.addEventListener("focus", check);
+    return () => window.removeEventListener("focus", check);
+  }, []);
   async function add(folder: string) {
     if (!folder.trim()) return;
     try {
@@ -68,6 +82,43 @@ export function Projects({
         <p role="alert" className="error">
           {error}
         </p>
+      )}
+      {diskAccess === false && !later && (
+        <section className="pane access-note" aria-labelledby="access-title">
+          <div>
+            <h2 id="access-title">Allow access to all folders</h2>
+            <p>
+              macOS asks again for each protected folder, such as Desktop and
+              Documents. To allow all of them at once, turn on The Hive under
+              Full Disk Access, then let macOS reopen the app.
+            </p>
+            <p className="muted">
+              This also covers the agents The Hive starts, and private data such
+              as Mail. You can skip it: Choose folder works without it.
+            </p>
+          </div>
+          <div className="actions">
+            <button
+              className="btn"
+              onClick={() =>
+                void invoke("open_privacy", { page: "files" }).catch((e) =>
+                  setError(String(e)),
+                )
+              }
+            >
+              Open System Settings
+            </button>
+            <button
+              className="btn quiet"
+              onClick={() => {
+                setLater(true);
+                localStorage.setItem("the-hive.disk-access", "later");
+              }}
+            >
+              Not now
+            </button>
+          </div>
+        </section>
       )}
       {projects.length === 0 ? (
         <Stage scene="Projects">

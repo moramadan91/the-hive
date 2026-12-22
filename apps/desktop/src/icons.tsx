@@ -25,6 +25,8 @@ const paths: Record<string, string> = {
   Chevron: "m6 7 3 3 3-3",
   Pause: "M6 4v10m6-10v10",
   Play: "m6 4 8 5-8 5z",
+  Mic: "M9 2.5a2 2 0 0 1 2 2v4a2 2 0 0 1-4 0v-4a2 2 0 0 1 2-2zM4.5 8.5a4.5 4.5 0 0 0 9 0M9 13v2.5",
+  Stop: "M5.5 5.5h7v7h-7z",
   Runner: "M5 5h8v8H5zM2 6v1m0 4v1m14-6v1m0 4v1M6 2v3m6-3v3M6 13v3m6-3v3",
 };
 export function Icon({ name }: { name: string }) {

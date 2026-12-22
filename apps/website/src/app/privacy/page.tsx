@@ -19,6 +19,11 @@ export default function Privacy() {
         quote code. Turning the project off deletes this from our cloud.
       </p>
       <p>
+        The microphone is off until you press its button. Your recording is
+        turned into text on your computer and is not kept. The speech model for
+        this is downloaded from Hugging Face when you ask for it.
+      </p>
+      <p>
         An account is optional. If you create one, the website stores your email
         address. A display name is stored if you give one. Your sessions list
         the browser type and last activity. The desktop app asks this website if

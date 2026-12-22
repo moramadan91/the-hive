@@ -87,6 +87,9 @@ test(
     });
     const outcome = await proc.done;
     assert.deepEqual([outcome.reason, outcome.exit_code], ["exited", 0]);
+    // On a busy computer the system removes a killed process a moment later.
+    for (let i = 0; i < 100 && alive(Number(text)); i++)
+      await new Promise((r) => setTimeout(r, 20));
     assert.equal(alive(Number(text)), false);
   },
 );

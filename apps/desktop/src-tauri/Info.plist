@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>NSMicrophoneUsageDescription</key><string>The Hive turns what you say into the text of a task. The sound stays on this computer.</string>
+  <key>NSDesktopFolderUsageDescription</key><string>Your project is in this folder.</string>
+  <key>NSDocumentsFolderUsageDescription</key><string>Your project is in this folder.</string>
+  <key>NSDownloadsFolderUsageDescription</key><string>Your project is in this folder.</string>
+  <key>NSRemovableVolumesUsageDescription</key><string>Your project is on this drive.</string>
+  <key>NSNetworkVolumesUsageDescription</key><string>Your project is on this drive.</string>
+</dict></plist>

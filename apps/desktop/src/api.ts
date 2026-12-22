@@ -95,7 +95,7 @@ export type Agent = {
     | "signed_out";
   install_command: string | null;
   connected_at: string | null;
-  models: { id: string; name: string }[];
+  models: { id: string; name: string; efforts?: string[] }[];
   efforts: string[];
 };
 export type Settings = {

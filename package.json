@@ -6,7 +6,9 @@
     "node": ">=24"
   },
   "workspaces": [
-    "apps/*",
+    "apps/desktop",
+    "apps/runner",
+    "apps/website",
     "packages/*",
     "integrations/*"
   ],

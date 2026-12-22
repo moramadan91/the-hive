@@ -25,7 +25,11 @@ import {
 import type { Git } from "./common.ts";
 import { fail, userShell } from "./common.ts";
 import { getSettings } from "./settings.ts";
-import { createLineReader, type Connections } from "./connections.ts";
+import {
+  createLineReader,
+  prepareInvocation,
+  type Connections,
+} from "./connections.ts";
 import type { AgentFailure } from "@the-hive/api-contracts";
 
 const CAP = 10 * 1024 * 1024;
@@ -505,6 +509,7 @@ export class Runs {
     return this.row(job.id);
   }
   private async execute(job: Job) {
+    let dispose = async () => {};
     let worktree: Workspace | undefined;
     // Every wait below is a chance for a cancel or a shutdown to arrive.
     const check = () => {
@@ -571,14 +576,18 @@ export class Runs {
         : null;
       if (job.agentId) agent = await this.connections!.invocation(job.agentId);
       check();
-      const invocation = agent?.adapter.buildInvocation({
-        prompt: command,
-        access: job.access!,
-        cwd,
-        mcp_config: mcpConfig,
-        model: job.model ?? null,
-        effort: job.effort ?? null,
-      });
+      const invocation =
+        agent &&
+        (await prepareInvocation(agent.adapter, {
+          prompt: command,
+          access: job.access!,
+          cwd,
+          mcp_config: mcpConfig,
+          model: job.model ?? null,
+          effort: job.effort ?? null,
+        }));
+      if (invocation) dispose = invocation.dispose;
+      check();
       const agentLines: AgentFailure[] = [];
       let lastMessage = "";
       let inputTokens = 0,
@@ -708,6 +717,8 @@ export class Runs {
           job.isolated ? "workspace_failed" : "spawn_failed",
           null,
         );
+    } finally {
+      await dispose();
     }
   }
   async cancel(id: string): Promise<RunRow> {

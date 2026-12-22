@@ -19,7 +19,7 @@ A folder with a README and no `package.json` is **reserved**: its purpose is fix
 | `apps/desktop` | Tauri window | 1 |
 | `apps/website` | Next.js site and account portal | 1 |
 | `apps/mobile` | Expo app | 1 |
-| `integrations/codex-cli`, `claude-code`, `gemini-cli`, `antigravity` | One adapter each | 4 |
+| `integrations/codex-cli`, `claude-code`, `muse-code`, `antigravity` | One adapter each | 4, 8 |
 | `supabase` | Migrations, functions, seed | 1 |
 | `tests` | Tests that cross packages, including database access rules | 0, exists |
 
@@ -30,7 +30,7 @@ A folder with a README and no `package.json` is **reserved**: its purpose is fix
 3. `integrations/*` import `api-contracts` only. They do not import each other or the process manager.
 4. `website` and `mobile` may use only `api-contracts`, `auth` and `ui`. Anything that touches files, processes or keys is desktop only.
 5. The desktop webview imports `api-contracts`, `ui` and `auth`. It reaches the runner through messages.
-6. One React version for the whole repository. Expo sets it.
+6. One React version for the workspaces. `apps/mobile` is outside them, with its own lock file, because React Native needs its exact React.
 
 ## Differences from the blueprint tree
 

@@ -1,11 +1,18 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir, homedir } from "node:os";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
-import type { AgentFailure, CliAdapter } from "@the-hive/api-contracts";
+import type {
+  AgentFailure,
+  AgentModel,
+  AgentRunRequest,
+  CliAdapter,
+} from "@the-hive/api-contracts";
 import { codex } from "@the-hive/codex-cli";
 import { claude } from "@the-hive/claude-code";
+import { muse } from "@the-hive/muse-code";
+import { antigravity } from "@the-hive/antigravity";
 import { startProcess } from "@the-hive/terminal";
 import { redact } from "@the-hive/security";
 import { listAgents, type AgentInfo } from "./agents.ts";
@@ -33,6 +40,25 @@ export function createLineReader(onLine: (line: string) => void) {
   };
 }
 
+/**
+ * Starts an adapter's program for a task. An adapter that reads its prompt from
+ * a file gets one that only this user can read, gone after `dispose`.
+ */
+export async function prepareInvocation(
+  adapter: CliAdapter,
+  request: AgentRunRequest,
+) {
+  if (!adapter.promptFile)
+    return { ...adapter.buildInvocation(request), dispose: async () => {} };
+  const dir = await mkdtemp(join(tmpdir(), "hive-prompt-"));
+  const file = join(dir, "prompt.txt");
+  await writeFile(file, request.prompt, { mode: 0o600 });
+  return {
+    ...adapter.buildInvocation({ ...request, prompt_file: file }),
+    dispose: () => rm(dir, { recursive: true, force: true }),
+  };
+}
+
 type TestState = {
   done: boolean;
   ok: boolean;
@@ -43,7 +69,10 @@ export class Connections {
   readonly adapters = new Map<string, CliAdapter>([
     [codex.id, codex],
     [claude.id, claude],
+    [muse.id, muse],
+    [antigravity.id, antigravity],
   ]);
+  private modelLists = new Map<string, Promise<AgentModel[]>>();
   private tests = new Map<
     string,
     { agentId: string; state: TestState; cancel?: (() => void) | undefined }
@@ -74,7 +103,34 @@ export class Connections {
       throw fail("NOT_INSTALLED", "Agent is not installed");
     return row;
   }
+  /** Asks a program once until the next rescan: the list is read every second. */
+  private models(id: string, path: string): Promise<AgentModel[]> {
+    const { modelList, models } = this.adapter(id);
+    if (!modelList) return Promise.resolve(models);
+    let found = this.modelLists.get(id);
+    if (!found) {
+      found = (async () => {
+        let output = "";
+        const result = await startProcess({
+          executable: path,
+          args: modelList.args,
+          cwd: homedir(),
+          env: await this.options.env(),
+          timeLimitMs: 10000,
+          silenceLimitMs: 10000,
+          onOutput: (s, stream) => {
+            if (stream === "stdout" && output.length < 65536) output += s;
+          },
+        }).done;
+        const parsed = result.exit_code === 0 ? modelList.parse(output) : [];
+        return parsed.length ? parsed : models;
+      })().catch(() => models);
+      this.modelLists.set(id, found);
+    }
+    return found;
+  }
   async list(rescan: boolean) {
+    if (rescan) this.modelLists.clear();
     const rows = await this.options.getAgents(rescan);
     const saved = new Map(
       (
@@ -89,38 +145,54 @@ export class Connections {
         }>
       ).map((x) => [x.agent_id, x]),
     );
-    return rows.map((a) => {
-      const c = saved.get(a.id);
-      const supported = this.adapters.has(a.id);
-      return {
-        ...a,
-        supported,
-        state: !a.installed
-          ? "not_installed"
-          : !supported
-            ? "not_supported"
-            : !c
-              ? "not_connected"
-              : c.signed_in !== 1
-                ? "signed_out"
-                : "connected",
-        install_command:
-          !a.installed && supported
-            ? this.adapters.get(a.id)!.install[
-                process.platform === "win32" ? "windows" : "macos"
-              ]
-            : null,
-        connected_at: c?.connected_at ?? null,
-        models: this.adapters.get(a.id)?.models ?? [],
-        efforts: this.adapters.get(a.id)?.efforts ?? [],
-      };
-    });
+    return Promise.all(
+      rows.map(async (a) => {
+        const c = saved.get(a.id);
+        const supported = this.adapters.has(a.id);
+        return {
+          ...a,
+          supported,
+          state: !a.installed
+            ? "not_installed"
+            : !supported
+              ? "not_supported"
+              : !c
+                ? "not_connected"
+                : c.signed_in !== 1
+                  ? "signed_out"
+                  : "connected",
+          install_command:
+            !a.installed && supported
+              ? this.adapters.get(a.id)!.install[
+                  process.platform === "win32" ? "windows" : "macos"
+                ]
+              : null,
+          connected_at: c?.connected_at ?? null,
+          models:
+            supported && c?.signed_in === 1 && a.path
+              ? await this.models(a.id, a.path)
+              : (this.adapters.get(a.id)?.models ?? []),
+          efforts: this.adapters.get(a.id)?.efforts ?? [],
+        };
+      }),
+    );
   }
-  checkChoice(agentId: string, model: string | null, effort: string | null) {
-    const a = this.adapters.get(agentId);
-    if (model !== null && !a?.models.some((m) => m.id === model))
+  async checkChoice(
+    agentId: string,
+    model: string | null,
+    effort: string | null,
+  ) {
+    if (model === null && effort === null) return;
+    const a = this.adapter(agentId);
+    const chosen =
+      model === null
+        ? undefined
+        : (await this.models(agentId, (await this.agent(agentId)).path!)).find(
+            (m) => m.id === model,
+          );
+    if (model !== null && !chosen)
       throw fail("INVALID_REQUEST", "This agent does not have that model");
-    if (effort !== null && !a?.efforts.includes(effort))
+    if (effort !== null && !(chosen?.efforts ?? a.efforts).includes(effort))
       throw fail("INVALID_REQUEST", "This agent does not have that effort");
   }
   invocation(agentId: string) {
@@ -198,14 +270,16 @@ export class Connections {
     this.tests.set(testId, item);
     void (async () => {
       let dir = "";
+      let dispose = async () => {};
       try {
         dir = await mkdtemp(join(tmpdir(), "hive-agent-test-"));
-        const inv = a.buildInvocation({
+        const inv = await prepareInvocation(a, {
           prompt: "Reply with one short sentence that says you are ready.",
           access: "read",
           cwd: dir,
           mcp_config: null,
         });
+        dispose = inv.dispose;
         let last = "";
         let failure: AgentFailure | undefined;
         const line = createLineReader((raw) => {
@@ -239,6 +313,7 @@ export class Connections {
       } catch {
         state.failure = "other";
       } finally {
+        await dispose();
         if (dir) await rm(dir, { recursive: true, force: true });
         state.done = true;
         item.cancel = undefined;

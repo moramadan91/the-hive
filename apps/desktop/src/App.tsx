@@ -8,6 +8,7 @@ import { Graph } from "./Graph";
 import { Palette } from "./Palette";
 import { AccountPage, useAccount } from "./Account";
 import { useUpdates, updateMessage } from "./Updates";
+import { SpeechSettings } from "./Mic";
 import { Projects } from "./Projects";
 import { TerminalPage } from "./Terminal";
 import { Tasks } from "./Tasks";
@@ -601,6 +602,7 @@ export function App() {
                       ))}
                     </div>
                   </section>
+                  <SpeechSettings />
                   <section className="settings">
                     <h2>Updates</h2>
                     <dl>
@@ -682,18 +684,16 @@ export function App() {
                       automatic work when its provider forbids that.
                     </p>
                   </div>
-                  <div className="provider-list">
-                    {["Lead", "Worker", "Reviewer"].map((role) => (
-                      <div className="provider-row" key={role}>
-                        <span className="role-icon">{role[0]}</span>
-                        <b>{role}</b>
-                        <span className="muted">Not connected</span>
-                      </div>
-                    ))}
-                    <p>
-                      No connections yet. Connecting accounts is not built yet.
-                    </p>
-                  </div>
+                  <p>
+                    Claude Code, Codex, Muse Code and Antigravity connect in
+                    Agent Manager.
+                  </p>
+                  <button
+                    className="btn primary"
+                    onClick={() => navigate("Agent Manager")}
+                  >
+                    Open Agent Manager
+                  </button>
                 </Stage>
               ) : (
                 <Stage scene={area}>

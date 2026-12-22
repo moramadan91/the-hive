@@ -1,0 +1,60 @@
+{
+  "expo": {
+    "name": "The Hive",
+    "slug": "the-hive",
+    "scheme": "thehive",
+    "version": "0.0.7",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "android": {
+      "package": "dev.thehive.mobile",
+      "permissions": ["android.permission.CAMERA"],
+      "adaptiveIcon": {
+        "backgroundColor": "#15161d",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      [
+        "expo-secure-store",
+        {
+          "configureAndroidBackup": true,
+          "faceIDPermission": "The Hive uses Face ID to unlock the app."
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "The Hive uses the camera to scan the code on your computer.",
+          "recordAudioAndroid": false,
+          "microphonePermission": false
+        }
+      ],
+      "expo-local-authentication",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "backgroundColor": "#15161d",
+          "imageWidth": 120
+        }
+      ]
+    ],
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "dev.thehive.mobile",
+      "infoPlist": {
+        "NSCameraUsageDescription": "The Hive uses the camera to scan the code on your computer.",
+        "NSFaceIDUsageDescription": "The Hive uses Face ID to unlock the app.",
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "icon": "./assets/icon.png"
+  }
+}

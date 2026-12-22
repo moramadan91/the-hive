@@ -1,4 +1,0 @@
-# integrations/gemini-cli
-
-One adapter each. Reserved: code starts in Phase 4.
-Rules: `docs/architecture/monorepo.md`.

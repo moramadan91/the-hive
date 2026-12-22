@@ -25,7 +25,7 @@ const steps = [
   },
   {
     title: "Connect your accounts",
-    text: "Sign in to Codex CLI or Claude Code, each in its own program.",
+    text: "Sign in to Claude Code, Codex, Muse Code or Antigravity, each in its own program.",
   },
   {
     title: "Describe the work",
@@ -256,8 +256,8 @@ export function Home() {
             </p>
             <DownloadLinks />
             <p className="note">
-              Version {VERSION}, early preview. Connects Codex CLI and Claude
-              Code
+              Version {VERSION}, early preview. Connects Claude Code, Codex,
+              Muse Code and Antigravity
             </p>
           </div>
           <form className="demo" onSubmit={start}>
@@ -357,8 +357,8 @@ export function Home() {
           <div className="head">
             <h2>From a sentence to a reviewed change</h2>
             <p className="intro">
-              All four steps work today with Codex CLI and Claude Code. More
-              agents come later.
+              All four steps work today with Claude Code, Codex and Muse Code.
+              Antigravity is new and still being tested.
             </p>
           </div>
           <ol className="steps">
@@ -395,10 +395,14 @@ export function Home() {
                 <li>Running commands, with logs, in a separate Git copy</li>
                 <li>A terminal in every project, and changes line by line</li>
                 <li>
-                  Connecting Codex CLI and Claude Code with your own account
+                  Connecting Claude Code, Codex, Muse Code and Antigravity with
+                  your own accounts
                 </li>
                 <li>Giving an agent a task, with its answer and log</li>
-                <li>Choosing the Claude model and effort for each task</li>
+                <li>Choosing the exact model and effort for each task</li>
+                <li>
+                  Speaking a task instead of typing it, in Arabic or English
+                </li>
                 <li>A Windows version, tried on test machines only</li>
               </ul>
             </div>
@@ -406,7 +410,6 @@ export function Home() {
               <h3>Still being built</h3>
               <ul>
                 <li>One agent that plans the work and shares it out</li>
-                <li>More agent programs</li>
                 <li>The phone app, to give agents work from anywhere</li>
                 <li>Previews of your running project</li>
                 <li>A first stable release</li>

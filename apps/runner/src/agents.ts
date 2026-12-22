@@ -135,8 +135,6 @@ export function findExecutable(
 const definitions = [
   ["claude", "Claude Code", "claude"],
   ["codex", "Codex CLI", "codex"],
-  ["gemini", "Gemini CLI", "gemini"],
-  ["opencode", "OpenCode", "opencode"],
   ["muse", "Muse Code", "muse"],
   ["agy", "Antigravity", "agy"],
 ] as const;

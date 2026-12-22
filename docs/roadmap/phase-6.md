@@ -1,5 +1,7 @@
 # Phase 6: notes
 
+The agent part was built in Phase 8, see `phase-8.md`. Gemini CLI and OpenCode left the list.
+
 Decided by the owner on 2026-12-22. The website part of the blueprint's Phase 6 is already live, so this phase also adds the remaining agents.
 
 - **Antigravity CLI (`agy`)** gets a Connect button, signed in with the person's own Google account. It replaces Gemini CLI, because personal Google plans moved there. Both show as one entry.

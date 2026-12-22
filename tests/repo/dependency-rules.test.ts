@@ -225,12 +225,17 @@ test("rule 5: desktop uses only api-contracts, ui and auth", () => {
   );
 });
 
-test("rule 6: one React version for the whole repository", () => {
-  const a = pkg({ dir: "apps/website", dependencies: { react: "^18.3.0" } });
-  const b = pkg({ dir: "apps/mobile", dependencies: { react: "19.1.0" } });
+test("rule 6: one React version, except in the phone app", () => {
+  const a = pkg({ dir: "packages/ui", dependencies: { react: "^18.3.0" } });
+  const b = pkg({ dir: "apps/website", dependencies: { react: "19.1.0" } });
   assert.ok(rulesFor([a, b]).has("single-react-version"));
-  const sameB = pkg({ dir: "apps/mobile", dependencies: { react: "^18.3.0" } });
+  const sameB = pkg({
+    dir: "apps/website",
+    dependencies: { react: "^18.3.0" },
+  });
   assert.ok(!rulesFor([a, sameB]).has("single-react-version"));
+  const phone = pkg({ dir: "apps/mobile", dependencies: { react: "17.0.0" } });
+  assert.ok(!rulesFor([a, phone]).has("single-react-version"));
 });
 
 test("relative imports that leave their own package fail", () => {

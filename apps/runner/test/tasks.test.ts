@@ -179,18 +179,23 @@ test("the chosen model and effort reach Claude and stay on the run", async () =>
   try {
     const row = await startTask(ctx, {
       agentId: "claude",
-      model: "sonnet",
+      model: "claude-sonnet-5-6",
       effort: "low",
     });
-    assert.deepEqual([row.model, row.effort], ["sonnet", "low"]);
+    assert.deepEqual([row.model, row.effort], ["claude-sonnet-5-6", "low"]);
     assert.match(
       records(ctx).at(-1)!.argv.join(" "),
-      /--model sonnet --effort low/,
+      /--model claude-sonnet-5-6 --effort low/,
     );
     for (const choice of [
       { agentId: "claude", model: "--mcp-config" },
       { agentId: "claude", effort: "silly" },
-      { agentId: "codex", model: "sonnet" },
+      { agentId: "codex", model: "claude-sonnet-5-6" },
+      {
+        agentId: "claude",
+        model: "claude-haiku-4-5-20251001",
+        effort: "low",
+      },
     ]) {
       const reply = await ctx.call("tasks.start", {
         projectId: ctx.projectId,

@@ -4,6 +4,52 @@ import { Stage } from "./Stage";
 import { XtermView } from "./Terminal";
 import { failures } from "./Tasks";
 
+const access =
+  "It can read the project you give it. It changes files only in a separate Git copy, and only when you allow it.";
+/** What a person must know before connecting, and where the provider says it. */
+const about: Record<
+  string,
+  { disclosures: string[]; page: string; url: string }
+> = {
+  claude: {
+    disclosures: [
+      "Tasks count against your own Claude plan or API key.",
+      `${access} It cannot run commands here.`,
+      "Anthropic's page does not say directly whether an app may start Claude Code with a subscription, so check that this fits your plan.",
+    ],
+    page: "Claude Code: legal and compliance",
+    url: "https://code.claude.com/docs/en/legal-and-compliance",
+  },
+  codex: {
+    disclosures: [
+      "Tasks count against your own ChatGPT plan or API key.",
+      access,
+      "OpenAI recommends API keys for automation. Its page does not mention apps like this one, so check that your plan allows it.",
+    ],
+    page: "OpenAI: non-interactive mode",
+    url: "https://learn.chatgpt.com/docs/non-interactive-mode",
+  },
+  muse: {
+    disclosures: [
+      "Tasks count against your own Muse Code plan or API key.",
+      `${access} It cannot run commands here. Muse Code can also write to this computer's temporary folder.`,
+      "Muse Code plans start in Contributor mode: Meta may train its models on your code and tasks. You can turn that off in Muse Code's own settings.",
+      "Meta recommends API keys for scripts. Its page does not mention apps like this one, so check that your plan allows it.",
+    ],
+    page: "Muse Code: subscriptions",
+    url: "https://dev.meta.ai/docs/muse-code/subscriptions",
+  },
+  agy: {
+    disclosures: [
+      "Tasks count against the Antigravity limits of your own Google account.",
+      `${access} It cannot run commands here.`,
+      "The Hive starts Google's own program and never touches your sign-in. Google does not allow other apps to use that sign-in directly.",
+    ],
+    page: "Antigravity: additional terms",
+    url: "https://antigravity.google/terms",
+  },
+};
+
 export function Connect({
   agent,
   theme,
@@ -105,22 +151,8 @@ export function Connect({
       clearInterval(timer);
     };
   }, [testId]);
-  const claude = agent.id.toLowerCase().includes("claude"),
-    name = claude ? "Claude Code" : "Codex CLI";
-  const disclosures = claude
-    ? [
-        "Tasks count against your own Claude plan or API key.",
-        "It can read the project you give it. It changes files only in a separate Git copy, and only when you allow it. It cannot run commands here.",
-        "Anthropic's page does not say directly whether an app may start Claude Code with a subscription, so check that this fits your plan.",
-      ]
-    : [
-        "Tasks count against your own ChatGPT plan or API key.",
-        "It can read the project you give it. It changes files only in a separate Git copy, and only when you allow it.",
-        "OpenAI recommends API keys for automation. Its page does not mention apps like this one, so check that your plan allows it.",
-      ];
-  const url = claude
-    ? "https://code.claude.com/docs/en/legal-and-compliance"
-    : "https://learn.chatgpt.com/docs/non-interactive-mode";
+  const name = agent.name,
+    { disclosures, page, url } = about[agent.id];
   async function signIn() {
     if (busy) return;
     setBusy(true);
@@ -311,8 +343,7 @@ export function Connect({
                         <>
                           {check?.signed_in ? (
                             <p role="status">
-                              {claude ? "Claude Code" : "Codex"} is already
-                              signed in on this computer.
+                              {name} is already signed in on this computer.
                             </p>
                           ) : (
                             <>
@@ -363,9 +394,7 @@ export function Connect({
                             <p key={x}>{x}</p>
                           ))}
                           <p>
-                            {claude
-                              ? "Claude Code: legal and compliance"
-                              : "OpenAI: non-interactive mode"}
+                            {page}
                             <br />
                             <code className="selectable">{url}</code>
                           </p>

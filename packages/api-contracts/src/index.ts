@@ -5,5 +5,6 @@ export * from "./task.ts";
 export * from "./policy.ts";
 export * from "./routing.ts";
 export * from "./adapters.ts";
+export * from "./cli-output.ts";
 export * from "./remote.ts";
 export * from "./creative.ts";

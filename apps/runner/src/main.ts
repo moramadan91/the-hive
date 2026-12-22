@@ -537,7 +537,11 @@ async function handle(socket: Socket, request: Request): Promise<unknown> {
   if (request.method === "runs.start")
     return runs.start(request.projectId, request.command, request.isolated);
   if (request.method === "tasks.start") {
-    connections.checkChoice(request.agentId, request.model, request.effort);
+    await connections.checkChoice(
+      request.agentId,
+      request.model,
+      request.effort,
+    );
     return runs.startAgent({
       projectId: request.projectId,
       agentId: request.agentId,

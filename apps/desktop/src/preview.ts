@@ -21,6 +21,13 @@ let projects: Project[] = [
     git: false,
   },
 ];
+const speech = {
+  ready: false,
+  downloading: false,
+  received: 0,
+  size: 574041195,
+  error: null,
+};
 if (empty) projects = [];
 let runs: Run[] = [
   {
@@ -174,50 +181,27 @@ const agentRows = [
     problem: null,
   },
   {
-    id: "gemini",
-    name: "Gemini CLI",
-    installed: false,
-    path: null,
-    version: null,
-    supported: false,
-    state: "not_installed",
-    install_command: "npm install -g @google/gemini-cli",
+    id: "muse",
+    name: "Muse Code",
+    installed: true,
+    path: "/Users/sara/.local/bin/muse",
+    version: "1.5.1",
+    supported: true,
+    state: "not_connected",
+    install_command: null,
     connected_at: null,
     problem: null,
   },
   {
-    id: "antigravity",
+    id: "agy",
     name: "Antigravity",
     installed: false,
     path: null,
     version: null,
-    supported: false,
+    supported: true,
     state: "not_installed",
-    install_command: null,
-    connected_at: null,
-    problem: null,
-  },
-  {
-    id: "opencode",
-    name: "OpenCode",
-    installed: true,
-    path: "/opt/homebrew/bin/opencode",
-    version: "1.0.0",
-    supported: false,
-    state: "not_supported",
-    install_command: null,
-    connected_at: null,
-    problem: null,
-  },
-  {
-    id: "muse",
-    name: "Muse Code",
-    installed: true,
-    path: "/opt/homebrew/bin/muse",
-    version: "1.0.0",
-    supported: false,
-    state: "not_supported",
-    install_command: null,
+    install_command:
+      "curl -fsSL https://antigravity.google/cli/install.sh | bash",
     connected_at: null,
     problem: null,
   },
@@ -281,6 +265,21 @@ mockIPC(async (cmd, payload) => {
     return projects.at(-1);
   }
   if (cmd === "projects_remove") return;
+  if (cmd === "disk_access") return empty ? null : false;
+  if (cmd === "speech_status") {
+    if (speech.downloading) {
+      speech.received = Math.min(speech.size, speech.received + 6e7);
+      speech.ready = speech.received === speech.size;
+      speech.downloading = !speech.ready;
+    }
+    return { ...speech };
+  }
+  if (cmd === "speech_download") return void (speech.downloading = true);
+  if (cmd === "speech_stop") return void (speech.downloading = false);
+  if (cmd === "speech_remove")
+    return void Object.assign(speech, { ready: false, received: 0 });
+  if (cmd === "speech_text") return "ضيف صفحة login جديدة وشغل الاختبارات";
+  if (cmd === "open_privacy") return;
   if (cmd === "pick_folder") return "/Users/sara/New Project";
   if (cmd === "runner_status")
     return {
@@ -291,7 +290,7 @@ mockIPC(async (cmd, payload) => {
   if (cmd === "update_status")
     return {
       state: "idle",
-      current: "0.0.6",
+      current: "0.0.7",
       version: null,
       progress: null,
       checked_at: Date.now(),
@@ -302,7 +301,7 @@ mockIPC(async (cmd, payload) => {
   if (cmd === "update_set_auto")
     return {
       state: "idle",
-      current: "0.0.6",
+      current: "0.0.7",
       version: null,
       progress: null,
       checked_at: Date.now(),
@@ -516,8 +515,15 @@ mockIPC(async (cmd, payload) => {
       ...a,
       models:
         a.id === "claude"
-          ? ["Fable", "Opus", "Sonnet", "Haiku"].map((name) => ({
-              id: name.toLowerCase(),
+          ? [
+              "Fable 5.2",
+              "Opus 5.6",
+              "Opus 5.5",
+              "Opus 5",
+              "Sonnet 5.6",
+              "Haiku 5.5",
+            ].map((name) => ({
+              id: `claude-${name.toLowerCase().replace(/[ .]/g, "-")}`,
               name,
             }))
           : [],
