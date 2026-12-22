@@ -73,7 +73,7 @@ export function Agents({
             />
             <b>{a.name}</b>
             <span>{state(a.state)}</span>
-            <span>{a.version || ""}</span>
+            <span>{a.version?.match(/\d+(\.\d+)+/)?.[0] ?? a.version}</span>
             {a.state === "connected" ? (
               <>
                 {confirm === a.id ? (

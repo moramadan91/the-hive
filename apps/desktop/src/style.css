@@ -939,6 +939,19 @@ tr:nth-child(even) .project-glyph {
     padding: 0 28px 28px;
   }
 }
+@media (max-width: 960px) {
+  /* The steps need the room more than the emblem does. */
+  .page-scene:has(.connect-steps) {
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .page-scene:has(.connect-steps) .emblem {
+    display: none;
+  }
+  .page-scene:has(.connect-steps) .words {
+    grid-row: 1;
+    padding-top: 28px;
+  }
+}
 @media (max-width: 960px) and (max-height: 640px) {
   .emblem {
     display: none;

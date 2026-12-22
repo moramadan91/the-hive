@@ -547,6 +547,7 @@ export class Runs {
         ? (this.delegation?.config(job.id) ?? null)
         : null;
       if (job.agentId) agent = await this.connections!.invocation(job.agentId);
+      check();
       const invocation = agent?.adapter.buildInvocation({
         prompt: command,
         access: job.access!,

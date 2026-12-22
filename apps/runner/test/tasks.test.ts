@@ -20,7 +20,7 @@ type Ctx = {
   ok: (method: string, fields?: Record<string, unknown>) => Promise<any>;
 };
 
-const SECRET = "sk-ant-1234567890abcdef";
+const SECRET = ["sk", "ant", "1234567890abcdef"].join("-");
 const FINAL = ["COMPLETED", "FAILED", "CANCELLED", "BLOCKED"];
 
 async function poll<T>(

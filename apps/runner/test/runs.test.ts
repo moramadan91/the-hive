@@ -330,3 +330,54 @@ test("log cap, remove rules, recovery retention and shutdown", async () => {
     f.close();
   }
 });
+
+test("a cancel while the agent program is looked up starts nothing", async () => {
+  const x = fixture();
+  try {
+    let built = false;
+    let release!: () => void;
+    let asked!: () => void;
+    const lookup = new Promise<void>((r) => (asked = r));
+    const runs = new Runs({
+      db: x.db,
+      dataDir: x.dir,
+      worktreeRoot: join(x.dir, "worktrees"),
+      env: async () => process.env as Record<string, string>,
+      git: async () => null,
+      connections: {
+        isConnected: () => true,
+        markSignedOut: () => {},
+        invocation: async () => {
+          asked();
+          await new Promise<void>((r) => (release = r));
+          return {
+            path: process.execPath,
+            adapter: {
+              buildInvocation: () => {
+                built = true;
+                throw new Error("must not get here");
+              },
+            } as never,
+          };
+        },
+      },
+    });
+    const run = await runs.startAgent({
+      projectId: "project-12345678",
+      agentId: "codex",
+      prompt: "x",
+      access: "read",
+      mayDelegate: false,
+    });
+    await lookup;
+    await runs.cancel(run.id);
+    release();
+    for (let i = 0; i < 200 && !runs.list()[0]!.ended_at; i++)
+      await new Promise((r) => setTimeout(r, 10));
+    const row = runs.list()[0]!;
+    assert.equal(row.status, "CANCELLED");
+    assert.equal(built, false);
+  } finally {
+    x.close();
+  }
+});

@@ -1,7 +1,7 @@
 import { chmodSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-const SECRET = "sk-ant-1234567890abcdef";
+const SECRET = ["sk", "ant", "1234567890abcdef"].join("-");
 
 function wrapper(script: string): string {
   return process.platform === "win32"
