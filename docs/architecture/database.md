@@ -4,13 +4,13 @@ Status: Phase 0 definition. The cloud schema is the first Supabase migration at 
 
 ## Two databases, one owner
 
-| | Local (desktop) | Cloud (Supabase Postgres) |
-|---|---|---|
-| Purpose | Source of truth for execution | Projection for account, pairing and remote view. An approval or task row here is a display copy; the desktop decides from its own database |
-| Holds | Projects with paths, tasks, runs, full events, logs, worktrees, checkpoints, routing decisions, connections with keychain references, usage, media jobs, assets | Profiles, devices, pairings, project display names, task titles and status, short events, approvals, commands, notifications, audit |
-| Never holds | Raw secrets | Raw secrets, source code, local paths, environment values, full terminal history, keychain references |
-| Engine | SQLite, WAL mode, one writer process (`apps/runner`) | Postgres with RLS on every table |
-| Works offline | Yes | No |
+|               | Local (desktop)                                                                                                                                                 | Cloud (Supabase Postgres)                                                                                                                  |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Purpose       | Source of truth for execution                                                                                                                                   | Projection for account, pairing and remote view. An approval or task row here is a display copy; the desktop decides from its own database |
+| Holds         | Projects with paths, tasks, runs, full events, logs, worktrees, checkpoints, routing decisions, connections with keychain references, usage, media jobs, assets | Profiles, devices, pairings, project display names, task titles and status, short events, approvals, commands, notifications, audit        |
+| Never holds   | Raw secrets                                                                                                                                                     | Raw secrets, source code, local paths, environment values, full terminal history, keychain references                                      |
+| Engine        | SQLite, WAL mode, one writer process (`apps/runner`)                                                                                                            | Postgres with RLS on every table                                                                                                           |
+| Works offline | Yes                                                                                                                                                             | No                                                                                                                                         |
 
 The runner writes a local change and an `outbox` row in the same SQLite transaction. A sync loop sends outbox rows to the cloud, idempotent by primary key. Execution never waits for it. If the two disagree about a task, local wins. Nothing is mirrored for a project until the user turns on remote access for it.
 
@@ -22,22 +22,22 @@ JSON columns hold objects that already have a contract schema. Columns that are 
 
 ## Cloud tables
 
-| Table | Who writes | Notes |
-|---|---|---|
-| `profiles`, `user_preferences` | owner | Created by a trigger on `auth.users` |
-| `devices` | functions only | Name, platform, Ed25519 public key, `last_seen_at`, `revoked_at`. The key never changes: a new key is a new device |
-| `device_sessions` | functions only | Maps the Auth `session_id` to a device, so a revoked device loses access at once |
-| `device_pairings` | functions only | Stores the hash of the secret, never the secret. Single use, five minutes |
-| `device_links` | functions only | Which phone may command which desktop. Revocable |
-| `projects` | the desktop that owns it | Display name only |
-| `project_devices` | the desktop | Which desktops have the project |
-| `provider_connections` | the desktop | Contract type `CloudConnection`. No credential column |
-| `provider_usage_snapshots` | the desktop | |
-| `tasks`, `task_runs`, `task_events`, `task_artifacts` | the desktop | Events are insert only. Phones read. They change a task only through a command |
-| `task_approvals` | the desktop creates; the decision arrives as a signed command | |
-| `remote_commands` | `submit_command` function | Signed envelope, `status`, `expires_at`, `ack` |
-| `notifications`, `notification_preferences`, `push_tokens` | functions, owner for preferences and own token | |
-| `audit_events` | functions only | Append only |
+| Table                                                      | Who writes                                                    | Notes                                                                                                              |
+| ---------------------------------------------------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `profiles`, `user_preferences`                             | owner                                                         | Created by a trigger on `auth.users`                                                                               |
+| `devices`                                                  | functions only                                                | Name, platform, Ed25519 public key, `last_seen_at`, `revoked_at`. The key never changes: a new key is a new device |
+| `device_sessions`                                          | functions only                                                | Maps the Auth `session_id` to a device, so a revoked device loses access at once                                   |
+| `device_pairings`                                          | functions only                                                | Stores the hash of the secret, never the secret. Single use, five minutes                                          |
+| `device_links`                                             | functions only                                                | Which phone may command which desktop. Revocable                                                                   |
+| `projects`                                                 | the desktop that owns it                                      | Display name only                                                                                                  |
+| `project_devices`                                          | the desktop                                                   | Which desktops have the project                                                                                    |
+| `provider_connections`                                     | the desktop                                                   | Contract type `CloudConnection`. No credential column                                                              |
+| `provider_usage_snapshots`                                 | the desktop                                                   |                                                                                                                    |
+| `tasks`, `task_runs`, `task_events`, `task_artifacts`      | the desktop                                                   | Events are insert only. Phones read. They change a task only through a command                                     |
+| `task_approvals`                                           | the desktop creates; the decision arrives as a signed command |                                                                                                                    |
+| `remote_commands`                                          | `submit_command` function                                     | Signed envelope, `status`, `expires_at`, `ack`                                                                     |
+| `notifications`, `notification_preferences`, `push_tokens` | functions, owner for preferences and own token                |                                                                                                                    |
+| `audit_events`                                             | functions only                                                | Append only                                                                                                        |
 
 Changes from the blueprint list, and why:
 
@@ -58,16 +58,16 @@ Changes from the blueprint list, and why:
 
 ## Functions
 
-| Function | Does |
-|---|---|
+| Function                                                    | Does                                                                                                                                                                                                                                 |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `register_device(name, platform, public_key, capabilities)` | Creates the device and binds the current session. Refused if the session was ever bound to a device, so a revoked device cannot re-register itself with a token that is still valid. Platforms: `macos`, `windows`, `ios`, `android` |
-| `create_pairing(secret_hash)` | Desktop only. Five-minute row. The hash is lower-case SHA-256 hex of the 32 secret bytes |
-| `claim_pairing(pairing_id, secret_hash, proof)` | Phone only, same account. Five wrong tries closes the pairing |
-| `confirm_pairing(pairing_id, accept)` | The offering desktop only. Creates the `device_links` row |
-| `revoke_device(device_id)` | Any session of the owner. Revokes links, ends the device session, expires pending commands |
-| `submit_command(target_device_id, payload, signature)` | Phone with a live link. Checks issue time (not more than 2 minutes ahead), request id is new, size, expiry (at most 24 hours from issue **and** from now), rate limit of 30 per minute |
-| `ack_command(request_id, status, reason, task_id)` | Target desktop only. One way: a final status never changes |
-| `record_heartbeat()` | Updates `last_seen_at` |
+| `create_pairing(secret_hash)`                               | Desktop only. Five-minute row. The hash is lower-case SHA-256 hex of the 32 secret bytes                                                                                                                                             |
+| `claim_pairing(pairing_id, secret_hash, proof)`             | Phone only, same account. Five wrong tries closes the pairing                                                                                                                                                                        |
+| `confirm_pairing(pairing_id, accept)`                       | The offering desktop only. Creates the `device_links` row                                                                                                                                                                            |
+| `revoke_device(device_id)`                                  | Any session of the owner. Revokes links, ends the device session, expires pending commands                                                                                                                                           |
+| `submit_command(target_device_id, payload, signature)`      | Phone with a live link. Checks issue time (not more than 2 minutes ahead), request id is new, size, expiry (at most 24 hours from issue **and** from now), rate limit of 30 per minute                                               |
+| `ack_command(request_id, status, reason, task_id)`          | Target desktop only. One way: a final status never changes                                                                                                                                                                           |
+| `record_heartbeat()`                                        | Updates `last_seen_at`                                                                                                                                                                                                               |
 
 The cloud checks identity, link, size, expiry and rate. It does **not** verify the Ed25519 signature: the desktop does, and the desktop is the authority.
 
@@ -85,13 +85,13 @@ A broadcast is only a nudge: a table name and a row id. The receiver then reads 
 
 ## Retention
 
-| Data | Kept |
-|---|---|
-| `remote_commands` payload | Cleared when the command gets its answer. Unanswered rows: 7 days after the final status |
-| `task_events` | 30 days |
-| `device_pairings` | 24 hours |
-| `notifications` | 30 days |
-| `audit_events` | 1 year |
-| Everything of a deleted account | Removed by cascade; audit rows for that user go too |
+| Data                                                                                        | Kept                                                                                     |
+| ------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `remote_commands` payload                                                                   | Cleared when the command gets its answer. Unanswered rows: 7 days after the final status |
+| `task_events`                                                                               | 30 days                                                                                  |
+| `device_pairings`                                                                           | 24 hours                                                                                 |
+| `notifications`                                                                             | 30 days                                                                                  |
+| `audit_events`                                                                              | 1 year                                                                                   |
+| Everything of a deleted account (`delete_account`, needs a sign-in of the last ten minutes) | Removed by cascade; audit rows for that user go too                                      |
 
 These are defaults for approval, listed in the Phase 0 report.

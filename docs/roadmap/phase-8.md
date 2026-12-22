@@ -23,6 +23,9 @@ Expo, TypeScript, iOS and Android. It is a remote control for tasks, not a termi
 5. **Task.** Title, project, status, answer. Stop while it runs, Run again when it ended.
 6. **Settings.** Account, this phone's name, paired computers, lock with Face ID, fingerprint or passcode, sign out. Unpairing happens on the computer, under Devices.
 
+7. **Delete account**, in Settings. Asks for the password again. The function `delete_account` only accepts a session younger than ten minutes, and every table follows by cascade.
+8. **Demo**, from the sign-in page: sample tasks without an account, a computer or any request. App review and curious people can see the app work.
+
 ### Rules
 
 - Session tokens and the phone's private key live only in the secure store of the phone. Nothing is logged.

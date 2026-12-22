@@ -4,7 +4,13 @@ import * as Crypto from "expo-crypto";
 import * as LocalAuthentication from "expo-local-authentication";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider } from "react-native-safe-area-context";
-import { CloudError, createCloud, type Overview } from "./src/cloud.ts";
+import {
+  CloudError,
+  createCloud,
+  type Cloud,
+  type Overview,
+} from "./src/cloud.ts";
+import { createDemo } from "./src/demo.ts";
 import {
   Home,
   NewTask,
@@ -17,7 +23,7 @@ import {
 import { storage } from "./src/storage.ts";
 import { Button, Loading, Screen, Words } from "./src/ui.tsx";
 
-const cloud = createCloud({
+const real = createCloud({
   store: storage,
   random: Crypto.getRandomBytes,
   uuid: Crypto.randomUUID,
@@ -34,6 +40,7 @@ type Page =
   | { name: "task"; id: string };
 
 export default function App() {
+  const [cloud, setCloud] = useState<Cloud>(real);
   const [page, setPage] = useState<Page>({ name: "opening" });
   const [view, setView] = useState<Overview | null>(null);
   const [problem, setProblem] = useState("");
@@ -45,6 +52,7 @@ export default function App() {
   const left = useRef(0);
   const home = useCallback(() => setPage({ name: "home" }), []);
   const signedOut = useCallback((why: string) => {
+    setCloud(real);
     setView(null);
     setProblem("");
     setNotice(why);
@@ -60,7 +68,7 @@ export default function App() {
       setLock(ask);
       setLocked(ask);
       setChosen((await storage.get("hive.computer")) ?? "");
-      setPage({ name: (await cloud.open()) ? "home" : "sign_in" });
+      setPage({ name: (await real.open()) ? "home" : "sign_in" });
     })().catch(() => setPage({ name: "sign_in" }));
   }, []);
   useEffect(() => {
@@ -84,11 +92,12 @@ export default function App() {
       setView(next);
       setProblem("");
     } catch (e) {
+      if (mine !== asked.current) return;
       if (e instanceof CloudError && e.problem === "signed_out")
         signedOut(e.message);
       else setProblem((e as Error).message);
     }
-  }, [signedOut]);
+  }, [cloud, signedOut]);
   const inside = !["opening", "sign_in"].includes(page.name);
   usePoll(reload, 4000, inside && front && !locked);
 
@@ -153,6 +162,10 @@ export default function App() {
         paired.current = false;
         home();
       }}
+      demo={() => {
+        setCloud(createDemo());
+        home();
+      }}
     />
   ) : page.name === "pair" ? (
     <Pair
@@ -213,6 +226,10 @@ export default function App() {
       }}
       pair={() => setPage({ name: "pair" })}
       signOut={signOut}
+      deleted={() => {
+        asked.current++;
+        signedOut("Your account is deleted.");
+      }}
       back={home}
     />
   ) : (

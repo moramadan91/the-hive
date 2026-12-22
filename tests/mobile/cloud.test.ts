@@ -2,6 +2,7 @@ import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes, randomUUID } from "node:crypto";
 import { createCloud, type Command } from "../../apps/mobile/src/cloud.ts";
+import { createDemo } from "../../apps/mobile/src/demo.ts";
 import { fakeCloud } from "../../apps/runner/test/fake-cloud.ts";
 import { startDesktop } from "../../apps/runner/test/remote-desktop.ts";
 
@@ -21,6 +22,7 @@ function phone(owner: string) {
     offline: false,
     renewals: 0,
     renewStatus: 200,
+    passwordStatus: 200,
     /** Tokens that the cloud no longer accepts. */
     dead: new Set<string>(),
     make: () =>
@@ -58,6 +60,8 @@ function phone(owner: string) {
               }),
             );
           }
+          if (input.includes("grant_type=password") && p.passwordStatus !== 200)
+            return new Response("{}", { status: p.passwordStatus });
           const reply = await base(input, init);
           if (input.includes("grant_type=password")) {
             const data = await reply.json();
@@ -385,3 +389,62 @@ test("signing out removes this phone, and works offline", () =>
     await app.signIn("a@example.invalid", "x");
     assert.ok(p.saved.get("hive.account")!.length < 1024);
   }));
+
+test("deleting the account needs the password and removes everything", () =>
+  together(async (d, p, app) => {
+    await pair(d, app);
+    const other = await cloud.user();
+    const left = (user: string) =>
+      cloud.admin(
+        `select (select count(*) from auth.users where id=$1)::int
+              + (select count(*) from public.devices where user_id=$1)::int
+              + (select count(*) from public.projects where user_id=$1)::int as n`,
+        [user],
+      );
+    p.passwordStatus = 400;
+    await assert.rejects(
+      app.deleteAccount("wrong"),
+      problem("refused", /Nothing was deleted/),
+    );
+    assert.ok((await left(d.owner))[0]!.n > 2);
+    p.passwordStatus = 200;
+    await app.deleteAccount("x");
+    assert.equal((await left(d.owner))[0]!.n, 0);
+    assert.equal((await left(other))[0]!.n, 1);
+    assert.equal(p.saved.size, 0);
+  }));
+
+test("an old session alone cannot delete the account", async () => {
+  const owner = await cloud.user();
+  const session = randomUUID();
+  await cloud.admin(
+    "insert into auth.sessions(id,user_id,created_at) values($1,$2,now() - interval '11 minutes')",
+    [session, owner],
+  );
+  const claims = { sub: owner, session_id: session };
+  const remove = () => cloud.as(claims, "select public.delete_account()");
+  await assert.rejects(remove(), /sign in again/);
+  await cloud.admin("update auth.sessions set created_at=now() where id=$1", [
+    session,
+  ]);
+  await remove();
+  assert.deepEqual(
+    await cloud.admin("select id from auth.users where id=$1", [owner]),
+    [],
+  );
+});
+
+test("the demo runs a task and answers without a cloud", async () => {
+  let time = Date.now();
+  const demo = createDemo(() => time);
+  const [computer] = (await demo.overview()).computers;
+  const signed = demo.sign(computer!.id, task(computer!.projects[0]!.id));
+  await demo.send(signed);
+  const answer = await demo.answer(signed.request_id);
+  assert.ok(answer.state === "accepted" && answer.task_id);
+  assert.equal((await demo.overview()).tasks[0]!.status, "RUNNING");
+  assert.equal(await demo.result(answer.task_id), null);
+  time += 7000;
+  assert.equal((await demo.overview()).tasks[0]!.status, "COMPLETED");
+  assert.match((await demo.result(answer.task_id))!, /sample answer/);
+});

@@ -46,10 +46,12 @@ export function SignIn({
   cloud,
   notice,
   done,
+  demo,
 }: {
   cloud: Cloud;
   notice: string;
   done: () => void;
+  demo: () => void;
 }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -120,6 +122,7 @@ export function SignIn({
         title="Forgot password"
         onPress={() => void Linking.openURL(`${SITE}/reset`)}
       />
+      <Link title="Try the demo without an account" onPress={demo} />
     </Screen>
   );
 }
@@ -622,6 +625,7 @@ export function Settings({
   setLock,
   pair,
   signOut,
+  deleted,
   back,
 }: {
   cloud: Cloud;
@@ -630,11 +634,28 @@ export function Settings({
   setLock: (on: boolean) => Promise<string>;
   pair: () => void;
   signOut: () => void;
+  deleted: () => void;
   back: () => void;
 }) {
   const c = useColors();
   const [error, setError] = useState("");
   const [asking, setAsking] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState("");
+  async function remove() {
+    if (busy) return;
+    setBusy(true);
+    setFailed("");
+    try {
+      await cloud.deleteAccount(password);
+      deleted();
+    } catch (e) {
+      setFailed(words(e));
+      setBusy(false);
+    }
+  }
   return (
     <Screen title="Settings" back={back}>
       <Card>
@@ -679,6 +700,48 @@ export function Settings({
         </>
       ) : (
         <Button quiet title="Sign out" onPress={() => setAsking(true)} />
+      )}
+      {deleting ? (
+        <>
+          <Words>
+            This deletes your account, its devices and everything The Hive
+            stores online. It cannot be undone. Files and projects on your
+            computer stay.
+          </Words>
+          <Field
+            label="Password"
+            value={password}
+            onChangeText={setPassword}
+            secureTextEntry
+            autoCapitalize="none"
+            autoCorrect={false}
+            autoComplete="current-password"
+            textContentType="password"
+          />
+          <Problem>{failed}</Problem>
+          <Button
+            title="Delete my account"
+            busy={busy}
+            disabled={!password}
+            onPress={() => void remove()}
+          />
+          <Button
+            quiet
+            title="Keep my account"
+            disabled={busy}
+            onPress={() => {
+              setDeleting(false);
+              setPassword("");
+              setFailed("");
+            }}
+          />
+        </>
+      ) : (
+        <Button
+          quiet
+          title="Delete account"
+          onPress={() => setDeleting(true)}
+        />
       )}
     </Screen>
   );

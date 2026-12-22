@@ -273,6 +273,27 @@ export function createCloud(options: {
       }
     },
 
+    /** Deletes the account and all its data. Needs the password again. */
+    async deleteAccount(password: string) {
+      if (!account) throw signedOut();
+      const { status, data } = await request(
+        "POST",
+        "/auth/v1/token?grant_type=password",
+        { email: account.email, password },
+      );
+      if (status !== 200 || !data?.access_token)
+        throw refused("The password is not right. Nothing was deleted.");
+      const reply = await request(
+        "POST",
+        "/rest/v1/rpc/delete_account",
+        {},
+        data.access_token,
+      );
+      if (reply.status >= 400)
+        throw refused("Your account was not deleted. Try again in a moment.");
+      await forget();
+    },
+
     async claim(code: string) {
       if (!account) throw signedOut();
       const offer = parseOffer(code.trim(), now());

@@ -258,6 +258,7 @@ export async function fakeCloud() {
     );
   return {
     admin,
+    as,
     user,
     phone,
     forge,

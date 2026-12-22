@@ -47,7 +47,7 @@
       ]
     ],
     "ios": {
-      "supportsTablet": true,
+      "supportsTablet": false,
       "bundleIdentifier": "dev.thehive.mobile",
       "infoPlist": {
         "NSCameraUsageDescription": "The Hive uses the camera to scan the code on your computer.",
