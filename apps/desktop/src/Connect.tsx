@@ -1,3 +1,4 @@
+import { invoke } from "@tauri-apps/api/core";
 import { useEffect, useRef, useState } from "react";
 import { call, errorMessage, type Agent, type TerminalInfo } from "./api";
 import { Stage } from "./Stage";
@@ -280,13 +281,28 @@ export function Connect({
                             </p>
                           ) : (
                             <>
-                              <p>Install {name} on this computer.</p>
+                              <p>
+                                {name} is a program of its own. Open its
+                                official page and follow the steps there, or
+                                paste this command into the Terminal of your
+                                computer. Then come back and press Look again.
+                              </p>
                               <p>
                                 <code>
                                   {currentAgent.install_command ||
                                     "Use the provider's official installation instructions."}
                                 </code>
                               </p>
+                              <button
+                                className="btn primary"
+                                onClick={() =>
+                                  void invoke("open_install", {
+                                    agent: agent.id,
+                                  }).catch((e) => setError(String(e)))
+                                }
+                              >
+                                Open download page
+                              </button>{" "}
                               {currentAgent.install_command && (
                                 <button
                                   className="btn"
@@ -296,7 +312,7 @@ export function Connect({
                                     )
                                   }
                                 >
-                                  Copy
+                                  Copy command
                                 </button>
                               )}{" "}
                               <button
@@ -327,16 +343,17 @@ export function Connect({
                               </button>
                             </>
                           )}
-                          <button
-                            className="btn primary"
-                            disabled={!currentAgent.installed}
-                            onClick={() => {
-                              setMessage("");
-                              setStep(2);
-                            }}
-                          >
-                            Continue
-                          </button>
+                          {currentAgent.installed && (
+                            <button
+                              className="btn primary"
+                              onClick={() => {
+                                setMessage("");
+                                setStep(2);
+                              }}
+                            >
+                              Continue
+                            </button>
+                          )}
                         </>
                       )}
                       {n === 2 && (

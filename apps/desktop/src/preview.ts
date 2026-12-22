@@ -279,7 +279,7 @@ mockIPC(async (cmd, payload) => {
   if (cmd === "speech_remove")
     return void Object.assign(speech, { ready: false, received: 0 });
   if (cmd === "speech_text") return "ضيف صفحة login جديدة وشغل الاختبارات";
-  if (cmd === "open_privacy") return;
+  if (cmd === "open_privacy" || cmd === "open_install") return;
   if (cmd === "pick_folder") return "/Users/sara/New Project";
   if (cmd === "runner_status")
     return {
