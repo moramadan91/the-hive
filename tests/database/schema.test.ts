@@ -585,6 +585,20 @@ async function crossUserLeak(t: string): Promise<boolean> {
   return leaked;
 }
 
+test("a desktop reads the proof of its own pairing only", async () => {
+  const proof = (user: string, session: string) =>
+    asUser(
+      user,
+      session,
+      "select proof from public.device_pairings where desktop_device_id = $1",
+      [deskA],
+    );
+  const own = await proof(userA, sessDeskA);
+  assert.ok(own.length > 0);
+  assert.ok(own.every((row) => row.proof === KEY));
+  assert.deepEqual(await proof(userB, sessDeskB), []);
+});
+
 test("cross-user reads and writes return nothing or fail on every table", async () => {
   for (const t of TABLES) {
     for (const sess of [sessDeskB, sessWebB]) {
@@ -1376,6 +1390,13 @@ test("ack_command is target-only and one-way", async () => {
       [reqId, taskA],
     ),
     "accepted",
+  );
+  assert.equal(
+    await adminScalar(
+      "select payload as s from public.remote_commands where request_id = $1",
+      [reqId],
+    ),
+    "{}",
   );
   await assert.rejects(
     asUser(

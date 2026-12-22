@@ -29,6 +29,5 @@ export const descriptions: Record<string, string> = {
     "Manage the agents connected to this computer.",
   Usage: "This area will show usage records when it is built.",
   Integrations: "This area will manage integrations when it is built.",
-  "Devices and Remote Access":
-    "This area will manage paired devices and remote access when it is built.",
+  "Devices and Remote Access": "Manage paired phones and remote access.",
 };

@@ -154,6 +154,8 @@ test("refresh during profile read keeps the newer refresh token", async () => {
   await new Promise((r) => setTimeout(r, 10));
   release(Response.json([{ display_name: "Profile Ada" }]));
   await heartbeat;
+  // The name is saved in the background.
+  await new Promise((r) => setTimeout(r, 10));
   assert.equal(s.value?.refresh_token, "new-refresh");
   assert.equal(s.value?.name, "Profile Ada");
   s.account.close();
@@ -248,4 +250,43 @@ test("account protocol accepts only bounded strict requests", () => {
     RequestSchema.safeParse({ id: "x", method: "account.google" }).success,
     true,
   );
+});
+
+test("a slow save of the old session never replaces a newer sign-in", async () => {
+  let saved: Session | null = null;
+  let devices = 0;
+  const account = createAccount({
+    store: {
+      load: async () => null,
+      save: async (value) => {
+        // The first write is the slowest one.
+        await new Promise((r) =>
+          setTimeout(r, value.device_id === "device-1" ? 60 : 1),
+        );
+        saved = value;
+        return true;
+      },
+      clear: async () => {
+        saved = null;
+      },
+    },
+    fetch: (async (url: string) => {
+      if (url.includes("grant_type=password")) return Response.json(okAuth());
+      if (url.includes("register_device"))
+        return Response.json(`device-${++devices}`);
+      return Response.json({});
+    }) as typeof fetch,
+  });
+  const until = async (ready: () => boolean) => {
+    for (let i = 0; i < 200 && !ready(); i++)
+      await new Promise((r) => setTimeout(r, 5));
+  };
+  await account.signIn("a@b.test", "pw");
+  await until(() => account.live()?.deviceId === "device-1");
+  void account.signOut();
+  await account.signIn("a@b.test", "pw");
+  await until(() => account.live()?.deviceId === "device-2");
+  await new Promise((r) => setTimeout(r, 120));
+  assert.equal((saved as Session | null)?.device_id, "device-2");
+  account.close();
 });

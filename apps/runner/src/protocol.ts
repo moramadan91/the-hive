@@ -130,6 +130,30 @@ const methods = [
     effort: z.string().max(20).nullable().default(null),
   }),
   z.strictObject({ method: z.literal("settings.get"), id }),
+  z.strictObject({ method: z.literal("remote.status"), id }),
+  z.strictObject({ method: z.literal("remote.pair_start"), id }),
+  z.strictObject({
+    method: z.literal("remote.pair_answer"),
+    id,
+    accept: z.boolean(),
+  }),
+  z.strictObject({ method: z.literal("remote.pair_cancel"), id }),
+  z.strictObject({
+    method: z.literal("remote.remove_phone"),
+    id,
+    phoneId: uuid,
+  }),
+  z.strictObject({
+    method: z.literal("remote.set_policy"),
+    id,
+    policy: z.enum(["read_only", "standard"]),
+  }),
+  z.strictObject({
+    method: z.literal("remote.set_project"),
+    id,
+    projectId: uuid,
+    enabled: z.boolean(),
+  }),
   z.strictObject({
     method: z.literal("settings.set"),
     id,

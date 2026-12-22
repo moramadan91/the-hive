@@ -13,6 +13,7 @@ import { TerminalPage } from "./Terminal";
 import { Tasks } from "./Tasks";
 import { Changes } from "./Changes";
 import { Agents } from "./Agents";
+import { Devices } from "./Devices";
 import { call, type Agent } from "./api";
 
 type Theme = "system" | "dark" | "light";
@@ -521,6 +522,8 @@ export function App() {
                 />
               ) : area === "Agent Manager" ? (
                 <Agents theme={resolvedTheme} navigate={navigate} />
+              ) : area === "Devices and Remote Access" ? (
+                <Devices navigate={navigate} />
               ) : area === "Account" ? (
                 <AccountPage account={account} run={runAccount} />
               ) : area === "Settings" ? (

@@ -48,6 +48,7 @@ let runs: Run[] = [
     may_delegate: false,
     model: null,
     effort: null,
+    remote_device_id: null,
   },
   {
     id: "r2",
@@ -74,6 +75,7 @@ let runs: Run[] = [
     may_delegate: false,
     model: null,
     effort: null,
+    remote_device_id: null,
   },
   {
     id: "r3",
@@ -100,6 +102,7 @@ let runs: Run[] = [
     may_delegate: false,
     model: null,
     effort: null,
+    remote_device_id: null,
   },
 ];
 if (empty) runs = [];
@@ -221,7 +224,33 @@ const agentRows = [
 ] as Agent[];
 const signed: Record<string, number> = {};
 const tests: Record<string, { at: number; agent: string }> = {};
-let account: Record<string, unknown> = { ...out, state: "signed_out" };
+let account: Record<string, unknown> = {
+  state: "signed_in",
+  email: "sara@example.com",
+  name: "Sara",
+  device: "This device",
+};
+let remote = {
+  signed_in: true,
+  device: "This device",
+  connected: true,
+  policy: "read_only" as "read_only" | "standard",
+  phones: [] as {
+    id: string;
+    name: string;
+    platform: "ios" | "android";
+    paired_at: string;
+  }[],
+  projects: projects.map((p) => ({ id: p.id, name: p.name, enabled: false })),
+  pairing: null as null | {
+    state: "waiting" | "confirm" | "failed";
+    offer: string | null;
+    expires_at: string;
+    phone: { name: string; platform: "ios" | "android" } | null;
+    error: "expired" | "wrong_proof" | "offline" | null;
+  },
+};
+
 mockIPC(async (cmd, payload) => {
   if (cmd.startsWith("account_")) {
     if (cmd === "account_sign_in" || cmd === "account_google")
@@ -262,7 +291,7 @@ mockIPC(async (cmd, payload) => {
   if (cmd === "update_status")
     return {
       state: "idle",
-      current: "0.0.5",
+      current: "0.0.6",
       version: null,
       progress: null,
       checked_at: Date.now(),
@@ -273,7 +302,7 @@ mockIPC(async (cmd, payload) => {
   if (cmd === "update_set_auto")
     return {
       state: "idle",
-      current: "0.0.5",
+      current: "0.0.6",
       version: null,
       progress: null,
       checked_at: Date.now(),
@@ -285,6 +314,54 @@ mockIPC(async (cmd, payload) => {
     method: string;
     fields: Record<string, unknown>;
   };
+  if (method === "remote.status") return structuredClone(remote);
+  if (method === "remote.pair_start") {
+    remote.pairing = {
+      state: "waiting",
+      offer: JSON.stringify({ version: 1, code: "preview-pairing-offer" }),
+      expires_at: new Date(Date.now() + 90000).toISOString(),
+      phone: null,
+      error: null,
+    };
+    setTimeout(() => {
+      if (remote.pairing?.state === "waiting")
+        remote.pairing = {
+          ...remote.pairing,
+          state: "confirm",
+          phone: { name: "Sara's iPhone", platform: "ios" },
+        };
+    }, 4000);
+    return structuredClone(remote);
+  }
+  if (method === "remote.pair_cancel") {
+    remote.pairing = null;
+    return structuredClone(remote);
+  }
+  if (method === "remote.pair_answer") {
+    if (fields.accept)
+      remote.phones.push({
+        id: "phone-sara",
+        name: "Sara's iPhone",
+        platform: "ios",
+        paired_at: new Date().toISOString(),
+      });
+    remote.pairing = null;
+    return structuredClone(remote);
+  }
+  if (method === "remote.remove_phone") {
+    remote.phones = remote.phones.filter((p) => p.id !== fields.phoneId);
+    return structuredClone(remote);
+  }
+  if (method === "remote.set_policy") {
+    remote.policy = fields.policy as "read_only" | "standard";
+    return structuredClone(remote);
+  }
+  if (method === "remote.set_project") {
+    remote.projects = remote.projects.map((p) =>
+      p.id === fields.projectId ? { ...p, enabled: !!fields.enabled } : p,
+    );
+    return structuredClone(remote);
+  }
   if (method === "terminal.list") return [...terms];
   if (method === "terminal.open") {
     const t = {
@@ -384,6 +461,7 @@ mockIPC(async (cmd, payload) => {
       may_delegate: false,
       model: null,
       effort: null,
+      remote_device_id: null,
     };
     runs.unshift(r);
     return r;
@@ -529,6 +607,7 @@ mockIPC(async (cmd, payload) => {
       may_delegate: !!fields.mayDelegate,
       model: (fields.model as string) ?? null,
       effort: (fields.effort as string) ?? null,
+      remote_device_id: null,
     };
     runs.unshift(r);
     const text = `I’ll inspect the project and work through: ${r.command.split("\n")[0]}\n[tool] Read project files\nThe task is complete.\n`;
@@ -565,4 +644,5 @@ mockIPC(async (cmd, payload) => {
     };
   return {};
 });
+Object.assign(window, { __HIVE_PREVIEW__: true });
 await import("./main");

@@ -63,6 +63,7 @@ export type RunRow = {
   may_delegate: boolean;
   model: string | null;
   effort: string | null;
+  remote_device_id: string | null;
 };
 type DbRun = Omit<
   RunRow,
@@ -213,6 +214,8 @@ export class Runs {
       baseCommit?: string;
       repoRoot?: string;
       cwd?: string;
+      id?: string;
+      remoteDevice?: string;
     } = {},
   ): Promise<RunRow> {
     if (this.stopping) throw fail("SHUTTING_DOWN", "Runner is shutting down");
@@ -247,11 +250,11 @@ export class Runs {
       baseCommit = base;
     }
     if (this.stopping) throw fail("SHUTTING_DOWN", "Runner is shutting down");
-    const id = randomUUID(),
+    const id = fields.id ?? randomUUID(),
       commandSafe = redact(command);
     this.db
       .prepare(
-        "INSERT INTO runs(id,project_id,command,cwd,status,agent_id,access,parent_run_id,may_delegate,model,effort) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+        "INSERT INTO runs(id,project_id,command,cwd,status,agent_id,access,parent_run_id,may_delegate,model,effort,remote_device_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
       )
       .run(
         id,
@@ -265,6 +268,7 @@ export class Runs {
         fields.mayDelegate ? 1 : 0,
         fields.model ?? null,
         fields.effort ?? null,
+        fields.remoteDevice ?? null,
       );
     this.db
       .prepare(
@@ -317,6 +321,9 @@ export class Runs {
     model?: string | null;
     effort?: string | null;
     parent?: string;
+    /** A phone's task: its id is saved before it starts. */
+    id?: string;
+    remoteDevice?: string;
   }): Promise<RunRow> {
     if (!this.connections?.isConnected(input.agentId))
       throw fail("NOT_CONNECTED", "Agent is not connected");
@@ -328,6 +335,8 @@ export class Runs {
       mayDelegate: input.mayDelegate,
       model: input.model ?? null,
       effort: input.effort ?? null,
+      ...(input.id ? { id: input.id } : {}),
+      ...(input.remoteDevice ? { remoteDevice: input.remoteDevice } : {}),
       ...(input.parent ? { parent: input.parent } : {}),
     });
   }

@@ -1,6 +1,8 @@
 import { createServer, type Server } from "node:http";
 import {
   createHash,
+  createPrivateKey,
+  createPublicKey,
   generateKeyPairSync,
   randomBytes,
   timingSafeEqual,
@@ -35,6 +37,10 @@ type Options = {
   cloudKey?: string;
   deviceName?: string;
   platform?: string;
+};
+export type LiveAccount = {
+  deviceId: string;
+  publicKey: string;
 };
 const out = (error: string | null = null): AccountStatus => ({
   state: "signed_out",
@@ -93,6 +99,17 @@ export function createAccount(options: Options) {
     listener: Server | null = null,
     refreshTask: Promise<boolean> | null = null,
     timer: NodeJS.Timeout | null = null;
+  let liveChanged: (() => void) | undefined;
+  const publicKeyOf = (privateKey: string) => {
+    const der = createPrivateKey({
+      key: Buffer.from(privateKey, "base64"),
+      format: "der",
+      type: "pkcs8",
+    });
+    const pub = createPublicKey(der).export({ format: "der", type: "spki" });
+    const raw = pub.subarray(pub.length - 32);
+    return raw.toString("base64");
+  };
   const headers = (token?: string) => ({
     apikey: key,
     "content-type": "application/json",
@@ -103,6 +120,7 @@ export function createAccount(options: Options) {
     body?: unknown,
     token?: string,
     method = "POST",
+    prefer?: string,
   ): Promise<{ response: Response; data: any }> {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 15000);
@@ -110,7 +128,7 @@ export function createAccount(options: Options) {
     try {
       const response = await fetcher(`${cloud}${path}`, {
         method,
-        headers: headers(token),
+        headers: { ...headers(token), ...(prefer ? { prefer } : {}) },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
         signal: controller.signal,
       });
@@ -131,17 +149,30 @@ export function createAccount(options: Options) {
     }
   }
   function setSignedOut(error: string | null = null) {
+    const had = session;
     session = null;
     accessToken = "";
     expiresAt = 0;
     status = out(error);
+    if (had) liveChanged?.();
   }
-  async function save(s: Session): Promise<boolean> {
-    try {
-      return await options.store.save(s);
-    } catch {
-      return false;
-    }
+  let storing: Promise<unknown> = Promise.resolve();
+  /**
+   * Makes the credential store match the session of this moment. One at a time,
+   * so a slow write of an old session never replaces a newer one.
+   */
+  function store(): Promise<boolean> {
+    const next = storing.then(async () => {
+      try {
+        if (session) return await options.store.save(session);
+        await options.store.clear();
+        return true;
+      } catch {
+        return false;
+      }
+    });
+    storing = next;
+    return next;
   }
   async function register(
     user: any,
@@ -202,9 +233,10 @@ export function createAccount(options: Options) {
       device: deviceName,
       error: null,
     };
-    const saved = await save(session);
+    liveChanged?.();
+    const saved = await store();
     // Signed out while saving: leave nothing behind.
-    if (id !== attempt) await options.store.clear();
+    if (id !== attempt) await store();
     else if (!saved)
       status.error =
         "Signed in, but the session could not be saved on this computer.";
@@ -244,18 +276,18 @@ export function createAccount(options: Options) {
         if (id !== attempt || session !== old) return false;
         if (!response.ok) {
           if ([400, 401, 403].includes(response.status)) {
-            await options.store.clear();
             setSignedOut("Your session ended. Sign in again.");
+            await store();
           }
           return false;
         }
         if (!data?.access_token || !data?.refresh_token) return false;
         const next = { ...old, refresh_token: data.refresh_token };
         session = next;
-        const saved = await save(next);
+        const saved = await store();
         if (id !== attempt) {
           // Signed out while saving: leave nothing behind.
-          if (!session) await options.store.clear();
+          if (!session) await store();
           return false;
         }
         if (!saved)
@@ -298,9 +330,9 @@ export function createAccount(options: Options) {
       const next = { ...session, fallback_name: fallback, name };
       session = next;
       status = { ...status, name };
-      const saved = await save(next);
+      const saved = await store();
       // Signed out while saving: leave nothing behind.
-      if (!session) await options.store.clear();
+      if (!session) await store();
       else if (!saved && session === next)
         status.error =
           "Signed in, but the session could not be saved on this computer.";
@@ -324,7 +356,7 @@ export function createAccount(options: Options) {
         !response.ok &&
         String(data?.message ?? data?.hint ?? "").includes("no live device")
       ) {
-        await options.store.clear();
+        await store();
         setSignedOut("This computer was removed from your account.");
         return;
       }
@@ -496,12 +528,36 @@ export function createAccount(options: Options) {
       } catch {}
     })();
     try {
-      await options.store.clear();
+      await store();
     } catch {}
     return status;
   }
   return {
     status: () => status,
+    live: (): LiveAccount | null =>
+      session && {
+        deviceId: session.device_id,
+        publicKey: publicKeyOf(session.private_key),
+      },
+    token: () => accessToken,
+    onSessionChange: (callback: () => void) => {
+      liveChanged = callback;
+    },
+    async call(method: string, path: string, body?: unknown, prefer?: string) {
+      if (!session)
+        throw Object.assign(new Error("Sign in to continue"), {
+          code: "SIGNED_OUT",
+        });
+      if (expiresAt < Date.now() + 60000 && !(await refresh()))
+        throw new Error("Could not refresh the cloud session");
+      const result = await request(path, body, accessToken, method, prefer);
+      if (!result.response.ok)
+        throw Object.assign(
+          new Error(String(result.data?.message ?? "Cloud request failed")),
+          { status: result.response.status },
+        );
+      return result.data;
+    },
     signIn,
     google,
     cancel,

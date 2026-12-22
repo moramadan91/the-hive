@@ -1,6 +1,49 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createRedactor, redact } from "../src/index.ts";
+import {
+  createRedactor,
+  redact,
+  verifyCommand,
+  signCommand,
+  pairingProof,
+  sameProof,
+} from "../src/index.ts";
+import { generateKeyPairSync, randomBytes } from "node:crypto";
+
+test("signs commands and verifies only the exact bytes", () => {
+  const pair = generateKeyPairSync("ed25519");
+  const privateKey = pair.privateKey
+    .export({ format: "der", type: "pkcs8" })
+    .toString("base64");
+  const publicDer = pair.publicKey.export({ format: "der", type: "spki" });
+  const publicKey = publicDer
+    .subarray(publicDer.length - 32)
+    .toString("base64");
+  const payload = '{"a":1}';
+  const signature = signCommand(payload, privateKey);
+  assert.equal(verifyCommand(payload, signature, publicKey), true);
+  assert.equal(verifyCommand('{ "a":1}', signature, publicKey), false);
+  assert.equal(verifyCommand(payload, "bad", publicKey), false);
+  assert.equal(verifyCommand(payload, signature, "bad"), false);
+  assert.doesNotThrow(() => verifyCommand(null, null, null));
+});
+
+test("pair proofs match and compare in constant time", () => {
+  const secret = randomBytes(32).toString("base64url");
+  const proof = pairingProof(secret, "pair", "desk", "id", "phone");
+  assert.equal(
+    sameProof(proof, pairingProof(secret, "pair", "desk", "id", "phone")),
+    true,
+  );
+  assert.equal(
+    sameProof(proof, pairingProof(secret, "pair", "desk", "id", "other")),
+    false,
+  );
+  assert.equal(
+    sameProof(proof, pairingProof(secret, "pair", "desk", "id2", "phone")),
+    false,
+  );
+});
 
 test("redacts supported secrets while preserving ordinary text", () => {
   const input = [

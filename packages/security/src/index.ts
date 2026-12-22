@@ -1,3 +1,11 @@
+import {
+  createHmac,
+  createPublicKey,
+  createPrivateKey,
+  sign,
+  timingSafeEqual,
+  verify,
+} from "node:crypto";
 const marker = "[redacted]";
 const ansi = /\x1b\[[0-?]*[ -/]*[@-~]/g;
 /** `max_tokens` and `tokenizer` name an amount or a tool, not a secret. */
@@ -142,4 +150,90 @@ export function createRedactor(): {
 export function redact(text: string): string {
   const redactor = createRedactor();
   return redactor.push(text) + redactor.end();
+}
+
+const publicPrefix = Buffer.from("302a300506032b6570032100", "hex");
+const privatePrefix = Buffer.from("302e020100300506032b657004220420", "hex");
+const commandBytes = (payload: string) =>
+  Buffer.from(`hive-command-v1\n${payload}`, "utf8");
+export function signCommand(payload: string, privateKey: string): string {
+  const encoded = Buffer.from(privateKey, "base64");
+  const key =
+    encoded.length === 32
+      ? createPrivateKey({
+          key: Buffer.concat([privatePrefix, encoded]),
+          format: "der",
+          type: "pkcs8",
+        })
+      : createPrivateKey({ key: encoded, format: "der", type: "pkcs8" });
+  return sign(null, commandBytes(payload), key).toString("base64");
+}
+export function verifyCommand(
+  payload: unknown,
+  signature: unknown,
+  publicKey: unknown,
+): boolean {
+  try {
+    if (
+      typeof payload !== "string" ||
+      typeof signature !== "string" ||
+      typeof publicKey !== "string"
+    )
+      return false;
+    const key = Buffer.from(publicKey, "base64"),
+      sig = Buffer.from(signature, "base64");
+    if (
+      key.length !== 32 ||
+      sig.length !== 64 ||
+      key.toString("base64") !== publicKey ||
+      sig.toString("base64") !== signature
+    )
+      return false;
+    return verify(
+      null,
+      commandBytes(payload),
+      createPublicKey({
+        key: Buffer.concat([publicPrefix, key]),
+        format: "der",
+        type: "spki",
+      }),
+      sig,
+    );
+  } catch {
+    return false;
+  }
+}
+export function pairingProof(
+  secret: string | Uint8Array,
+  pairingId: string,
+  desktopKey: string,
+  mobileId: string,
+  mobileKey: string,
+): string {
+  const key =
+    typeof secret === "string"
+      ? Buffer.from(secret, "base64url")
+      : Buffer.from(secret);
+  if (key.length !== 32) throw new Error("Pairing secret must be 32 bytes");
+  return createHmac("sha256", key)
+    .update(
+      `hive-pairing-v1\n${pairingId}\n${desktopKey}\n${mobileId}\n${mobileKey}`,
+      "utf8",
+    )
+    .digest("base64");
+}
+export function sameProof(a: string, b: string): boolean {
+  try {
+    const x = Buffer.from(a, "base64"),
+      y = Buffer.from(b, "base64");
+    return (
+      x.length === 32 &&
+      y.length === 32 &&
+      x.toString("base64") === a &&
+      y.toString("base64") === b &&
+      timingSafeEqual(x, y)
+    );
+  } catch {
+    return false;
+  }
 }

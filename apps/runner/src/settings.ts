@@ -5,6 +5,7 @@ export const DEFAULT_SETTINGS = {
   parallel_runs: 2,
   time_limit_min: 60,
   silence_limit_min: 10,
+  remote_policy: "read_only" as "read_only" | "standard",
 };
 export function getSettings(db: DatabaseSync) {
   const result = { ...DEFAULT_SETTINGS };
@@ -14,6 +15,11 @@ export function getSettings(db: DatabaseSync) {
     if (key in result) {
       try {
         const value: unknown = JSON.parse(value_json);
+        if (key === "remote_policy") {
+          if (value === "read_only" || value === "standard")
+            result.remote_policy = value;
+          continue;
+        }
         const valid =
           key === "retention_days"
             ? value === null || value === 7 || value === 30 || value === 90

@@ -15,7 +15,7 @@ The security design is `../security/security-architecture.md`. The wire format i
 ## Bytes
 
 - Command signature: Ed25519 over the UTF-8 bytes of `"hive-command-v1\n" + payload`.
-- Pairing proof: HMAC-SHA256, key = the 32 secret bytes, message = `"hive-pairing-v1\n" + pairing_id + "\n" + desktop_public_key + "\n" + mobile_public_key`, as standard base64.
+- Pairing proof: HMAC-SHA256, key = the 32 secret bytes, message = `"hive-pairing-v1\n" + pairing_id + "\n" + desktop_public_key + "\n" + mobile_device_id + "\n" + mobile_public_key`, as standard base64.
 - `secret_hash`: lower-case SHA-256 hex of the 32 secret bytes.
 
 ## Cloud: `supabase/migrations/20261224000000_remote.sql`

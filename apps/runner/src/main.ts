@@ -25,6 +25,7 @@ import {
 import { Terminals } from "./terminals.ts";
 import { Runs } from "./runs.ts";
 import { Connections } from "./connections.ts";
+import { createRemote } from "./remote.ts";
 import { gitFor, gitView, removeWorktree } from "./workspaces.ts";
 import { getSettings, setSettings } from "./settings.ts";
 import { buildEnv } from "@the-hive/terminal";
@@ -222,6 +223,7 @@ const runs = new Runs({
     release: (runId) => runTokens.revoke(runId),
   },
 });
+const remote = createRemote({ db, account, runs, connections });
 let server: Server;
 let shuttingDown = false;
 let ready = false;
@@ -261,6 +263,7 @@ async function shutdown(): Promise<void> {
       ]),
       new Promise<void>((resolveTurn) => setTimeout(resolveTurn, 6400)),
     ]);
+    remote.close();
     account.close();
     server.close(() => finish());
     for (const socket of sockets) socket.end();
@@ -615,6 +618,17 @@ async function handle(socket: Socket, request: Request): Promise<unknown> {
       (id) => terminals.hasWorktree(id),
     );
   }
+  if (request.method === "remote.status") return remote.status();
+  if (request.method === "remote.pair_start") return remote.pairStart();
+  if (request.method === "remote.pair_answer")
+    return remote.pairAnswer(request.accept);
+  if (request.method === "remote.pair_cancel") return remote.pairCancel();
+  if (request.method === "remote.remove_phone")
+    return remote.removePhone(request.phoneId);
+  if (request.method === "remote.set_policy")
+    return remote.setPolicy(request.policy);
+  if (request.method === "remote.set_project")
+    return remote.setProject(request.projectId, request.enabled);
   if (request.method === "account.status") return account.status();
   if (request.method === "account.sign_in")
     return account.signIn(request.email, request.password);

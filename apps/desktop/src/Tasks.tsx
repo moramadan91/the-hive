@@ -1,5 +1,11 @@
 import { Fragment, useEffect, useRef, useState } from "react";
-import { call, errorMessage, type Agent, type Run } from "./api";
+import {
+  call,
+  errorMessage,
+  type Agent,
+  type Run,
+  type RemoteStatus,
+} from "./api";
 import { Stage } from "./Stage";
 import type { Project } from "./types";
 const active = (s: string) =>
@@ -55,6 +61,7 @@ export function Tasks({
   navigate: (area: string, projectId?: string, worktreeId?: string) => void;
 }) {
   const [runs, setRuns] = useState<Run[]>([]),
+    [remoteNames, setRemoteNames] = useState<Record<string, string>>({}),
     [agents, setAgents] = useState<Agent[]>([]),
     [mode, setMode] = useState<"agent" | "command">("command"),
     [agentId, setAgentId] = useState(""),
@@ -103,6 +110,15 @@ export function Tasks({
     try {
       const next = await serialized<Run[]>("runs.list", {});
       if (mounted.current) setRuns(next);
+      try {
+        const remote = await serialized<RemoteStatus>("remote.status", {});
+        if (mounted.current)
+          setRemoteNames(
+            Object.fromEntries(
+              remote.phones.map((phone) => [phone.id, phone.name]),
+            ),
+          );
+      } catch {}
       const list = await serialized<Agent[]>("agents.list", { rescan: false });
       if (mounted.current) setAgents(list);
     } catch (e) {
@@ -252,7 +268,13 @@ export function Tasks({
         {statusOf(r)}
         {r.exit_code && !r.agent_id ? `, exit ${r.exit_code}` : ""}
       </span>
-      <span>{r.agent_id ? agentName(r) : projectName(r)}</span>
+      <span>
+        {r.remote_device_id
+          ? `From ${remoteNames[r.remote_device_id] || "a phone"}`
+          : r.agent_id
+            ? agentName(r)
+            : projectName(r)}
+      </span>
     </button>
   );
   const run = runs.find((x) => x.id === selected);

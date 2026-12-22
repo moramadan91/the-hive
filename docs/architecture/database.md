@@ -87,7 +87,7 @@ A broadcast is only a nudge: a table name and a row id. The receiver then reads 
 
 | Data | Kept |
 |---|---|
-| `remote_commands` payload | 7 days after the final status, then payload and signature are cleared |
+| `remote_commands` payload | Cleared when the command gets its answer. Unanswered rows: 7 days after the final status |
 | `task_events` | 30 days |
 | `device_pairings` | 24 hours |
 | `notifications` | 30 days |

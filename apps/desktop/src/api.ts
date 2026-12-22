@@ -33,6 +33,27 @@ export type Run = {
   may_delegate: boolean;
   model: string | null;
   effort: string | null;
+  remote_device_id: string | null;
+};
+export type RemoteStatus = {
+  signed_in: boolean;
+  device: string | null;
+  connected: boolean;
+  policy: "read_only" | "standard";
+  phones: {
+    id: string;
+    name: string;
+    platform: "ios" | "android";
+    paired_at: string;
+  }[];
+  projects: { id: string; name: string; enabled: boolean }[];
+  pairing: null | {
+    state: "waiting" | "confirm" | "failed";
+    offer: string | null;
+    expires_at: string;
+    phone: { name: string; platform: "ios" | "android" } | null;
+    error: "expired" | "wrong_proof" | "offline" | null;
+  };
 };
 export type Worktree = {
   id: string;
