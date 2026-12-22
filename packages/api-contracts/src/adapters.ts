@@ -13,36 +13,6 @@ import {
   ModelIdentifier,
 } from "./common.ts";
 
-export const AgentRunRequest = z.strictObject({
-  run_id: Id,
-  task: Task,
-  model_id: ModelIdentifier,
-  role: z.enum(["lead", "worker", "reviewer"]),
-  worktree_path: z.string().min(1),
-  policy_level: PolicyLevel,
-  instructions: z.string(),
-  checkpoint: CheckpointSchema.nullable(),
-});
-export type AgentRunRequest = z.infer<typeof AgentRunRequest>;
-export const CliInvocation = z.strictObject({
-  executable: z
-    .string()
-    .min(1)
-    .refine(
-      (p) =>
-        p.startsWith("/") ||
-        /^[A-Za-z]:[\\/]/.test(p) ||
-        /^\\\\[^\\]+\\[^\\]+/.test(p),
-      { message: "Executable must be an absolute POSIX or Windows path" },
-    ),
-  args: z.array(z.string()),
-  cwd: z.string().min(1),
-  env_allowlist: z.array(z.string().min(1)),
-  stdin: z.string().nullable(),
-  timeout_ms: z.number().int().positive(),
-});
-export type CliInvocation = z.infer<typeof CliInvocation>;
-
 const AgentEventBase = {
   run_id: Id,
   seq: z.number().int().nonnegative(),
@@ -125,23 +95,37 @@ export interface AuthCheck {
   auth_state: (typeof Connection.shape.auth_state)["_output"];
   account_label: string | null;
 }
-export interface ProcessResult {
-  exit_code: number | null;
-  signal: string | null;
-  timed_out: boolean;
-  cancelled: boolean;
-  stderr_tail: string;
-}
-export interface CliAdapter {
+export type AgentRunRequest = {
+  prompt: string;
+  /** read: no changes. edit: may change files in cwd. */
+  access: "read" | "edit";
+  cwd: string;
+  /** Path of a file with the Hive MCP server, or null. */
+  mcp_config: string | null;
+};
+export type CliInvocation = { args: string[]; stdin: string };
+export type AgentFailure =
+  "signed_out" | "limit_reached" | "overloaded" | "network" | "other";
+export type AgentLine =
+  | { type: "message"; text: string }
+  | { type: "command"; text: string; exit_code: number | null }
+  | { type: "tool"; name: string; detail: string }
+  | { type: "file"; path: string }
+  | { type: "denied"; name: string }
+  | { type: "usage"; input_tokens: number; output_tokens: number }
+  | { type: "failed"; reason: AgentFailure; text: string }
+  | { type: "result"; text: string };
+export type CliAdapter = {
   id: string;
-  provider_id: string;
-  detect(): Promise<RuntimeDetection>;
-  checkAuth(): Promise<AuthCheck>;
-  listModels(): Promise<ModelCatalogEntry[]>;
+  /** The provider's official install command. */
+  install: { macos: string; windows: string };
+  signInArgs: string[];
+  statusArgs: string[];
+  signedIn(result: { exit_code: number | null; stdout: string }): boolean;
   buildInvocation(request: AgentRunRequest): CliInvocation;
-  parseLine(line: string, stream: "stdout" | "stderr"): AgentEvent[];
-  classifyExit(result: ProcessResult): ProviderError | null;
-}
+  /** One line of stdout. An unknown or broken line gives []. */
+  parseLine(line: string): AgentLine[];
+};
 export interface ApiAdapter {
   id: string;
   provider_id: string;

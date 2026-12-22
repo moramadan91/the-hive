@@ -12,8 +12,8 @@
   ],
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "node --test --test-timeout=30000 \"packages/**/*.test.ts\" \"apps/**/*.test.ts\" \"tests/**/*.test.ts\"",
-    "format": "prettier --write packages apps tests scripts"
+    "test": "node --test --test-timeout=30000 \"packages/**/*.test.ts\" \"integrations/**/*.test.ts\" \"apps/**/*.test.ts\" \"tests/**/*.test.ts\"",
+    "format": "prettier --write packages integrations apps tests scripts"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.4",

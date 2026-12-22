@@ -27,5 +27,5 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run typecheck
-      - run: npx prettier --check packages apps tests scripts
+      - run: npx prettier --check packages integrations apps tests scripts
       - run: npm test

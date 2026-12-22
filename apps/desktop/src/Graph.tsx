@@ -276,6 +276,7 @@ export function Graph({
         canvas.current,
         dots,
         live.current.paused || calm() ? null : pointer.current,
+        host.current,
       );
       frame.current = moving || glowing ? requestAnimationFrame(tick) : 0;
     };

@@ -67,7 +67,6 @@ import {
   ImageModelCapabilities,
 } from "../src/creative.ts";
 import { AgentEvent } from "../src/adapters.ts";
-import { CliInvocation, AgentRunRequest } from "../src/adapters.ts";
 import { ProviderDefinition } from "../src/connection.ts";
 const u = "00000000-0000-4000-8000-000000000001";
 const v = "00000000-0000-4000-8000-000000000002";
@@ -184,30 +183,6 @@ test("every contract object schema accepts a valid object and rejects an extra k
             platforms: ["macos"],
           },
         ],
-      },
-    ],
-    [
-      CliInvocation,
-      {
-        executable: "/usr/bin/agent",
-        args: [],
-        cwd: "/tmp",
-        env_allowlist: [],
-        stdin: null,
-        timeout_ms: 1,
-      },
-    ],
-    [
-      AgentRunRequest,
-      {
-        run_id: u,
-        task: baseTask,
-        model_id: "m",
-        role: "worker",
-        worktree_path: "/tmp/work",
-        policy_level: "standard",
-        instructions: "go",
-        checkpoint: null,
       },
     ],
     [
