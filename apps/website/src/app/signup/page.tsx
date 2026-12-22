@@ -5,7 +5,7 @@ import { signup } from "../actions.ts";
 
 export default function Signup() {
   return (
-    <>
+    <div className="page glass">
       <h1>Create an account</h1>
       {isSupabaseConfigured() && getSiteOrigin() ? (
         <>
@@ -22,6 +22,6 @@ export default function Signup() {
       ) : (
         <NotConfigured />
       )}
-    </>
+    </div>
   );
 }

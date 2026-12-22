@@ -5,7 +5,7 @@ import { reset } from "../actions.ts";
 
 export default function Reset() {
   return (
-    <>
+    <div className="page glass">
       <h1>Reset your password</h1>
       {isSupabaseConfigured() && getSiteOrigin() ? (
         <AuthForm
@@ -18,6 +18,6 @@ export default function Reset() {
       ) : (
         <NotConfigured />
       )}
-    </>
+    </div>
   );
 }

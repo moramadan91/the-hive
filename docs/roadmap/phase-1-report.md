@@ -50,3 +50,5 @@ Not proven: Developer ID signing, notarization, opening on another Mac, an updat
 - An anonymous client was refused on 5 tables and on a private device channel.
 - A new project has no realtime message partitions until the first client connects. Before that, realtime notifications are lost.
 - Google sign-in works on the local website. Email sign-up and password reset are not tested on the live project.
+- Website redesigned and published at https://thehive-app.vercel.app. Repository made public with the owner's approval.
+- Preview v0.0.1 published for Mac (signed, not notarized) and Windows (unsigned). Checksums are on the download page.

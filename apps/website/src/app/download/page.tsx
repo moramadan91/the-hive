@@ -1,16 +1,67 @@
+import { REPO, VERSION, downloads } from "../../lib/release.ts";
+
 export default function Download() {
   return (
-    <>
-      <h1>Download</h1>
-      <p>There is no release yet. The Hive is in early development.</p>
-      <h2>What a release will list</h2>
-      <ul>
-        <li>Version</li>
-        <li>Date</li>
-        <li>System</li>
-        <li>Checksum</li>
-        <li>Signature</li>
-      </ul>
-    </>
+    <div className="page glass wide">
+      <h1>Download The Hive</h1>
+      <p>
+        Version {VERSION} is an early preview. You can add projects and see them
+        in the Command Center. It cannot connect AI agents yet.
+      </p>
+      <div className="platforms">
+        <section>
+          <h2>Mac</h2>
+          <p>Apple silicon, macOS 13 or later. {downloads.mac.size}.</p>
+          <a className="button" href={downloads.mac.href}>
+            Download for Mac
+          </a>
+          <h3>First time you open it</h3>
+          <ol>
+            <li>Open the file and drag The Hive to Applications.</li>
+            <li>Open The Hive. macOS says it cannot check the app.</li>
+            <li>
+              Go to System Settings, then Privacy &amp; Security, and choose
+              Open Anyway.
+            </li>
+          </ol>
+          <p>
+            The app is signed by its developer, but Apple has not notarized this
+            preview.
+          </p>
+        </section>
+        <section>
+          <h2>Windows</h2>
+          <p>64-bit (x64). {downloads.windows.size}.</p>
+          <a className="button" href={downloads.windows.href}>
+            Download for Windows
+          </a>
+          <h3>First time you open it</h3>
+          <ol>
+            <li>Run the installer. Windows may show a SmartScreen warning.</li>
+            <li>Choose More info, then Run anyway.</li>
+          </ol>
+          <p>
+            This installer is not signed. It passed an automatic start test on
+            Windows, but nobody has tried it on an everyday PC yet.
+          </p>
+        </section>
+      </div>
+      <h2>Check your download</h2>
+      <p>Compare the SHA-256 checksum of your file with these.</p>
+      <dl>
+        <dt>Mac</dt>
+        <dd>
+          <code>{downloads.mac.sha256}</code>
+        </dd>
+        <dt>Windows</dt>
+        <dd>
+          <code>{downloads.windows.sha256}</code>
+        </dd>
+      </dl>
+      <p>
+        <a href={`${REPO}/releases`}>All versions</a> and the{" "}
+        <a href={REPO}>source code</a> are on GitHub.
+      </p>
+    </div>
   );
 }

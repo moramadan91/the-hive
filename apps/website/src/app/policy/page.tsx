@@ -1,6 +1,6 @@
 export default function Policy() {
   return (
-    <>
+    <div className="page glass">
       <h1>Open source, free, and your own accounts</h1>
       <p>
         The Hive is a free, open source, non-commercial project under the Apache
@@ -72,6 +72,6 @@ export default function Policy() {
         different relationship with the providers and must check the terms
         again.
       </p>
-    </>
+    </div>
   );
 }

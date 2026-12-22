@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import "@fontsource-variable/inter";
 import "./globals.css";
+import { REPO } from "../lib/release.ts";
 
 export const metadata: Metadata = {
   title: "The Hive",
@@ -15,12 +17,12 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <a className="skip" href="#main">
           Skip to content
         </a>
-        <header className="site-header">
+        <header className="site-header glass">
           <a className="brand" href="/">
             <svg
               aria-hidden="true"
-              width="16"
-              height="24"
+              width="15"
+              height="22"
               viewBox="0 0 296.6 446.1"
               xmlns="http://www.w3.org/2000/svg"
             >
@@ -43,14 +45,18 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             <a href="/download">Download</a>
             <a href="/policy">Policy</a>
             <a href="/account">Account</a>
+            <a className="wide-only" href={REPO}>
+              GitHub
+            </a>
           </nav>
         </header>
         <main id="main">{children}</main>
-        <footer>
+        <footer className="site-footer">
           <nav aria-label="Footer">
             <a href="/privacy">Privacy</a>
             <a href="/terms">Terms</a>
             <a href="/login">Sign in</a>
+            <a href={REPO}>GitHub</a>
           </nav>
           <p>The Hive is free and open source under the Apache License 2.0.</p>
         </footer>

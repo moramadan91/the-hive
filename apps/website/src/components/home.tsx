@@ -1,0 +1,369 @@
+"use client";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import gsap from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { useGSAP } from "@gsap/react";
+import Lenis from "lenis";
+import "lenis/dist/lenis.css";
+import { REPO, VERSION } from "../lib/release.ts";
+import { createHive, type Hive } from "../scene/engine.ts";
+
+gsap.registerPlugin(ScrollTrigger, useGSAP);
+
+const agents = [
+  { name: "Lead", work: "Plans it and shares it out" },
+  { name: "Builder", work: "Writes the change" },
+  { name: "Reviewer", work: "Checks the change" },
+];
+
+const steps = [
+  {
+    title: "Install it",
+    text: "The Hive is a desktop app. The part that runs agents lives on your computer.",
+  },
+  {
+    title: "Connect your accounts",
+    text: "Sign in with each provider itself, or add your own API key.",
+  },
+  {
+    title: "Describe the work",
+    text: "Create a task and choose which connection it uses.",
+  },
+  {
+    title: "Review the result",
+    text: "See what agents did on your computer before anything is kept.",
+  },
+];
+
+export function Home() {
+  const root = useRef<HTMLDivElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const title = useRef<HTMLHeadingElement>(null);
+  const sheet = useRef<HTMLDivElement>(null);
+  const labels = useRef<HTMLDivElement>(null);
+  const hive = useRef<Hive | null>(null);
+  const run = useRef<gsap.core.Timeline | null>(null);
+  const [task, setTask] = useState("Fix the login bug and add a test");
+  const [status, setStatus] = useState("");
+  const [running, setRunning] = useState(false);
+  const [paused, setPaused] = useState(false);
+
+  useEffect(() => {
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const page = document.documentElement;
+    const lenis = still
+      ? null
+      : new Lenis({ autoRaf: false, lerp: 0.09, anchors: true });
+    lenis?.on("scroll", ScrollTrigger.update);
+    let gone = false;
+    let last = 0;
+    const tick = (time: number) => {
+      lenis?.raf(time * 1000);
+      hive.current?.frame(last ? time - last : 0);
+      last = time;
+    };
+    document.fonts.ready.then(() => {
+      if (gone) return;
+      hive.current = createHive(
+        canvas.current!,
+        title.current!,
+        sheet.current!,
+        [...labels.current!.children] as HTMLElement[],
+        still,
+      );
+      page.classList.toggle("no-scene", !hive.current);
+      if (hive.current && still) {
+        hive.current.paused = true;
+        setPaused(true);
+      }
+      gsap.ticker.add(tick);
+      ScrollTrigger.refresh();
+    });
+    gsap.ticker.lagSmoothing(0);
+    return () => {
+      gone = true;
+      gsap.ticker.remove(tick);
+      run.current?.kill();
+      hive.current?.destroy();
+      hive.current = null;
+      lenis?.destroy();
+      page.classList.remove("no-scene");
+    };
+  }, []);
+
+  useGSAP(
+    () => {
+      gsap.matchMedia().add("(prefers-reduced-motion: no-preference)", () => {
+        gsap.from("[data-line] > span", {
+          yPercent: 110,
+          duration: 1.2,
+          ease: "expo.out",
+          stagger: 0.12,
+        });
+        gsap.fromTo(
+          ".shot",
+          { rotateX: 38, scale: 0.82 },
+          {
+            rotateX: 0,
+            scale: 1,
+            ease: "none",
+            scrollTrigger: {
+              trigger: ".shot-stage",
+              start: "top bottom",
+              end: "top 15%",
+              scrub: true,
+            },
+          },
+        );
+        const path = gsap.timeline({
+          scrollTrigger: {
+            trigger: ".steps",
+            start: "top 80%",
+            end: "top 25%",
+            scrub: true,
+          },
+        });
+        gsap.utils.toArray<HTMLElement>(".steps li").forEach((li) => {
+          path.from(li.querySelector(".node"), {
+            scale: 0,
+            ease: "back.out(1.8)",
+          });
+          const neck = li.querySelector(".neck");
+          if (neck) path.from(neck, { scaleX: 0, ease: "power1.in" }, "-=0.2");
+        });
+      });
+    },
+    { scope: root },
+  );
+
+  function start(e: FormEvent) {
+    e.preventDefault();
+    const scene = hive.current;
+    if (running) return;
+    const name = task.trim() || "Untitled task";
+    const state = scene ?? { job: 0, active: 0 };
+    setRunning(true);
+    setStatus(`Lead is planning: ${name}`);
+    const wake = scene?.paused;
+    const quick = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (scene && !quick) {
+      scene.paused = false;
+      setPaused(false);
+    }
+    run.current = gsap
+      .timeline({
+        onComplete: () => {
+          setRunning(false);
+          setStatus("Done. In the app, nothing is kept until you approve it.");
+          if (scene && wake && !quick) {
+            scene.paused = true;
+            setPaused(true);
+          }
+        },
+      })
+      .to(state, {
+        job: 1,
+        duration: quick ? 0.01 : 1.5,
+        ease: "elastic.out(1, 0.75)",
+      })
+      .set(state, { active: 1 }, 0.5)
+      .call(() => setStatus("Builder is writing the change"), [], 3)
+      .set(state, { active: 2 }, 3)
+      .call(() => setStatus("Reviewer is checking the change"), [], 5.6)
+      .set(state, { active: 3 }, 5.6)
+      .set(state, { active: 0 }, 8)
+      .to(
+        state,
+        { job: 0, duration: quick ? 0.01 : 1.1, ease: "power3.inOut" },
+        8.2,
+      );
+  }
+
+  function togglePause() {
+    const next = !paused;
+    setPaused(next);
+    if (hive.current) hive.current.paused = next;
+  }
+
+  return (
+    <div className="home" ref={root}>
+      <canvas ref={canvas} className="scene" aria-hidden="true" />
+
+      <section className="hero">
+        <h1 ref={title}>
+          <span data-line>
+            <span>Many agents.</span>
+          </span>{" "}
+          <span data-line>
+            <span>One hive.</span>
+          </span>
+        </h1>
+        <div className="labels" ref={labels} aria-hidden="true">
+          {agents.map((a) => (
+            <div key={a.name} className="label">
+              <b>{a.name}</b>
+              <span>{a.work}</span>
+            </div>
+          ))}
+        </div>
+        <div className="ask">
+          <p className="lead">
+            A free, open source desktop app that puts your AI coding agents to
+            work together, on your computer and on your own accounts.
+          </p>
+          <form className="composer glass" onSubmit={start}>
+            <label htmlFor="task">Give the hive a task</label>
+            <div>
+              <input
+                id="task"
+                value={task}
+                maxLength={90}
+                autoComplete="off"
+                onChange={(e) => setTask(e.target.value)}
+              />
+              <button className="primary" type="submit" disabled={running}>
+                {running ? "Working" : "Run demo"}
+              </button>
+            </div>
+            <p role="status">
+              {status || "A demo on this page. Nothing you type is sent."}
+            </p>
+          </form>
+        </div>
+        <button
+          className="pause glass"
+          type="button"
+          onClick={togglePause}
+          aria-label={
+            paused ? "Play background motion" : "Pause background motion"
+          }
+        >
+          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+            <path
+              fill="currentColor"
+              d={paused ? "M4 2.5v11l9-5.5z" : "M4 3h3v10H4zM9 3h3v10H9z"}
+            />
+          </svg>
+        </button>
+      </section>
+
+      <div className="gate" aria-hidden="true" />
+
+      <section className="inside" aria-label="How The Hive treats your work">
+        <article className="slab glass">
+          <h2>Your accounts stay yours.</h2>
+          <p>
+            You sign in with each provider, in its own CLI or browser page. The
+            Hive never asks for your provider password, and its servers never
+            receive provider credentials.
+          </p>
+        </article>
+        <article className="slab glass">
+          <h2>It runs where your code lives.</h2>
+          <p>
+            Agents work on your computer, through a small runner that comes with
+            the app. Usage counts against your own plan or bill.
+          </p>
+        </article>
+        <article className="slab glass">
+          <h2>You have the last word.</h2>
+          <p>
+            You choose which connection each task uses, and you review the work
+            before anything is kept. The Hive asks before a task moves from a
+            plan to paid usage.
+          </p>
+        </article>
+      </section>
+
+      <div className="sheet" ref={sheet}>
+        <section className="wrap">
+          <h2>One window for the whole crew.</h2>
+          <p className="intro">
+            The Command Center draws your computer and your projects as one
+            living network. Drag a project and the link stretches with it.
+          </p>
+          <figure className="shot-stage">
+            <img
+              className="shot"
+              src="/command-center.webp"
+              width="2560"
+              height="1640"
+              alt="The Command Center: a network of sample projects joined to this computer, with a box to describe work and a list of recent activity."
+              loading="lazy"
+            />
+            <figcaption>
+              The current app, with sample projects. No agent is connected yet.
+            </figcaption>
+          </figure>
+        </section>
+
+        <section className="wrap">
+          <h2>From a sentence to a reviewed change.</h2>
+          <ol className="steps">
+            {steps.map((s, i) => (
+              <li key={s.title}>
+                <span className="node" aria-hidden="true">
+                  {i + 1}
+                </span>
+                {i < steps.length - 1 ? (
+                  <svg
+                    className="neck"
+                    viewBox="0 0 100 60"
+                    preserveAspectRatio="none"
+                    aria-hidden="true"
+                  >
+                    <path d="M0 0C18 22 32 24 50 24S82 22 100 0V60C82 38 68 36 50 36S18 38 0 60Z" />
+                  </svg>
+                ) : null}
+                <h3>{s.title}</h3>
+                <p>{s.text}</p>
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        <section className="wrap today">
+          <h2>Where it stands today.</h2>
+          <p className="intro">
+            Version {VERSION} is an early preview for Mac and Windows. Here is
+            what you get if you install it now.
+          </p>
+          <div className="columns">
+            <div>
+              <h3>Works now</h3>
+              <ul>
+                <li>The desktop app and its runner on macOS</li>
+                <li>Adding projects and seeing them in the Command Center</li>
+                <li>A Windows version, tried on test machines only</li>
+              </ul>
+            </div>
+            <div>
+              <h3>Still being built</h3>
+              <ul>
+                <li>Connecting AI agents and giving them tasks</li>
+                <li>Task queue, terminal, Git and preview</li>
+                <li>A first stable release</li>
+              </ul>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <section className="finale">
+        <h2>Free, with nothing to sell you.</h2>
+        <p>
+          No paid plan, no ads, no resale of AI usage. The Hive is licensed
+          under Apache 2.0.
+        </p>
+        <p className="actions">
+          <a className="button" href="/download">
+            Download The Hive
+          </a>
+          <a className="button plain" href={REPO}>
+            View the code
+          </a>
+        </p>
+      </section>
+    </div>
+  );
+}

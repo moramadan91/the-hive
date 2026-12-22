@@ -5,7 +5,7 @@ import { login } from "../actions.ts";
 
 export default function Login() {
   return (
-    <>
+    <div className="page glass">
       <h1>Sign in</h1>
       {isSupabaseConfigured() ? (
         <>
@@ -22,6 +22,6 @@ export default function Login() {
       ) : (
         <NotConfigured />
       )}
-    </>
+    </div>
   );
 }
