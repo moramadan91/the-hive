@@ -164,7 +164,7 @@ const onlyKeyringFailed =
   selfTestLines.includes("keyring  FAIL");
 if (selfTest.status !== 0 && !onlyKeyringFailed)
   throw new Error(
-    `Prepared runner self-test failed: ${selfTest.stderr || selfTest.stdout}`,
+    `Prepared runner self-test failed (status ${selfTest.status}, signal ${selfTest.signal}):\n${selfTest.stdout}\n${selfTest.stderr}`,
   );
 if (onlyKeyringFailed)
   console.warn(

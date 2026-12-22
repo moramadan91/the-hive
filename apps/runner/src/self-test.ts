@@ -54,10 +54,9 @@ export async function runSelfTest(): Promise<number> {
           let output = "";
           child.onData((data) => {
             output += data;
-            if (output.includes("hive-pty-ok")) {
-              child.kill();
-              resolve(true);
-            }
+            // No kill: the child ends by itself, and on Windows killing a
+            // finished one makes node-pty's console helper crash.
+            if (output.includes("hive-pty-ok")) resolve(true);
           });
           child.onExit(({ exitCode }) =>
             resolve(exitCode === 0 && output.includes("hive-pty-ok")),
@@ -98,6 +97,11 @@ export async function runSelfTest(): Promise<number> {
     return Object.values(result).every(Boolean) ? 0 : 1;
   } finally {
     if (timer) clearTimeout(timer);
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(dir, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 100,
+    });
   }
 }
