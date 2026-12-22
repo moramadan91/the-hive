@@ -1,4 +1,4 @@
 # packages/security
 
-Policy checks, signing, verification, redaction, digests. Reserved: code starts in Phase 3.
+Policy checks, signing, verification, redaction, digests.
 Rules: `docs/architecture/monorepo.md`.

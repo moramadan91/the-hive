@@ -75,6 +75,7 @@ function render(t: number) {
   gl.uniform1f(u.uInside, 0);
   gl.uniform1f(u.uDive, 0);
   gl.uniform1f(u.uClear, 1);
+  gl.uniform1f(u.uSweep, (t - 2.15) * 5);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
 
   letters.forEach((letter, i) => {

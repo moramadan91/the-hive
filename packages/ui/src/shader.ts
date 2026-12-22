@@ -33,7 +33,8 @@ uniform float uGlow;
 uniform float uPortal;
 uniform float uInside;
 uniform float uDive;
-uniform float uClear; // 1 draws clear glass on nothing, for the app intro
+uniform float uClear; // 1 leaves out the dot grid, where there is no page behind
+uniform float uSweep; // where the band of light is that crosses the glass
 
 const float FOCAL = 2.4;
 const vec3 GROUND = vec3(0.055, 0.057, 0.085);
@@ -145,7 +146,7 @@ vec3 studio(vec3 r) {
 
 // What sits behind the glass, in screen pixels from the top left: the same dot
 // grid the app draws its network on.
-vec4 behind(vec2 px) {
+vec4 behind(vec2 px, float words) {
   vec2 q = px / uUnit;
   vec2 cell = mod(q, 28.0) - 14.0;
   vec2 away = q - uPointer;
@@ -154,25 +155,36 @@ vec4 behind(vec2 px) {
   vec3 dotc = mix(vec3(0.34, 0.35, 0.46), mix(PURPLE, BLUE, smoothstep(0.2, 0.8, px.x / uRes.x)), min(near * 3.0, 1.0));
   vec4 c = vec4(dotc, 1.0) * dotv * (0.65 + 0.6 * min(near * 2.0, 1.0)) * (1.0 - uClear);
   vec2 t = (px - uTextRect.xy) / uTextRect.zw;
-  if (uTextOn > 0.5 && t.x > 0.0 && t.x < 1.0 && t.y > 0.0 && t.y < 1.0) c = mix(c, vec4(0.97, 0.97, 0.985, 1.0), texture(uText, t).a);
+  if (uTextOn > 0.5 && t.x > 0.0 && t.x < 1.0 && t.y > 0.0 && t.y < 1.0) c = mix(c, vec4(0.97, 0.97, 0.985, 1.0), texture(uText, t).r * words);
   return c;
+}
+
+// How close the headline is, from 0 to 1. The texture keeps it in green.
+float nearText(vec2 px) {
+  vec2 t = (px - uTextRect.xy) / uTextRect.zw;
+  if (uTextOn < 0.5 || t.x < 0.0 || t.x > 1.0 || t.y < 0.0 || t.y > 1.0) return 0.0;
+  return smoothstep(0.05, 0.6, texture(uText, t).g);
 }
 
 vec3 glass(vec3 n, vec3 rd, float tint, vec2 px, float thick) {
   vec3 base = mix(PURPLE, BLUE, tint);
   float face = clamp(-dot(n, rd), 0.0, 1.0);
   float rim = pow(1.0 - face, 3.0);
-  vec2 bend = n.xy * vec2(-1.0, 1.0) * uUnit * (22.0 + 80.0 * (1.0 - face));
-  vec4 r = behind(px + bend * 0.92);
-  vec4 g = behind(px + bend);
-  vec4 b = behind(px + bend * 1.08);
+  // Over the headline the color drains out and the words stay readable.
+  float clear = nearText(px);
+  vec2 bend = n.xy * vec2(-1.0, 1.0) * uUnit * mix(22.0 + 80.0 * (1.0 - face), 7.0 * (1.0 - face) * (1.0 - face), clear);
+  vec4 r = behind(px + bend * 0.92, clear);
+  vec4 g = behind(px + bend, clear);
+  vec4 b = behind(px + bend * 1.08, clear);
   vec3 seen = vec3(r.r * r.a, g.g * g.a, b.b * b.a);
   float wrap = 0.5 + 0.5 * dot(n, normalize(vec3(-0.4, 0.8, 0.5)));
   vec3 body = base * mix(0.95, 0.42, face) * (0.45 + 0.65 * wrap);
   // Light that crossed the glass pools on the side away from the lamp.
   body += (base * 0.9 + 0.12) * pow(clamp(dot(n, normalize(vec3(0.5, -0.7, 0.35))), 0.0, 1.0), 2.5) * 0.85;
   // Only what is brighter than the glass shows through, or dim dots look like dirt.
-  vec3 c = mix(body, max(body, body * 0.55 + seen * (0.55 + 0.6 * base)), 0.62 * g.a * thick);
+  vec3 tinted = mix(body, max(body, body * 0.55 + seen * (0.55 + 0.6 * base)), 0.62 * g.a * thick);
+  vec3 water = GROUND + base * (0.20 + 0.6 * pow(1.0 - face, 1.4));
+  vec3 c = mix(tinted, water * (1.0 - vec3(r.a, g.a, b.a)) + seen, clear);
   c += studio(reflect(rd, n)) * (0.10 + 0.85 * rim);
   c += mix(vec3(0.75, 0.6, 1.0), vec3(0.6, 0.9, 1.0), tint) * rim * 0.35;
   return c;
@@ -229,9 +241,9 @@ vec4 tracePixel(vec2 px, out bool edge) {
     t += m.x * 0.9;
     if (t > 14.0) break;
   }
-  vec4 back = behind(px);
+  vec4 back = behind(px, 1.0);
   vec2 tr = (px - uTextRect.xy) / uTextRect.zw;
-  if (uTextOn > 0.5 && tr.x > 0.0 && tr.x < 1.0 && tr.y > 0.0 && tr.y < 1.0 && texture(uText, tr).a > 0.02) back = vec4(0.0);
+  if (uTextOn > 0.5 && tr.x > 0.0 && tr.x < 1.0 && tr.y > 0.0 && tr.y < 1.0 && texture(uText, tr).r > 0.02) back = vec4(0.0);
   vec4 col = vec4(back.rgb * back.a, back.a);
   float pixelMargin = 1.5 * FOCAL / uRes.y;
   if (hit) {
@@ -243,11 +255,8 @@ vec4 tracePixel(vec2 px, out bool edge) {
     vec3 view = vec3(dot(n, r), dot(n, cross(r, f)), -dot(n, f));
     vec3 c = glass(view, vec3(uv, -FOCAL) / length(vec3(uv, FOCAL)), m.y, px, 1.0);
     if (uPortal > 0.001) c = mix(c, inside(uv + view.xy * 0.35 * (1.0 - uPortal)), uPortal * smoothstep(0.15, 0.75, view.z));
-    // One band of light crosses the finished symbol.
-    c += uClear * 0.7 * smoothstep(0.2, 0.0, abs(p.x + p.y * 0.45 - (uTime - 2.15) * 5.0));
-    float solid = mix(1.0, 0.76 + 0.24 * pow(1.0 - clamp(view.z, 0.0, 1.0), 1.5), uClear);
-    solid = max(solid, uClear * smoothstep(0.7, 1.2, dot(c, vec3(0.333))));
-    col = vec4(c * solid, solid);
+    c += 0.7 * smoothstep(0.2, 0.0, abs(p.x + p.y * 0.45 - uSweep));
+    col = vec4(c, 1.0);
     edge = closest < pixelMargin || dot(n, -rd) < 0.3;
   } else {
     edge = min(closest, previous) < pixelMargin;

@@ -6,18 +6,18 @@ Source of truth: `../product/blueprint-v3.3.md`. The request named `Hive_Dashboa
 
 ## Delivered
 
-| Required | Where |
-|---|---|
-| Environment inspection | `../integrations/local-cli-inspection.md` |
-| System architecture and dashboard map | `../architecture/system.md`, `../architecture/decisions.md` |
-| Monorepo | `../architecture/monorepo.md`, folders in place |
-| API contracts | `../api/contracts.md`, `packages/api-contracts`, tested |
-| Database and access rules | `../architecture/database.md`, `../../supabase/migrations/20261222000000_init.sql`, tested on embedded Postgres |
-| Security and threat model | `../security/security-architecture.md` |
-| Orchestration, router, fallback, worktrees | `../architecture/orchestration.md` |
-| Provider connections and adapter contracts | `../architecture/connections.md`, `../integrations/coding-providers.md` |
-| Creative Studio contracts and checklist | `../api/contracts.md`, `../integrations/image-providers.md` |
-| Phase 1 roadmap | `phase-1.md` |
+| Required                                   | Where                                                                                                           |
+| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
+| Environment inspection                     | `../integrations/local-cli-inspection.md`                                                                       |
+| System architecture and dashboard map      | `../architecture/system.md`, `../architecture/decisions.md`                                                     |
+| Monorepo                                   | `../architecture/monorepo.md`, folders in place                                                                 |
+| API contracts                              | `../api/contracts.md`, `packages/api-contracts`, tested                                                         |
+| Database and access rules                  | `../architecture/database.md`, `../../supabase/migrations/20261222000000_init.sql`, tested on embedded Postgres |
+| Security and threat model                  | `../security/security-architecture.md`                                                                          |
+| Orchestration, router, fallback, worktrees | `../architecture/orchestration.md`                                                                              |
+| Provider connections and adapter contracts | `../architecture/connections.md`, `../integrations/coding-providers.md`                                         |
+| Creative Studio contracts and checklist    | `../api/contracts.md`, `../integrations/image-providers.md`                                                     |
+| Phase 1 roadmap                            | `phase-1.md`                                                                                                    |
 
 Not done, on purpose: no application, router, adapter, UI, provider call, sign-in, cloud project or commit.
 
@@ -36,15 +36,15 @@ Missing for Phase 1: a container runtime, a Developer ID certificate, a JDK and 
 
 ## Risks
 
-| Risk | Level | Response |
-|---|---|---|
-| OpenAI's terms for running Codex on a ChatGPT login inside a commercial app are unclear. OpenAI points commercial apps to Sign in with ChatGPT, which has a partner waitlist, and to API keys for programmatic use | High | Decision 1 |
-| Claude Code may be run by a product only under conditions: unmodified, user's own sign-in, Commercial Terms accepted. Plan limits assume ordinary individual use, and it is not stated whether orchestration counts | High | Ask Anthropic before public release |
-| Signing and notarizing Node inside a Tauri app may fail (open Tauri bug) | High | First task of Phase 1, Electron as fallback |
-| Agents run on the user's machine and can be misled by project content | High | Trust step, provider sandbox, worktrees, approvals. Reduced, not removed |
-| Provider commands, plans and terms change often | Medium | Adapters, recorded output, recheck list before each build |
-| The scope is very large for one team | Medium | macOS first; decision 3 |
-| `node:sqlite` is a release candidate | Low | Isolated in one package, Node pinned |
+| Risk                                                                                                                                                                                                                | Level  | Response                                                                 |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ | ------------------------------------------------------------------------ |
+| OpenAI's terms for running Codex on a ChatGPT login inside a commercial app are unclear. OpenAI points commercial apps to Sign in with ChatGPT, which has a partner waitlist, and to API keys for programmatic use  | High   | Decision 1                                                               |
+| Claude Code may be run by a product only under conditions: unmodified, user's own sign-in, Commercial Terms accepted. Plan limits assume ordinary individual use, and it is not stated whether orchestration counts | High   | Ask Anthropic before public release                                      |
+| Signing and notarizing Node inside a Tauri app may fail (open Tauri bug)                                                                                                                                            | High   | First task of Phase 1, Electron as fallback                              |
+| Agents run on the user's machine and can be misled by project content                                                                                                                                               | High   | Trust step, provider sandbox, worktrees, approvals. Reduced, not removed |
+| Provider commands, plans and terms change often                                                                                                                                                                     | Medium | Adapters, recorded output, recheck list before each build                |
+| The scope is very large for one team                                                                                                                                                                                | Medium | macOS first; decision 3                                                  |
+| `node:sqlite` is a release candidate                                                                                                                                                                                | Low    | Isolated in one package, Node pinned                                     |
 
 ## What the checks do not prove
 
@@ -55,14 +55,14 @@ Missing for Phase 1: a container runtime, a Developer ID certificate, a JDK and 
 
 ## Decisions for you
 
-| # | Question | Recommendation |
-|---|---|---|
-| 1 | Is The Hive commercial, or for your own use first? How should Codex connect? | Plan as commercial. Use the ChatGPT login only in your private builds until OpenAI answers in writing. Support API keys for the public release |
-| 2 | Tauri with a Node runner, Electron if packaging fails? | Yes |
-| 3 | Mobile shell in Phase 1, or later with pairing? | Later. The macOS product comes sooner and nothing depends on it |
-| 4 | May the cloud store readable task titles and short summaries? | Yes for the alpha, only for projects with remote access on. Decide on end-to-end encryption before the mobile release |
-| 5 | Retention defaults in `database.md`? | Accept |
-| 6 | Critical approvals from the phone off by default? | Yes |
-| 7 | Is the name The Hive final? | Check the trademark and domain before the public website |
+| #   | Question                                                                     | Recommendation                                                                                                                                 |
+| --- | ---------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Is The Hive commercial, or for your own use first? How should Codex connect? | Plan as commercial. Use the ChatGPT login only in your private builds until OpenAI answers in writing. Support API keys for the public release |
+| 2   | Tauri with a Node runner, Electron if packaging fails?                       | Yes                                                                                                                                            |
+| 3   | Mobile shell in Phase 1, or later with pairing?                              | Later. The macOS product comes sooner and nothing depends on it                                                                                |
+| 4   | May the cloud store readable task titles and short summaries?                | Yes for the alpha, only for projects with remote access on. Decide on end-to-end encryption before the mobile release                          |
+| 5   | Retention defaults in `database.md`?                                         | Accept                                                                                                                                         |
+| 6   | Critical approvals from the phone off by default?                            | Yes                                                                                                                                            |
+| 7   | Is the name The Hive final?                                                  | Check the trademark and domain before the public website                                                                                       |
 
 Only 1, 2 and 3 block the start of Phase 1.

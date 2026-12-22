@@ -383,9 +383,26 @@ main:has(.auth)::before {
   text-align: center;
 }
 .join-scene {
+  position: relative;
+  height: min(600px, 100svh - 200px);
+}
+.join-scene canvas,
+.join-scene svg {
   display: block;
   width: 100%;
-  max-height: min(600px, 100svh - 200px);
+  height: 100%;
+}
+.join-scene span {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: grid;
+  place-content: center;
+  width: 2em;
+  height: 2em;
+  font-weight: 600;
+  line-height: 1;
+  color: #0e1a24;
 }
 .auth-scene p {
   margin: 8px 0 0;
@@ -497,6 +514,10 @@ dd {
   margin-left: -0.05em;
   font-size: min(10.4vw, 24svh, 160px);
 }
+.hero .row {
+  display: flex;
+  gap: 0.2em;
+}
 [data-line] {
   display: block;
   width: fit-content;
@@ -535,10 +556,21 @@ dd {
   margin: 24px 0 0;
 }
 .downloads .primary {
-  display: inline-flex;
+  display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 10px;
+  width: 136px;
+  height: 136px;
+  padding: 0;
+  border-radius: 20px;
+  line-height: 20px;
+  text-align: center;
+}
+.downloads svg {
+  width: 52px;
+  height: 52px;
 }
 .note {
   margin: 12px 0 0;
@@ -812,14 +844,18 @@ figcaption {
   .hero {
     padding-top: 96px;
   }
+  /* One word under the other, so the symbol gets the space beside them. */
+  .hero .row {
+    display: block;
+  }
   .hero h1 {
-    font-size: 15.5vw;
+    font-size: min(22vw, 13svh);
+    line-height: 0.9;
   }
   .hero-foot {
     flex-direction: column;
     align-items: stretch;
     gap: 28px;
-    margin-top: 30svh;
   }
   .demo > div {
     flex-wrap: wrap;
@@ -868,14 +904,6 @@ figcaption {
     font-size: 11vw;
   }
 }
-@media (max-width: 540px) {
-  .downloads {
-    flex-direction: column;
-  }
-  .downloads .primary {
-    width: 100%;
-  }
-}
 @media (prefers-reduced-transparency: reduce) {
   .slab {
     background: var(--surface);
@@ -893,7 +921,7 @@ figcaption {
     order: -1;
   }
   .join-scene {
-    max-height: 240px;
+    height: 260px;
   }
   .auth-form {
     margin: 0 auto;

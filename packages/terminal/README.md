@@ -1,4 +1,4 @@
 # packages/terminal
 
-PTY and process manager. Reserved: code starts in Phase 3.
+PTY and process manager.
 Rules: `docs/architecture/monorepo.md`.

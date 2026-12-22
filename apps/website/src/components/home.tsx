@@ -41,22 +41,30 @@ function DownloadLinks() {
   return (
     <p className="actions downloads">
       <a className="primary" href="/download/mac">
-        <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
+        <svg viewBox="1.7 0 18 18" aria-hidden="true">
           <path
             fill="currentColor"
             d="M14.9 9.7c0-2 1.6-3 1.7-3.1a3.7 3.7 0 0 0-2.9-1.6c-1.2-.1-2.3.7-2.9.7-.6 0-1.5-.7-2.5-.7a3.8 3.8 0 0 0-3.2 1.9c-1.4 2.3-.4 5.7 1 7.6.7.9 1.4 1.9 2.4 1.8 1 0 1.4-.6 2.6-.6 1.2 0 1.5.6 2.6.6 1.1 0 1.8-.9 2.4-1.8.8-1 1.1-2.1 1.1-2.2 0 0-2.3-.9-2.3-2.6ZM12.9 3.7c.5-.6.9-1.5.8-2.4-.8 0-1.7.5-2.2 1.1-.5.5-.9 1.4-.8 2.2.9.1 1.7-.4 2.2-.9Z"
           />
         </svg>
-        Download for Mac
+        <span>
+          Download
+          <br />
+          for Mac
+        </span>
       </a>
       <a className="primary" href="/download/windows">
-        <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
+        <svg viewBox="0 0 18 18" aria-hidden="true">
           <path
             fill="currentColor"
             d="M1 3.2 7.7 2.3v6.3H1V3.2Zm7.7-1L17 1v7.6H8.7V2.2ZM1 9.1h6.7v6.3L1 14.5V9.1Zm7.7 0H17V17l-8.3-1.1V9.1Z"
           />
         </svg>
-        Download for Windows
+        <span>
+          Download
+          <br />
+          for Windows
+        </span>
       </a>
     </p>
   );
@@ -221,12 +229,15 @@ export function Home() {
 
       <section className="hero">
         <h1 ref={title}>
-          <span data-line>
-            <span>Many agents</span>
-          </span>{" "}
-          <span data-line>
-            <span>One hive</span>
-          </span>
+          {["Many agents", "One hive"].map((row) => (
+            <span className="row" key={row}>
+              {row.split(" ").map((word) => (
+                <span data-line key={word}>
+                  <span>{word}</span>{" "}
+                </span>
+              ))}
+            </span>
+          ))}
         </h1>
         <div className="labels" ref={labels} aria-hidden="true">
           {agents.map((a) => (
@@ -380,6 +391,9 @@ export function Home() {
               <ul>
                 <li>The desktop app and its runner on macOS</li>
                 <li>Adding projects and seeing them in the Command Center</li>
+                <li>Running commands, with logs, in a separate Git copy</li>
+                <li>A terminal in every project, and changes line by line</li>
+                <li>Finding the agent programs you already have</li>
                 <li>A Windows version, tried on test machines only</li>
               </ul>
             </div>
@@ -387,7 +401,7 @@ export function Home() {
               <h3>Still being built</h3>
               <ul>
                 <li>Connecting AI agents and giving them tasks</li>
-                <li>Task queue, terminal, Git and preview</li>
+                <li>Previews of your running project</li>
                 <li>A first stable release</li>
               </ul>
             </div>

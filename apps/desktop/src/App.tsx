@@ -1,11 +1,18 @@
+import { Stage } from "./Stage";
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { descriptions, groups, type Project, type Status } from "./types";
 import { Icon, Mark } from "./icons";
+import { Dots } from "./Dots";
 import { Graph } from "./Graph";
 import { Palette } from "./Palette";
 import { AccountPage, useAccount } from "./Account";
 import { useUpdates, updateMessage } from "./Updates";
+import { Projects } from "./Projects";
+import { TerminalPage } from "./Terminal";
+import { Tasks } from "./Tasks";
+import { Changes } from "./Changes";
+import { Agents } from "./Agents";
 
 type Theme = "system" | "dark" | "light";
 type LogEvent = { time: string; text: string };
@@ -25,22 +32,28 @@ function readTheme(): Theme {
 export function App() {
   const [tauri, setTauri] = useState(false),
     [windows, setWindows] = useState(false),
-    [area, setArea] = useState("Command Center");
+    [area, setArea] = useState("Command Center"),
+    [pageProject, setPageProject] = useState<string | undefined>(),
+    [pageTree, setPageTree] = useState<string | undefined>();
   const [projects, setProjects] = useState<Project[]>([]),
     [status, setStatus] = useState<Status>({
       state: "starting",
       version: "—",
       data_location: "—",
     });
-  const [path, setPath] = useState(""),
-    [error, setError] = useState(""),
-    [removeId, setRemoveId] = useState<string | null>(null),
+  const [error, setError] = useState(""),
     [theme, setTheme] = useState<Theme>(readTheme);
+  const [updateConfirm, setUpdateConfirm] = useState(false);
+  const [runSettings, setRunSettings] = useState({
+    retention_days: 30 as number | null,
+    parallel_runs: 2,
+    time_limit_min: 60,
+    silence_limit_min: 10,
+  });
   const [log, setLog] = useState<LogEvent[]>([]),
     [activity, setActivity] = useState(true),
     [paletteOpen, setPaletteOpen] = useState(false);
-  const cancelRef = useRef<HTMLButtonElement>(null),
-    logRef = useRef<HTMLDivElement>(null),
+  const logRef = useRef<HTMLDivElement>(null),
     stick = useRef(true),
     previousRunner = useRef(""),
     navRef = useRef<HTMLDivElement>(null),
@@ -101,15 +114,19 @@ export function App() {
     if (tauri && status.state === "running") void refresh();
   }, [tauri, status.state]);
   useEffect(() => {
-    if (removeId) cancelRef.current?.focus();
-  }, [removeId]);
+    if (tauri && status.state === "running")
+      void import("./api").then(({ call }) =>
+        call<typeof runSettings>("settings.get")
+          .then(setRunSettings)
+          .catch(() => {}),
+      );
+  }, [tauri, status.state]);
   useEffect(() => {
     const fn = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setPaletteOpen((v) => !v);
       }
-      if (e.key === "Escape") setRemoveId(null);
     };
     window.addEventListener("keydown", fn);
     return () => window.removeEventListener("keydown", fn);
@@ -159,31 +176,16 @@ export function App() {
     const id = requestAnimationFrame(() => mark.classList.add("ready"));
     return () => cancelAnimationFrame(id);
   }, [area, tauri]);
-  async function add(e: React.FormEvent) {
-    e.preventDefault();
-    try {
-      await invoke("projects_add", { path });
-      const name = path.split(/[\\/]/).filter(Boolean).pop() || path;
-      addLog(`Added ${name}`);
-      setPath("");
-      await refresh();
-      setError("");
-    } catch (e) {
-      setError(String(e));
-      addLog(String(e));
-    }
-  }
   async function remove(id: string) {
     const name = projects.find((p) => p.id === id)?.name || id;
     try {
       await invoke("projects_remove", { id });
       addLog(`Removed ${name}`);
-      setRemoveId(null);
       await refresh();
       setError("");
     } catch (e) {
-      setError(String(e));
       addLog(String(e));
+      throw e;
     }
   }
   function keyNav(e: React.KeyboardEvent) {
@@ -207,7 +209,11 @@ export function App() {
     );
   const signedIn = account.state === "signed_in";
   const runnerOn = status.state === "running",
-    navigate = (next: string) => setArea(next),
+    navigate = (next: string, projectId?: string, worktreeId?: string) => {
+      setPageProject(projectId);
+      setPageTree(worktreeId);
+      setArea(next);
+    },
     count = projects.length;
   function openAdd() {
     setArea("Projects");
@@ -294,7 +300,7 @@ export function App() {
               {updates.status.state === "ready" && (
                 <button
                   className="text-button update-quick"
-                  onClick={updates.install}
+                  onClick={() => setUpdateConfirm(true)}
                 >
                   Restart to update
                 </button>
@@ -302,10 +308,32 @@ export function App() {
             </div>
           </header>
           <main className="content">
+            {area !== "Command Center" && <Dots />}
             <section
               key={area}
               className={`view ${area === "Command Center" ? "command-view" : ""}`}
             >
+              {updateConfirm && (
+                <div className="confirm-inline" role="alert">
+                  Restarting stops running tasks and terminals. Restart to
+                  update?{" "}
+                  <button
+                    className="btn primary"
+                    onClick={() => {
+                      setUpdateConfirm(false);
+                      updates.install();
+                    }}
+                  >
+                    Restart to update
+                  </button>
+                  <button
+                    className="btn"
+                    onClick={() => setUpdateConfirm(false)}
+                  >
+                    Cancel
+                  </button>
+                </div>
+              )}
               {error && area !== "Projects" && (
                 <p role="alert" className="error">
                   {error}
@@ -456,113 +484,85 @@ export function App() {
                   </aside>
                 </div>
               ) : area === "Projects" ? (
-                <div className="area-page">
-                  <form className="addp" onSubmit={add}>
-                    <label htmlFor="project-path">
-                      Project folder
-                      <input
-                        id="project-path"
-                        aria-describedby={error ? "project-error" : undefined}
-                        className="field mono"
-                        value={path}
-                        onChange={(e) => setPath(e.target.value)}
-                        placeholder={
-                          windows
-                            ? "C:\\Users\\you\\project"
-                            : "/Users/you/project"
-                        }
-                      />
-                    </label>
-                    <button className="btn primary" disabled={!path.trim()}>
-                      <Icon name="Plus" />
-                      Add project
-                    </button>
-                  </form>
-                  {error && (
-                    <p id="project-error" role="alert" className="error">
-                      {error}
-                    </p>
-                  )}
-                  {projects.length === 0 ? (
-                    <div className="empty project-empty">
-                      <div>
-                        <h2>No projects yet</h2>
-                        <p>Add a folder to start.</p>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="pane table-wrap">
-                      <table>
-                        <thead>
-                          <tr>
-                            <th>Project</th>
-                            <th>Branch</th>
-                            <th>Actions</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {projects.map((p) => (
-                            <tr key={p.id}>
-                              <td>
-                                <div className="project-name">
-                                  <span className="project-glyph">
-                                    <Icon name="Projects" />
-                                  </span>
-                                  <div>
-                                    <b>{p.name}</b>
-                                    <span
-                                      className="mono muted path-text"
-                                      title={p.root_path}
-                                    >
-                                      {p.root_path}
-                                    </span>
-                                  </div>
-                                </div>
-                              </td>
-                              <td>
-                                <code>{p.default_branch}</code>
-                              </td>
-                              <td>
-                                {removeId === p.id ? (
-                                  <div className="confirm-row">
-                                    <span>
-                                      Remove from The Hive? Nothing will be
-                                      deleted from disk.
-                                    </span>
-                                    <button
-                                      className="btn danger"
-                                      onClick={() => void remove(p.id)}
-                                    >
-                                      Remove
-                                    </button>
-                                    <button
-                                      ref={cancelRef}
-                                      className="btn"
-                                      onClick={() => setRemoveId(null)}
-                                    >
-                                      Cancel
-                                    </button>
-                                  </div>
-                                ) : (
-                                  <button
-                                    className="btn"
-                                    onClick={() => setRemoveId(p.id)}
-                                  >
-                                    Remove
-                                  </button>
-                                )}
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
-                </div>
+                <Projects
+                  projects={projects}
+                  refresh={refresh}
+                  navigate={navigate}
+                  remove={remove}
+                />
+              ) : area === "Terminal" ? (
+                <TerminalPage
+                  projects={projects}
+                  theme={resolvedTheme}
+                  initialProject={pageProject}
+                />
+              ) : area === "Task Queue" ? (
+                <Tasks projects={projects} navigate={navigate} />
+              ) : area === "Git and Diff" ? (
+                <Changes
+                  projects={projects}
+                  initialProject={pageProject}
+                  initialTree={pageTree}
+                />
+              ) : area === "Agent Manager" ? (
+                <Agents />
               ) : area === "Account" ? (
                 <AccountPage account={account} run={runAccount} />
               ) : area === "Settings" ? (
                 <div className="area-page">
+                  <section className="settings">
+                    <h2>Runs</h2>
+                    <div className="run-settings">
+                      {[
+                        [
+                          "parallel_runs",
+                          "Parallel runs",
+                          [1, 2, 3, 4, 5, 6, 7, 8],
+                        ],
+                        [
+                          "time_limit_min",
+                          "Time limit (minutes)",
+                          [15, 30, 60, 120, 240],
+                        ],
+                        [
+                          "silence_limit_min",
+                          "Limit without output (minutes)",
+                          [5, 10, 30, 60],
+                        ],
+                        ["retention_days", "Keep logs", [7, 30, 90, "always"]],
+                      ].map(([key, label, values]) => (
+                        <label key={String(key)}>
+                          {label}
+                          <select
+                            value={String(
+                              runSettings[
+                                String(key) as keyof typeof runSettings
+                              ] ?? "always",
+                            )}
+                            onChange={(e) => {
+                              const v =
+                                e.target.value === "always"
+                                  ? null
+                                  : Number(e.target.value);
+                              void import("./api").then(({ call }) =>
+                                call<typeof runSettings>("settings.set", {
+                                  [String(key)]: v,
+                                })
+                                  .then(setRunSettings)
+                                  .catch((x) => setError(String(x))),
+                              );
+                            }}
+                          >
+                            {(values as (number | string)[]).map((v) => (
+                              <option key={String(v)} value={String(v)}>
+                                {v === "always" ? "Always" : v}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                      ))}
+                    </div>
+                  </section>
                   <section className="settings">
                     <h2>Appearance</h2>
                     <div
@@ -602,7 +602,7 @@ export function App() {
                         }
                         onClick={() =>
                           updates.status.state === "ready"
-                            ? updates.install()
+                            ? setUpdateConfirm(true)
                             : updates.check()
                         }
                       >
@@ -651,7 +651,8 @@ export function App() {
                   </section>
                 </div>
               ) : area === "AI Providers and Model Router" ? (
-                <div className="area-page">
+                <Stage scene={area}>
+                  <h2>AI Providers</h2>
                   <div className="intro">
                     <p>
                       Your own accounts, on this computer. The Hive is free and
@@ -663,7 +664,7 @@ export function App() {
                       automatic work when its provider forbids that.
                     </p>
                   </div>
-                  <div className="provider-list pane">
+                  <div className="provider-list">
                     {["Lead", "Worker", "Reviewer"].map((role) => (
                       <div className="provider-row" key={role}>
                         <span className="role-icon">{role[0]}</span>
@@ -675,17 +676,12 @@ export function App() {
                       No connections yet. Connecting accounts is not built yet.
                     </p>
                   </div>
-                </div>
+                </Stage>
               ) : (
-                <div className="empty">
-                  <div>
-                    <span className="empty-icon">
-                      <Icon name={area} />
-                    </span>
-                    <h2>{short[area] || area}</h2>
-                    <p>{descriptions[area]}</p>
-                  </div>
-                </div>
+                <Stage scene={area}>
+                  <h2>{short[area] || area}</h2>
+                  <p>{descriptions[area]}</p>
+                </Stage>
               )}
             </section>
           </main>

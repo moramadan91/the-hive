@@ -3,6 +3,8 @@ import { BALLS } from "@the-hive/ui/shader.ts";
 
 const FOCAL = 2.4;
 const HIDDEN = -2;
+// Room around the headline for the glass to turn clear in.
+const PAD = 56;
 
 export type Hive = {
   /** 0: the symbol is whole. 1: it has split into three agents. */
@@ -52,17 +54,22 @@ export function createHive(
   const drawTitle = (title: HTMLElement) => {
     drawn = title;
     const box = title.getBoundingClientRect();
-    const scale = Math.min(2, 2048 / Math.max(box.width, 1));
+    const wide = box.width + PAD * 2;
+    const high = box.height + PAD * 2;
+    const scale = Math.min(2, 2048 / Math.max(wide, high));
     const page = document.createElement("canvas");
-    page.width = Math.ceil(box.width * scale);
-    page.height = Math.ceil(box.height * scale);
+    page.width = Math.ceil(wide * scale);
+    page.height = Math.ceil(high * scale);
     const ctx = page.getContext("2d")!;
     const style = getComputedStyle(title);
+    // Red holds the words, green how close they are.
+    ctx.fillStyle = "#000";
+    ctx.fillRect(0, 0, page.width, page.height);
+    ctx.globalCompositeOperation = "lighter";
     ctx.scale(scale, scale);
     ctx.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
     ctx.letterSpacing = style.letterSpacing;
     ctx.textBaseline = "alphabetic";
-    ctx.fillStyle = "#fff";
     for (const line of title.querySelectorAll<HTMLElement>("[data-line]")) {
       const b = line.getBoundingClientRect();
       const m = ctx.measureText(line.textContent);
@@ -71,11 +78,20 @@ export function createHive(
           m.fontBoundingBoxAscent -
           m.fontBoundingBoxDescent) /
         2;
-      ctx.fillText(line.textContent, b.left - box.left, b.top - box.top + base);
+      const left = b.left - box.left + PAD;
+      const top = b.top - box.top + PAD;
+      ctx.fillStyle = "#f00";
+      ctx.shadowColor = "transparent";
+      ctx.fillText(line.textContent, left, top + base);
+      // Only the soft shadow lands on the page, the box stays outside it.
+      ctx.fillStyle = ctx.shadowColor = "#0f0";
+      ctx.shadowOffsetX = page.width * 2;
+      ctx.shadowBlur = PAD * 0.8 * scale;
+      ctx.fillRect(left - (page.width * 2) / scale, top, b.width, b.height);
     }
     uploadText(gl, page);
-    titleTop = box.top + scrollY;
-    titleBox = [box.left, box.top, box.width, box.height];
+    titleTop = box.top + scrollY - PAD;
+    titleBox = [box.left - PAD, box.top - PAD, wide, high];
   };
 
   const resize = () => {
@@ -176,7 +192,7 @@ export function createHive(
           ? [w * 0.1, h * 0.52]
           : [w * 0.57, 0]
         : tall
-          ? [w * 0.34, h * 0.22]
+          ? [w * 0.42, h * 0.17]
           : [w * 0.62, h * 0.2];
       const x = mix(home[0], 0, merge);
       const y = mix(home[1], 0, merge) + Math.sin(time * 0.7) * 0.05 * calm;

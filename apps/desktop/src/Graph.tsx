@@ -1,6 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Project } from "./types";
 import { Icon, Mark } from "./icons";
+import { paintDots } from "./Dots";
 import { linkPath } from "@the-hive/ui/link.ts";
 
 const PURPLE = "#7868C6";
@@ -153,47 +154,6 @@ export function Graph({
   const drawn = [...nodes, ...leaving.filter((n) => !ids.includes(n.id))];
   live.current = { nodes, leaving, paused };
 
-  function paintDots(still: boolean) {
-    const c = canvas.current;
-    const ctx = c?.getContext("2d");
-    if (!c || !ctx) return false;
-    const { clientWidth: w, clientHeight: h } = c;
-    const dpr = devicePixelRatio || 1;
-    if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) {
-      c.width = Math.round(w * dpr);
-      c.height = Math.round(h * dpr);
-    }
-    const gap = 26;
-    const cols = Math.ceil(w / gap);
-    const rows = Math.ceil(h / gap);
-    if (dots.current.length !== cols * rows)
-      dots.current = new Float32Array(cols * rows);
-    const base = getComputedStyle(c).color;
-    const at = still ? null : pointer.current;
-    let moving = false;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, w, h);
-    for (let i = 0; i < dots.current.length; i++) {
-      const x = (i % cols) * gap + gap / 2;
-      const y = Math.floor(i / cols) * gap + gap / 2;
-      const near = at
-        ? Math.max(0, 1 - Math.hypot(x - at.x, y - at.y) / 150)
-        : 0;
-      const goal = near * near * (3 - 2 * near);
-      const now = dots.current[i];
-      const next =
-        Math.abs(goal - now) < 0.004 ? goal : now + (goal - now) * 0.16;
-      dots.current[i] = next;
-      if (next !== goal) moving = true;
-      ctx.globalAlpha = 0.5 + next * 0.5;
-      ctx.fillStyle = next < 0.06 ? base : x < w / 2 ? PURPLE : BLUE;
-      ctx.beginPath();
-      ctx.arc(x, y, 1 + next * 4.5, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    return moving;
-  }
-
   function step(dt: number) {
     const { nodes, leaving } = live.current;
     const hub = nodes[0];
@@ -312,7 +272,11 @@ export function Graph({
       const dt = Math.min(1 / 30, Math.max(0.001, (now - last) / 1000));
       last = now;
       const moving = step(dt);
-      const glowing = paintDots(live.current.paused || calm());
+      const glowing = paintDots(
+        canvas.current,
+        dots,
+        live.current.paused || calm() ? null : pointer.current,
+      );
       frame.current = moving || glowing ? requestAnimationFrame(tick) : 0;
     };
     frame.current = requestAnimationFrame(tick);

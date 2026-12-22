@@ -1,4 +1,3 @@
 # packages/git-workspaces
 
-Worktrees, checkpoints, conflict checks. Reserved: code starts in Phase 3.
-Rules: `docs/architecture/monorepo.md`.
+Safe Git status, diffs, and isolated worktrees for local runs. Git LFS and other configured checkout filters remain enabled during worktree creation, so a trusted filter may run there.

@@ -2,12 +2,13 @@
 mod platform {
     use std::{os::fd::AsRawFd, os::unix::net::UnixStream, time::Duration};
     pub type Conn = UnixStream;
-    pub fn connect() -> Result<Conn, String> {
+    pub fn connect() -> Result<Conn, String> { connect_timeout(Duration::from_secs(5)) }
+    pub fn connect_timeout(timeout: Duration) -> Result<Conn, String> {
         let stream = UnixStream::connect(crate::socket_path()).map_err(|e| format!("Cannot connect to the Hive runner: {e}"))?;
         let (mut uid, mut gid) = (0, 0);
         if unsafe { libc::getpeereid(stream.as_raw_fd(), &mut uid, &mut gid) } != 0 || uid != unsafe { libc::geteuid() } { return Err("Runner socket peer has a different user".into()); }
-        stream.set_read_timeout(Some(Duration::from_secs(5))).map_err(|e| e.to_string())?;
-        stream.set_write_timeout(Some(Duration::from_secs(5))).map_err(|e| e.to_string())?;
+        stream.set_read_timeout(Some(timeout)).map_err(|e| e.to_string())?;
+        stream.set_write_timeout(Some(timeout)).map_err(|e| e.to_string())?;
         Ok(stream)
     }
     pub fn reachable() -> bool { UnixStream::connect(crate::socket_path()).is_ok() }
@@ -46,11 +47,12 @@ mod platform {
         if unsafe { EqualSid(sid_a, sid_b) } == 0 { return Err("Runner pipe server has a different user".into()); }
         Ok(())
     }
-    pub fn connect() -> Result<Conn, String> {
+    pub fn connect() -> Result<Conn, String> { connect_timeout(Duration::from_secs(5)) }
+    pub fn connect_timeout(timeout: Duration) -> Result<Conn, String> {
         let until = Instant::now() + Duration::from_secs(2);
         loop {
             match OpenOptions::new().read(true).write(true).security_qos_flags(SECURITY_IDENTIFICATION | SECURITY_SQOS_PRESENT).open(pipe_path()) {
-                Ok(file) => { verify(&file)?; return Ok(file); }
+                Ok(file) => { verify(&file)?; let _ = timeout; return Ok(file); }
                 Err(e) if e.raw_os_error() == Some(231) && Instant::now() < until => thread::sleep(Duration::from_millis(50)),
                 Err(e) => return Err(format!("Cannot connect to the Hive runner: {e}")),
             }
@@ -58,4 +60,4 @@ mod platform {
     }
     pub fn reachable() -> bool { connect().is_ok() }
 }
-pub use platform::{connect, reachable, Conn};
+pub use platform::{connect, connect_timeout, reachable, Conn};

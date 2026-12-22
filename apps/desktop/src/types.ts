@@ -4,6 +4,7 @@ export type Project = {
   root_path: string;
   default_branch: string;
   remote_enabled: number;
+  git: boolean;
 };
 export type Status = { state: string; version: string; data_location: string };
 export const groups = {
@@ -19,12 +20,11 @@ export const groups = {
   System: ["Integrations", "Devices and Remote Access", "Settings"],
 };
 export const descriptions: Record<string, string> = {
-  "Task Queue": "This area will show queued and active tasks when it is built.",
-  Terminal: "This area will provide project terminal access when it is built.",
-  "Git and Diff":
-    "This area will show repository changes and diffs when it is built.",
+  "Task Queue": "Run and review local commands.",
+  Terminal: "Open a shell in a project folder.",
+  "Git and Diff": "Review project changes and worktrees.",
   Preview: "This area will show project previews when it is built.",
-  "Agent Manager": "This area will manage The Hive agents when it is built.",
+  "Agent Manager": "Check which agent programs are installed.",
   "AI Providers and Model Router":
     "This area will manage provider connections and model routing when it is built.",
   Usage: "This area will show usage records when it is built.",

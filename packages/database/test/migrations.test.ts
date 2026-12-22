@@ -66,6 +66,43 @@ test("backup is created before migrating an existing database", () => {
   }
 });
 
+test("version 1 projects are preserved when upgrading to version 2", () => {
+  const { dir, path } = tmpDb();
+  try {
+    const db = openDatabase(path);
+    db.prepare("INSERT INTO projects(id,name,root_path) VALUES(?,?,?)").run(
+      "project-1",
+      "Existing",
+      "/existing",
+    );
+    db.close();
+    const v1 = new DatabaseSync(path);
+    v1.exec("DELETE FROM schema_migrations WHERE version=3");
+    v1.exec("DROP TABLE worktrees; DROP TABLE runs;");
+    v1.close();
+    const upgraded = openDatabase(path);
+    assert.equal(
+      (
+        upgraded
+          .prepare("SELECT name FROM projects WHERE id='project-1'")
+          .get() as { name: string }
+      ).name,
+      "Existing",
+    );
+    assert.equal(
+      (
+        upgraded
+          .prepare("SELECT max(version) version FROM schema_migrations")
+          .get() as { version: number }
+      ).version,
+      2,
+    );
+    upgraded.close();
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("failed migration work rolls back", () => {
   const { dir, path } = tmpDb();
   try {
@@ -79,7 +116,7 @@ test("failed migration work rolls back", () => {
               "INSERT INTO projects(id,name,root_path) VALUES('x','x','/x')",
             ).run();
             db.exec(
-              "INSERT INTO schema_migrations(version,name,checksum) VALUES(2,'0002.sql','y')",
+              "INSERT INTO schema_migrations(version,name,checksum) VALUES(3,'0003.sql','y')",
             );
             throw new Error("migration failed");
           }),
@@ -93,7 +130,7 @@ test("failed migration work rolls back", () => {
       assert.equal(
         (
           db
-            .prepare("SELECT count(*) c FROM schema_migrations WHERE version=2")
+            .prepare("SELECT count(*) c FROM schema_migrations WHERE version=3")
             .get() as { c: number }
         ).c,
         0,

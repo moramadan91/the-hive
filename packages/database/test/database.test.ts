@@ -24,7 +24,15 @@ test("migrations create the phase one tables and validate checksums", () => {
           )
           .all() as Array<{ name: string }>
       ).map((x) => x.name),
-      ["audit_events", "outbox", "projects", "schema_migrations", "settings"],
+      [
+        "audit_events",
+        "outbox",
+        "projects",
+        "runs",
+        "schema_migrations",
+        "settings",
+        "worktrees",
+      ],
     );
     transaction(db, () => {
       enqueue(db, "test", { ok: true }, "same");

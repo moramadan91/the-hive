@@ -1,57 +1,114 @@
 import { z } from "zod";
 import { VersionHello } from "@the-hive/api-contracts";
-
-export const RequestSchema = z.discriminatedUnion("method", [
+const id = z.string().min(1).max(200);
+const uuid = z.string().uuid();
+const size = z.number().int().min(1).max(500);
+const projectTree = { projectId: uuid, worktreeId: uuid.nullable() };
+const methods = [
   z.strictObject({
     method: z.literal("hello"),
-    id: z.string().min(1).max(200),
+    id,
     token: z.string().regex(/^[a-f0-9]{64}$/),
     hello: VersionHello,
   }),
-  z.strictObject({ method: z.literal("ping"), id: z.string().min(1).max(200) }),
-  z.strictObject({
-    method: z.literal("status"),
-    id: z.string().min(1).max(200),
-  }),
-  z.strictObject({
-    method: z.literal("projects.list"),
-    id: z.string().min(1).max(200),
-  }),
+  z.strictObject({ method: z.literal("ping"), id }),
+  z.strictObject({ method: z.literal("status"), id }),
+  z.strictObject({ method: z.literal("projects.list"), id }),
   z.strictObject({
     method: z.literal("projects.add"),
-    id: z.string().min(1).max(200),
+    id,
     path: z.string().min(1).max(4096),
   }),
+  z.strictObject({ method: z.literal("projects.remove"), id, projectId: uuid }),
   z.strictObject({
-    method: z.literal("projects.remove"),
-    id: z.string().min(1).max(200),
-    projectId: z.string().uuid(),
+    method: z.literal("terminal.open"),
+    id,
+    ...projectTree,
+    cols: size,
+    rows: size,
+  }),
+  z.strictObject({ method: z.literal("terminal.list"), id }),
+  z.strictObject({
+    method: z.literal("terminal.read"),
+    id,
+    terminalId: uuid,
+    after: z.number().int().min(0),
+    waitMs: z.number().int().min(0).max(2000),
   }),
   z.strictObject({
-    method: z.literal("account.status"),
-    id: z.string().min(1).max(200),
+    method: z.literal("terminal.write"),
+    id,
+    terminalId: uuid,
+    data: z
+      .string()
+      .max(65536)
+      .refine((x) => !x.includes("\0")),
   }),
+  z.strictObject({
+    method: z.literal("terminal.resize"),
+    id,
+    terminalId: uuid,
+    cols: size,
+    rows: size,
+  }),
+  z.strictObject({ method: z.literal("terminal.close"), id, terminalId: uuid }),
+  z.strictObject({
+    method: z.literal("runs.start"),
+    id,
+    projectId: uuid,
+    command: z
+      .string()
+      .min(1)
+      .max(8000)
+      .refine((x) => !x.includes("\0")),
+    isolated: z.boolean(),
+  }),
+  z.strictObject({ method: z.literal("runs.list"), id }),
+  z.strictObject({
+    method: z.literal("runs.log"),
+    id,
+    runId: uuid,
+    after: z.number().int().min(0),
+  }),
+  z.strictObject({ method: z.literal("runs.cancel"), id, runId: uuid }),
+  z.strictObject({ method: z.literal("runs.remove"), id, runId: uuid }),
+  z.strictObject({ method: z.literal("git.status"), id, ...projectTree }),
+  z.strictObject({
+    method: z.literal("git.diff"),
+    id,
+    ...projectTree,
+    path: z.string().min(1).max(4096),
+  }),
+  z.strictObject({ method: z.literal("worktrees.list"), id }),
+  z.strictObject({
+    method: z.literal("worktrees.remove"),
+    id,
+    worktreeId: uuid,
+    discard: z.boolean(),
+  }),
+  z.strictObject({ method: z.literal("agents.list"), id, rescan: z.boolean() }),
+  z.strictObject({ method: z.literal("settings.get"), id }),
+  z.strictObject({
+    method: z.literal("settings.set"),
+    id,
+    retention_days: z
+      .union([z.literal(7), z.literal(30), z.literal(90), z.null()])
+      .optional(),
+    parallel_runs: z.number().int().min(1).max(8).optional(),
+    time_limit_min: z.number().int().min(1).max(1440).optional(),
+    silence_limit_min: z.number().int().min(1).max(1440).optional(),
+  }),
+  z.strictObject({ method: z.literal("account.status"), id }),
   z.strictObject({
     method: z.literal("account.sign_in"),
-    id: z.string().min(1).max(200),
+    id,
     email: z.string().min(3).max(320),
     password: z.string().min(1).max(1024),
   }),
-  z.strictObject({
-    method: z.literal("account.google"),
-    id: z.string().min(1).max(200),
-  }),
-  z.strictObject({
-    method: z.literal("account.cancel"),
-    id: z.string().min(1).max(200),
-  }),
-  z.strictObject({
-    method: z.literal("account.sign_out"),
-    id: z.string().min(1).max(200),
-  }),
-  z.strictObject({
-    method: z.literal("shutdown"),
-    id: z.string().min(1).max(200),
-  }),
-]);
+  z.strictObject({ method: z.literal("account.google"), id }),
+  z.strictObject({ method: z.literal("account.cancel"), id }),
+  z.strictObject({ method: z.literal("account.sign_out"), id }),
+  z.strictObject({ method: z.literal("shutdown"), id }),
+] as const;
+export const RequestSchema = z.discriminatedUnion("method", methods);
 export type Request = z.infer<typeof RequestSchema>;

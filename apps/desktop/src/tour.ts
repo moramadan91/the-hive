@@ -119,10 +119,22 @@ async function type(selector: string, text: string) {
   await over(260);
 }
 
+/** Types into the terminal, which listens for input and not for a value. */
+async function keys(text: string) {
+  const el = await find(".xterm-helper-textarea");
+  await over(500);
+  for (const data of [...text, "\r"]) {
+    el.dispatchEvent(
+      new InputEvent("input", { data, inputType: "insertText", bubbles: true }),
+    );
+    await over(70);
+  }
+}
+
 async function add(name: string) {
   await click("#project-path");
   await type("#project-path", `/Users/sara/${name}`);
-  await click(".addp button");
+  await click(".inline-form .btn");
 }
 
 /** Pulls a circle of the map away and lets it spring back. */
@@ -156,12 +168,26 @@ async function tour() {
   await over(1300);
   await pull("mobile-app", 70, -60);
   await pull("docs-site", 40, 80);
-  step("Jump from search");
-  await click(".search-trigger");
-  await type(".palette input", "light");
-  await click(".palette [role=option]", "Use light theme");
-  await over(1100);
-  await click(".topbar .icon-button");
+  step("Run a command in its own copy");
+  await click("[data-nav]", "Task Queue");
+  await click(".task-form .field");
+  await type(".task-form .field", "npm test");
+  await click(".task-form .btn.primary");
+  await find(".rows button", "Done");
+  await over(1200);
+  step("See what changed, line by line");
+  await click(".btn", "View changes");
+  await click(".rows button", "src/App.tsx");
+  await over(2000);
+  step("Open a terminal in the project");
+  await click("[data-nav]", "Terminal");
+  await over(1500);
+  await click(".btn.primary", "New terminal");
+  await keys("git status");
+  await over(1800);
+  step("Find the agents you already have");
+  await click("[data-nav]", "Agent Manager");
+  await over(2800);
   step("Join your account");
   await click(".me");
   await click(".account-panel .btn", "Google");

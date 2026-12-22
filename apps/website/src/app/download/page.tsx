@@ -5,8 +5,9 @@ export default function Download() {
     <div className="page wide">
       <h1>Download The Hive</h1>
       <p>
-        Version {VERSION} is an early preview. You can add projects and see them
-        in the Command Center. It cannot connect AI agents yet.
+        Version {VERSION} is an early preview. You can add projects, run
+        commands in a separate copy, use a terminal and read your changes. It
+        cannot connect AI agents yet.
       </p>
       <div className="platforms">
         <section>

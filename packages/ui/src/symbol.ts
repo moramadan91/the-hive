@@ -13,18 +13,36 @@ export const SCALE = 2.4 / HEIGHT;
 export const PAD = 70;
 const BLUR_SIGMA = 0.035;
 
+/** One solid piece: a filled outline, or a round tube along a line. */
+export type Part = {
+  d: string;
+  blue?: boolean;
+  /** Half the width of the tube. Leave it out to fill the outline. */
+  tube?: number;
+  x?: number;
+  y?: number;
+  scale?: number;
+};
+export type Art = { width: number; height: number; parts: Part[] };
+
+export const symbol = (x = 0, y = 0, scale = 1): Part[] => [
+  ...PURPLE_PATHS.map((d) => ({ d, x, y, scale })),
+  { d: BLUE_PATH, blue: true, x, y, scale },
+];
+export const HIVE: Art = { width: WIDTH, height: HEIGHT, parts: symbol() };
+
 // Signed distance to the purple and blue parts, measured from the vector
 // outline itself so the 3D surface has no pixel steps.
-export function symbolField(cols: number, rows: number): Float32Array {
+export function symbolField(
+  cols: number,
+  rows: number,
+  art: Art = HIVE,
+): Float32Array {
   const svg = "http://www.w3.org/2000/svg";
   const ctx = document.createElement("canvas").getContext("2d")!;
   const field = new Float32Array(cols * rows * 2).fill(1e9);
-  const parts: [string, number][] = [
-    ...PURPLE_PATHS.map((d): [string, number] => [d, 0]),
-    [BLUE_PATH, 1],
-  ];
-  const worldWidth = (WIDTH + PAD * 2) * SCALE;
-  const worldHeight = (HEIGHT + PAD * 2) * SCALE;
+  const worldWidth = (art.width + PAD * 2) * SCALE;
+  const worldHeight = (art.height + PAD * 2) * SCALE;
   const sigma = Math.max(
     (BLUR_SIGMA * cols) / worldWidth,
     (BLUR_SIGMA * rows) / worldHeight,
@@ -36,7 +54,15 @@ export function symbolField(cols: number, rows: number): Float32Array {
   });
   const totalWeight = weights.reduce((sum, weight) => sum + weight, 0);
   const normalizedWeights = weights.map((weight) => weight / totalWeight);
-  for (const [d, channel] of parts) {
+  for (const {
+    d,
+    blue,
+    tube,
+    x: left = 0,
+    y: top = 0,
+    scale = 1,
+  } of art.parts) {
+    const channel = blue ? 1 : 0;
     const path = document.createElementNS(svg, "path");
     path.setAttribute("d", d);
     const n = 150;
@@ -45,16 +71,16 @@ export function symbolField(cols: number, rows: number): Float32Array {
     const ys = new Float32Array(n + 1);
     for (let i = 0; i <= n; i++) {
       const p = path.getPointAtLength((length * i) / n);
-      xs[i] = p.x;
-      ys[i] = p.y;
+      xs[i] = left + p.x * scale;
+      ys[i] = top + p.y * scale;
     }
     const shape = new Path2D(d);
     const raw = new Float32Array(cols * rows);
     const horizontal = new Float32Array(cols * rows);
     for (let r = 0; r < rows; r++)
       for (let c = 0; c < cols; c++) {
-        const x = ((c + 0.5) / cols) * (WIDTH + PAD * 2) - PAD;
-        const y = ((r + 0.5) / rows) * (HEIGHT + PAD * 2) - PAD;
+        const x = ((c + 0.5) / cols) * (art.width + PAD * 2) - PAD;
+        const y = ((r + 0.5) / rows) * (art.height + PAD * 2) - PAD;
         let best = 1e9;
         for (let i = 0; i < n; i++) {
           const ax = xs[i]!;
@@ -72,8 +98,11 @@ export function symbolField(cols: number, rows: number): Float32Array {
           const dy = y - ay - by * t;
           best = Math.min(best, dx * dx + dy * dy);
         }
-        const inside = ctx.isPointInPath(shape, x, y) ? -1 : 1;
-        raw[r * cols + c] = inside * Math.sqrt(best) * SCALE;
+        const away = Math.sqrt(best);
+        const inside = () =>
+          ctx.isPointInPath(shape, (x - left) / scale, (y - top) / scale);
+        raw[r * cols + c] =
+          (tube ? away - tube : inside() ? -away : away) * SCALE;
       }
     for (let r = 0; r < rows; r++)
       for (let c = 0; c < cols; c++) {

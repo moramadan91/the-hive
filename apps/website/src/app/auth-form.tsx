@@ -24,7 +24,7 @@ const captions: Record<JoinState, string> = {
 
 /** Your cell grows until it fills the screen, then opens on the next page. */
 async function enter(next: string, go: (path: string) => void) {
-  const cell = document.querySelector(".join-scene [data-you] circle");
+  const cell = document.querySelector(".join-scene [data-you]");
   if (!cell || matchMedia("(prefers-reduced-motion: reduce)").matches)
     return go(next);
   const box = cell.getBoundingClientRect();

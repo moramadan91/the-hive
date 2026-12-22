@@ -1,5 +1,5 @@
 import { fragment, vertex } from "./shader.ts";
-import { HEIGHT, PAD, SCALE, WIDTH, symbolField } from "./symbol.ts";
+import { type Art, HIVE, PAD, SCALE, symbolField } from "./symbol.ts";
 
 const names = [
   "uRes",
@@ -17,6 +17,7 @@ const names = [
   "uInside",
   "uDive",
   "uClear",
+  "uSweep",
   "uTextRect",
   "uTextOn",
   "uPointer",
@@ -26,6 +27,7 @@ const names = [
 /** Loads the glass program. Returns its uniforms, or null when it cannot run. */
 export function setup(
   gl: WebGL2RenderingContext,
+  art: Art = HIVE,
 ): Record<(typeof names)[number], WebGLUniformLocation | null> | null {
   const program = gl.createProgram();
   for (const [type, source] of [
@@ -55,6 +57,9 @@ export function setup(
   gl.enableVertexAttribArray(a);
   gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
 
+  // The hive symbol gets 96 by 128 cells; other art keeps the same density.
+  const cols = Math.round(((art.width + PAD * 2) * 96) / 436.6);
+  const rows = Math.round(((art.height + PAD * 2) * 128) / 586.1);
   gl.activeTexture(gl.TEXTURE0);
   gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
   for (const wrap of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T])
@@ -65,12 +70,12 @@ export function setup(
     gl.TEXTURE_2D,
     0,
     gl.RG16F,
-    96,
-    128,
+    cols,
+    rows,
     0,
     gl.RG,
     gl.FLOAT,
-    symbolField(96, 128),
+    symbolField(cols, rows, art),
   );
   gl.uniform1i(at("uSymbol"), 0);
   gl.activeTexture(gl.TEXTURE1);
@@ -91,10 +96,11 @@ export function setup(
     new Uint8Array([0, 0, 0, 0]),
   );
   gl.uniform1i(at("uText"), 1);
+  gl.uniform1f(at("uSweep"), -99);
   gl.uniform2f(
     at("uSymbolSize"),
-    (WIDTH + PAD * 2) * SCALE,
-    (HEIGHT + PAD * 2) * SCALE,
+    (art.width + PAD * 2) * SCALE,
+    (art.height + PAD * 2) * SCALE,
   );
   return Object.fromEntries(names.map((n) => [n, at(n)])) as Record<
     (typeof names)[number],

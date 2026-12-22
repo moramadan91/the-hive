@@ -8,8 +8,9 @@ use tauri::{Manager, menu::{Menu, MenuItem}, tray::{MouseButton, MouseButtonStat
 
 const PROTOCOL: u32 = 1;
 const MAX_FRAME: usize = 1024 * 1024;
+const RUNNER_METHODS: &[&str] = &["terminal.open", "terminal.list", "terminal.read", "terminal.write", "terminal.resize", "terminal.close", "runs.start", "runs.list", "runs.log", "runs.cancel", "runs.remove", "git.status", "git.diff", "worktrees.list", "worktrees.remove", "agents.list", "settings.get", "settings.set"];
 #[derive(Clone, Serialize)] struct Status { state: String, version: String, data_location: String }
-#[derive(Clone, Deserialize, Serialize)] struct Project { id: String, name: String, root_path: String, default_branch: String, remote_enabled: i64 }
+#[derive(Clone, Deserialize, Serialize)] struct Project { id: String, name: String, root_path: String, default_branch: String, remote_enabled: i64, #[serde(default)] git: bool }
 struct Runner { child: Option<Child>, stdin: Option<ChildStdin>, owned: bool, launching: bool, status: Status, restart_times: Vec<Instant> }
 type Shared = Arc<Mutex<Runner>>;
 static QUITTING: AtomicBool = AtomicBool::new(false);
@@ -19,6 +20,17 @@ static QUITTING: AtomicBool = AtomicBool::new(false);
 fn strip_verbatim_prefix(path: &str) -> &str { path.strip_prefix(r"\\?\").unwrap_or(path) }
 fn socket_path() -> PathBuf { data_dir().join("runner.sock") }
 fn hello(token: &str) -> Value { json!({"method":"hello","id":"the-hive-shell-hello","token":token,"hello":{"surface":"desktop","app_version":env!("CARGO_PKG_VERSION"),"min_protocol":PROTOCOL,"max_protocol":PROTOCOL}}) }
+fn authenticate(stream: &mut transport::Conn, reader: &mut BufReader<transport::Conn>) -> Result<(), String> {
+    let token = fs::read_to_string(data_dir().join("runner.token")).map_err(|e| format!("Cannot read runner token: {e}"))?;
+    let reply = exchange(stream, reader, "the-hive-shell-hello", &hello(token.trim()))?;
+    if reply.is_null() { return Err("Runner hello returned no result".into()); }
+    Ok(())
+}
+fn request_message(method: &str, id: String, fields: &Value) -> Value {
+    let mut req = json!({"method":method,"id":id});
+    if let (Some(dst), Some(src)) = (req.as_object_mut(), fields.as_object()) { for (k,v) in src { if k != "method" && k != "id" { dst.insert(k.clone(),v.clone()); } } }
+    req
+}
 fn read_frame(reader: &mut impl BufRead) -> Result<String, String> {
     let mut bytes = Vec::new();
     loop { let available = reader.fill_buf().map_err(|e| e.to_string())?; if available.is_empty() { return Err("Runner closed the connection".into()); }
@@ -40,14 +52,33 @@ fn exchange(stream: &mut impl Write, reader: &mut impl BufRead, id: &str, msg: &
 }
 fn request_inner(method: &str, fields: Value) -> Result<Value, String> {
     let mut stream: transport::Conn = transport::connect()?;
-    let token = fs::read_to_string(data_dir().join("runner.token")).map_err(|e| format!("Cannot read runner token: {e}"))?;
     let mut reader = BufReader::new(stream.try_clone().map_err(|e| e.to_string())?);
-    let reply = exchange(&mut stream, &mut reader, "the-hive-shell-hello", &hello(token.trim()))?;
-    if reply.is_null() { return Err("Runner hello returned no result".into()); }
-    let id = format!("the-hive-{method}"); let mut req = json!({"method":method,"id":id});
-    if let (Some(dst), Some(src)) = (req.as_object_mut(), fields.as_object()) { for (k,v) in src { dst.insert(k.clone(),v.clone()); } }
+    authenticate(&mut stream, &mut reader)?;
+    let id = format!("the-hive-{method}"); let req = request_message(method, id.clone(), &fields);
     exchange(&mut stream, &mut reader, &id, &req)
 }
+fn runner_request_inner(method: &str, fields: Value) -> Result<Value, Value> {
+    if !RUNNER_METHODS.contains(&method) { return Err(json!({"code":"METHOD_NOT_ALLOWED","message":"This runner method is not available to the desktop."})); }
+    let mut stream: transport::Conn = transport::connect_timeout(Duration::from_secs(30)).map_err(|e|json!({"code":"RUNNER_UNAVAILABLE","message":e}))?;
+    let mut reader=BufReader::new(stream.try_clone().map_err(|e|json!({"code":"RUNNER_UNAVAILABLE","message":e.to_string()}))?);
+    authenticate(&mut stream,&mut reader).map_err(|e|json!({"code":"RUNNER_ERROR","message":e}))?;
+    static NEXT: std::sync::atomic::AtomicU64=std::sync::atomic::AtomicU64::new(1);
+    let id=format!("the-hive-{}-{}",std::process::id(),NEXT.fetch_add(1,Ordering::Relaxed));
+    let req=request_message(method,id.clone(),&fields);
+    writeln!(stream,"{req}").map_err(|e|json!({"code":"RUNNER_UNAVAILABLE","message":e.to_string()}))?;
+    let line=read_frame(&mut reader).map_err(|e|json!({"code":"RUNNER_UNAVAILABLE","message":e}))?;
+    let v:Value=serde_json::from_str(&line).map_err(|_|json!({"code":"INVALID_REPLY","message":"Invalid response from the Hive runner."}))?;
+    if v.get("id").and_then(Value::as_str)!=Some(&id){return Err(json!({"code":"INVALID_REPLY","message":"Runner response id did not match request."}));}
+    if let Some(e)=v.get("error"){return Err(json!({"code":e.get("code").and_then(Value::as_str).unwrap_or("RUNNER_ERROR"),"message":e.get("message").and_then(Value::as_str).unwrap_or("Runner request failed")}));}
+    v.get("result").cloned().ok_or_else(||json!({"code":"INVALID_REPLY","message":"Runner response has no result."}))
+}
+#[tauri::command]
+async fn runner_request(method:String,fields:Value)->Result<Value,Value>{ tauri::async_runtime::spawn_blocking(move||{
+    #[cfg(windows)] { let (tx,rx)=std::sync::mpsc::channel(); thread::spawn(move||{let _=tx.send(runner_request_inner(&method,fields));}); return rx.recv_timeout(Duration::from_secs(30)).unwrap_or_else(|_|Err(json!({"code":"RUNNER_TIMEOUT","message":"The Hive runner did not answer within 30 seconds."}))); }
+    #[cfg(not(windows))] { runner_request_inner(&method,fields) }
+}).await.map_err(|e|json!({"code":"RUNNER_UNAVAILABLE","message":e.to_string()}))? }
+#[tauri::command]
+async fn pick_folder(app:tauri::AppHandle)->Option<String>{use tauri_plugin_dialog::DialogExt;app.dialog().file().blocking_pick_folder().map(|p|p.to_string())}
 #[cfg(unix)] fn request(method: &str, fields: Value) -> Result<Value, String> { request_inner(method, fields) }
 #[cfg(windows)] fn request(method: &str, fields: Value) -> Result<Value, String> {
     let method = method.to_string();
@@ -93,7 +124,7 @@ fn launch(state: Shared, app: tauri::AppHandle, retry_failures: bool) {
         }
     });
 }
-pub(crate) fn stop_once<R: tauri::Runtime>(app: &tauri::AppHandle<R>) { if QUITTING.swap(true, Ordering::SeqCst) { return; } if let Some(state) = app.try_state::<Shared>() { let mut owned = None; if let Ok(mut r) = state.lock() { if r.owned { owned = r.child.take(); r.stdin.take(); r.owned = false; } } if owned.is_some() { let _ = request("shutdown", json!({})); if let Some(mut child) = owned { let until = Instant::now() + Duration::from_secs(3); while Instant::now() < until { if child.try_wait().ok().flatten().is_some() { return; } thread::sleep(Duration::from_millis(50)); } let _ = child.kill(); let _ = child.wait(); } } } }
+pub(crate) fn stop_once<R: tauri::Runtime>(app: &tauri::AppHandle<R>) { if QUITTING.swap(true, Ordering::SeqCst) { return; } if let Some(state) = app.try_state::<Shared>() { let mut owned = None; if let Ok(mut r) = state.lock() { if r.owned { owned = r.child.take(); r.stdin.take(); r.owned = false; } } if owned.is_some() { let _ = request("shutdown", json!({})); if let Some(mut child) = owned { let until = Instant::now() + Duration::from_secs(8); while Instant::now() < until { if child.try_wait().ok().flatten().is_some() { return; } thread::sleep(Duration::from_millis(50)); } let _ = child.kill(); let _ = child.wait(); } } } }
 #[cfg(windows)]
 pub(crate) fn resume_runner_after_update_failure(app: &tauri::AppHandle) { QUITTING.store(false, Ordering::SeqCst); if let Some(state) = app.try_state::<Shared>() { publish_status(&state, "starting", "—"); launch(state.inner().clone(), app.clone(), true); } }
 #[tauri::command] fn runner_status(state: tauri::State<Shared>) -> Status { let mut r = state.lock().unwrap(); if !r.owned && r.status.state == "running" && !transport::reachable() { r.status.state = "stopped".into(); r.status.version = "—".into(); } r.status.clone() }
@@ -123,6 +154,6 @@ fn main() {
   });
   let open = MenuItem::with_id(app,"open","Open",true,None::<&str>)?; let quit = MenuItem::with_id(app,"quit","Quit",true,None::<&str>)?; let menu = Menu::with_items(app,&[&open,&quit])?;
   TrayIconBuilder::new().menu(&menu).on_menu_event(|app,event| match event.id().as_ref() { "open" => show(app), "quit" => { stop_once(app); app.exit(0); }, _ => {} }).on_tray_icon_event(|tray,event| if let TrayIconEvent::Click{button:MouseButton::Left,button_state:MouseButtonState::Up,..}=event { show(tray.app_handle()); }).build(app)?; Ok(())
- }).on_window_event(|window,event| if window.label()=="main" { if let tauri::WindowEvent::CloseRequested{api,..}=event { api.prevent_close(); let _ = window.hide(); } }).invoke_handler(tauri::generate_handler![runner_status,projects_list,projects_add,projects_remove,account_status,account_sign_in,account_google,account_cancel,account_sign_out,open_site,splash_show,splash_reveal,splash_done,updater::update_status,updater::update_check,updater::update_install,updater::update_set_auto]).build(tauri::generate_context!()).expect("The Hive desktop failed").run(|app,event| match event { tauri::RunEvent::Exit => { updater::install_on_exit(app); stop_once(app); }, #[cfg(target_os="macos")] tauri::RunEvent::Reopen { .. } => show(app), _ => {} });
+ }).on_window_event(|window,event| if window.label()=="main" { if let tauri::WindowEvent::CloseRequested{api,..}=event { api.prevent_close(); let _ = window.hide(); } }).invoke_handler(tauri::generate_handler![runner_status,projects_list,projects_add,projects_remove,runner_request,pick_folder,account_status,account_sign_in,account_google,account_cancel,account_sign_out,open_site,splash_show,splash_reveal,splash_done,updater::update_status,updater::update_check,updater::update_install,updater::update_set_auto]).build(tauri::generate_context!()).expect("The Hive desktop failed").run(|app,event| match event { tauri::RunEvent::Exit => { updater::install_on_exit(app); stop_once(app); }, #[cfg(target_os="macos")] tauri::RunEvent::Reopen { .. } => show(app), _ => {} });
 }
-#[cfg(test)] mod tests { use super::*; #[test] fn verbatim_prefix_is_removed() { assert_eq!(strip_verbatim_prefix(r"\\?\C:\Users\The Hive"), r"C:\Users\The Hive"); assert_eq!(strip_verbatim_prefix("/tmp/hive"), "/tmp/hive"); } #[test] fn hello_has_exact_strict_contract_keys() { let h = hello("secret"); assert_eq!(h.as_object().unwrap().keys().map(String::as_str).collect::<Vec<_>>(), vec!["hello","id","method","token"]); assert_eq!(h["hello"].as_object().unwrap().keys().map(String::as_str).collect::<Vec<_>>(), vec!["app_version","max_protocol","min_protocol","surface"]); assert_eq!(h["hello"]["surface"],"desktop"); } #[test] fn reply_requires_matching_id_and_result() { assert!(checked_reply(r#"{"id":"x","result":{}}"#, "x").is_ok()); assert!(checked_reply(r#"{"id":"y","result":{}}"#, "x").is_err()); assert!(checked_reply(r#"{"id":"x","error":{}}"#, "x").is_err()); } #[test] fn restart_limit_is_three_in_sixty_seconds() { let now=Instant::now(); let mut t=Vec::new(); assert!(restart_allowed(&mut t,now)); assert!(restart_allowed(&mut t,now+Duration::from_secs(1))); assert!(restart_allowed(&mut t,now+Duration::from_secs(2))); assert!(!restart_allowed(&mut t,now+Duration::from_secs(3))); assert!(restart_allowed(&mut t,now+Duration::from_secs(62))); } #[test] fn frame_reader_is_bounded() { let mut r=BufReader::new(&b"{}\n"[..]); assert_eq!(read_frame(&mut r).unwrap(),"{}\n"); let b=vec![b'x';MAX_FRAME+1]; assert!(read_frame(&mut BufReader::new(b.as_slice())).is_err()); } }
+#[cfg(test)] mod tests { use super::*; #[test] fn verbatim_prefix_is_removed() { assert_eq!(strip_verbatim_prefix(r"\\?\C:\Users\The Hive"), r"C:\Users\The Hive"); assert_eq!(strip_verbatim_prefix("/tmp/hive"), "/tmp/hive"); } #[test] fn hello_has_exact_strict_contract_keys() { let h = hello("secret"); assert_eq!(h.as_object().unwrap().keys().map(String::as_str).collect::<Vec<_>>(), vec!["hello","id","method","token"]); assert_eq!(h["hello"].as_object().unwrap().keys().map(String::as_str).collect::<Vec<_>>(), vec!["app_version","max_protocol","min_protocol","surface"]); assert_eq!(h["hello"]["surface"],"desktop"); } #[test] fn reply_requires_matching_id_and_result() { assert!(checked_reply(r#"{"id":"x","result":{}}"#, "x").is_ok()); assert!(checked_reply(r#"{"id":"y","result":{}}"#, "x").is_err()); assert!(checked_reply(r#"{"id":"x","error":{}}"#, "x").is_err()); } #[test] fn restart_limit_is_three_in_sixty_seconds() { let now=Instant::now(); let mut t=Vec::new(); assert!(restart_allowed(&mut t,now)); assert!(restart_allowed(&mut t,now+Duration::from_secs(1))); assert!(restart_allowed(&mut t,now+Duration::from_secs(2))); assert!(!restart_allowed(&mut t,now+Duration::from_secs(3))); assert!(restart_allowed(&mut t,now+Duration::from_secs(62))); } #[test] fn frame_reader_is_bounded() { let mut r=BufReader::new(&b"{}\n"[..]); assert_eq!(read_frame(&mut r).unwrap(),"{}\n"); let b=vec![b'x';MAX_FRAME+1]; assert!(read_frame(&mut BufReader::new(b.as_slice())).is_err()); } #[test] fn runner_allow_list_is_explicit(){assert!(RUNNER_METHODS.contains(&"terminal.read"));assert!(RUNNER_METHODS.contains(&"settings.set"));assert!(!RUNNER_METHODS.contains(&"projects.add"));assert!(!RUNNER_METHODS.contains(&"terminal.open_url"));} #[test] fn caller_cannot_override_method_or_id(){let req=request_message("terminal.read","unique".into(),&json!({"method":"projects.remove","id":"fixed","terminalId":"t"}));assert_eq!(req["method"],"terminal.read");assert_eq!(req["id"],"unique");assert_eq!(req["terminalId"],"t");} }

@@ -1,5 +1,5 @@
 const REPO = "https://github.com/moramadan91/the-hive";
-export const VERSION = "0.0.3";
+export const VERSION = "0.0.4";
 const files = `${REPO}/releases/download/v${VERSION}`;
 
 export const downloads = {

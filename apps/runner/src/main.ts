@@ -16,6 +16,21 @@ import { openDatabase } from "@the-hive/database";
 import { PROTOCOL_VERSION } from "@the-hive/api-contracts";
 import { RequestSchema, type Request } from "./protocol.ts";
 import { createAccount, keychainStore } from "./account.ts";
+import {
+  buildPath,
+  findExecutable,
+  listAgents,
+  type AgentInfo,
+} from "./agents.ts";
+import { Terminals } from "./terminals.ts";
+import { Runs } from "./runs.ts";
+import { gitFor, gitView, removeWorktree } from "./workspaces.ts";
+import { getSettings, setSettings } from "./settings.ts";
+import { buildEnv } from "@the-hive/terminal";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import type { Git } from "./common.ts";
+import { fail } from "./common.ts";
 
 const VERSION = "0.0.0";
 const MAX_FRAME = 1024 * 1024;
@@ -116,6 +131,52 @@ const account = createAccount({
   platform: process.platform === "win32" ? "windows" : "macos",
 });
 const started = Date.now();
+const userPath = buildPath();
+const terminals = new Terminals();
+const agentCache: { value: AgentInfo[] | null } = { value: null };
+const buildEnvironment = async () => buildEnv(process.env, await userPath);
+let gitCache: { path: string; promise: Promise<Git | null> } | undefined;
+const getGit = async (): Promise<Git | null> => {
+  const path = await userPath;
+  if (gitCache?.path === path) return gitCache.promise;
+  const promise = (async () => {
+    const executable = findExecutable(
+      process.platform === "win32" ? "git.exe" : "git",
+      path,
+      (
+        db.prepare("SELECT root_path FROM projects").all() as Array<{
+          root_path: string;
+        }>
+      ).map((x) => x.root_path),
+      (
+        db.prepare("SELECT path FROM worktrees").all() as Array<{
+          path: string;
+        }>
+      ).map((x) => x.path),
+    );
+    if (!executable) return null;
+    if (process.platform === "darwin" && executable === "/usr/bin/git") {
+      try {
+        await promisify(execFile)("/usr/bin/xcode-select", ["-p"]);
+      } catch {
+        return null;
+      }
+    }
+    return gitFor(executable, await buildEnvironment());
+  })();
+  gitCache = { path, promise };
+  return promise;
+};
+const runs = new Runs({
+  db,
+  dataDir,
+  worktreeRoot: join(
+    option("--data-dir") ? dataDir : homedir(),
+    option("--data-dir") ? "worktrees" : ".the-hive/worktrees",
+  ),
+  env: buildEnvironment,
+  git: getGit,
+});
 let server: Server;
 let shuttingDown = false;
 let ready = false;
@@ -124,6 +185,7 @@ let active = 0;
 let finalizeWhenIdle: (() => void) | undefined;
 let finished = false;
 let ownsSocket = false;
+let shutdownPromise: Promise<void> | undefined;
 
 function finish(): void {
   if (finished) return;
@@ -142,22 +204,38 @@ function finish(): void {
   startupLock.close();
   process.exit(0);
 }
-function shutdown(): void {
-  if (shuttingDown) return;
+async function shutdown(): Promise<void> {
+  if (shutdownPromise) return shutdownPromise;
   shuttingDown = true;
-  account.close();
-  server.close(() => finish());
-  for (const socket of sockets) socket.end();
-  setTimeout(() => {
-    for (const socket of sockets) socket.destroy();
-  }, 1000);
+  shutdownPromise = (async () => {
+    await Promise.race([
+      Promise.allSettled([runs.shutdown(), terminals.closeAll()]),
+      new Promise<void>((resolveTurn) => setTimeout(resolveTurn, 6400)),
+    ]);
+    account.close();
+    server.close(() => finish());
+    for (const socket of sockets) socket.end();
+    setTimeout(() => {
+      for (const socket of sockets) socket.destroy();
+    }, 1000);
+  })();
+  return shutdownPromise;
 }
 if (args.includes("--parent-stdin")) {
   process.stdin.resume();
   process.stdin.once("end", shutdown);
 }
 function send(socket: Socket, value: unknown): void {
-  if (!socket.destroyed) socket.write(`${JSON.stringify(value)}\n`);
+  if (socket.destroyed) return;
+  let frame = `${JSON.stringify(value)}\n`;
+  if (Buffer.byteLength(frame) > MAX_FRAME) {
+    const id =
+      typeof value === "object" && value !== null && "id" in value
+        ? value.id
+        : null;
+    frame = `${JSON.stringify({ id, error: errorMessage("REPLY_TOO_LARGE", "Reply exceeds the 1 MiB frame limit") })}\n`;
+  }
+  socket.write(frame);
 }
 function errorMessage(
   code: string,
@@ -165,7 +243,7 @@ function errorMessage(
 ): { code: string; message: string } {
   return { code, message };
 }
-function handle(socket: Socket, request: Request): unknown {
+async function handle(socket: Socket, request: Request): Promise<unknown> {
   if (request.method === "hello")
     return { version: VERSION, pid: process.pid, protocol: PROTOCOL_VERSION };
   if (request.method === "ping") return { pong: true };
@@ -177,11 +255,32 @@ function handle(socket: Socket, request: Request): unknown {
       protocol: PROTOCOL_VERSION,
     };
   if (request.method === "projects.list")
-    return db
-      .prepare(
-        "SELECT id,name,root_path,default_branch,remote_enabled FROM projects ORDER BY name",
-      )
-      .all();
+    return Promise.all(
+      (
+        db
+          .prepare(
+            "SELECT id,name,root_path,default_branch,remote_enabled FROM projects ORDER BY name",
+          )
+          .all() as Array<{
+          id: string;
+          name: string;
+          root_path: string;
+          default_branch: string;
+          remote_enabled: number;
+        }>
+      ).map(async (p) => ({
+        ...p,
+        git: await (async () => {
+          const g = await getGit();
+          if (!g) return false;
+          try {
+            return !!(await g.root(p.root_path));
+          } catch {
+            return false;
+          }
+        })(),
+      })),
+    );
   if (request.method === "projects.add") {
     if (!isAbsolute(request.path))
       throw Object.assign(new Error("Project path must be absolute"), {
@@ -234,25 +333,170 @@ function handle(socket: Socket, request: Request): unknown {
     const name = path.slice(
       path.lastIndexOf(process.platform === "win32" ? "\\" : "/") + 1,
     );
-    db.prepare("INSERT INTO projects(id,name,root_path) VALUES(?,?,?)").run(
-      id,
-      name,
-      path,
-    );
+    const git = await getGit();
+    const repo = git ? await git.root(path) : null;
+    const branch = repo && git ? await git.branch(path) : null;
+    db.prepare(
+      "INSERT INTO projects(id,name,root_path,default_branch) VALUES(?,?,?,?)",
+    ).run(id, name, path, branch ?? "main");
     return {
       id,
       name,
       root_path: path,
-      default_branch: "main",
+      default_branch: branch ?? "main",
       remote_enabled: 0,
     };
   }
-  if (request.method === "projects.remove")
+  if (request.method === "projects.remove") {
+    if (runs.hasActive({ projectId: request.projectId }))
+      throw Object.assign(new Error("A run is active for this project"), {
+        code: "PROJECT_IN_USE",
+      });
+    if (terminals.hasProject(request.projectId))
+      throw Object.assign(new Error("A terminal is open for this project"), {
+        code: "PROJECT_IN_USE",
+      });
+    if (
+      db
+        .prepare("SELECT 1 FROM worktrees WHERE project_id=?")
+        .get(request.projectId)
+    )
+      throw Object.assign(
+        new Error("A copy still exists; delete it in Git and Diff first"),
+        { code: "PROJECT_IN_USE" },
+      );
+    runs.removeProject(request.projectId);
     return {
       removed:
         db.prepare("DELETE FROM projects WHERE id=?").run(request.projectId)
           .changes === 1,
     };
+  }
+  if (request.method === "terminal.list") return terminals.list();
+  if (request.method === "terminal.open") {
+    const p = db
+      .prepare("SELECT root_path FROM projects WHERE id=?")
+      .get(request.projectId) as { root_path: string } | undefined;
+    if (!p)
+      throw Object.assign(new Error("Project not found"), {
+        code: "NOT_FOUND",
+      });
+    let cwd = p.root_path;
+    if (request.worktreeId) {
+      const w = db
+        .prepare("SELECT path,project_id FROM worktrees WHERE id=?")
+        .get(request.worktreeId) as
+        { path: string; project_id: string } | undefined;
+      if (!w || w.project_id !== request.projectId)
+        throw Object.assign(new Error("Worktree not found"), {
+          code: "NOT_FOUND",
+        });
+      cwd = w.path;
+    }
+    return terminals.open(
+      request.projectId,
+      request.worktreeId,
+      cwd,
+      await buildEnvironment(),
+      request.cols,
+      request.rows,
+      (
+        db
+          .prepare("SELECT name FROM projects WHERE id=?")
+          .get(request.projectId) as { name: string }
+      ).name,
+    );
+  }
+  if (request.method === "terminal.read")
+    return terminals
+      .get(request.terminalId)
+      .read(request.after, request.waitMs);
+  if (request.method === "terminal.write") {
+    terminals.get(request.terminalId).write(request.data);
+    return { ok: true };
+  }
+  if (request.method === "terminal.resize") {
+    terminals.get(request.terminalId).resize(request.cols, request.rows);
+    return { ok: true };
+  }
+  if (request.method === "terminal.close")
+    return terminals.close(request.terminalId);
+  if (request.method === "runs.start")
+    return runs.start(request.projectId, request.command, request.isolated);
+  if (request.method === "runs.list") return runs.list();
+  if (request.method === "runs.log")
+    return runs.log(request.runId, request.after);
+  if (request.method === "runs.cancel") return runs.cancel(request.runId);
+  if (request.method === "runs.remove") return runs.remove(request.runId);
+  if (request.method === "settings.get") return getSettings(db);
+  if (request.method === "settings.set") {
+    const settings = setSettings(
+      db,
+      Object.fromEntries(
+        Object.entries({
+          retention_days: request.retention_days,
+          parallel_runs: request.parallel_runs,
+          time_limit_min: request.time_limit_min,
+          silence_limit_min: request.silence_limit_min,
+        }).filter(([, v]) => v !== undefined),
+      ) as Partial<typeof import("./settings.ts").DEFAULT_SETTINGS>,
+    );
+    runs.settingsChanged();
+    return settings;
+  }
+  if (request.method === "agents.list")
+    return listAgents(
+      await userPath,
+      process.env,
+      (
+        db.prepare("SELECT root_path FROM projects").all() as Array<{
+          root_path: string;
+        }>
+      ).map((x) => x.root_path),
+      (
+        db.prepare("SELECT path FROM worktrees").all() as Array<{
+          path: string;
+        }>
+      ).map((x) => x.path),
+      request.rescan,
+      agentCache,
+    );
+  if (request.method === "git.status" || request.method === "git.diff") {
+    const git = await getGit();
+    if (!git)
+      throw Object.assign(new Error("Git was not found"), {
+        code: "GIT_NOT_FOUND",
+      });
+    return gitView(
+      db,
+      git,
+      request.projectId,
+      request.worktreeId,
+      request.method === "git.status" ? "status" : "diff",
+      request.method === "git.diff" ? request.path : undefined,
+    );
+  }
+  if (request.method === "worktrees.list")
+    return db
+      .prepare(
+        "SELECT id,project_id,run_id,path,branch,base_commit,created_at FROM worktrees ORDER BY created_at DESC",
+      )
+      .all();
+  if (request.method === "worktrees.remove") {
+    const git = await getGit();
+    if (!git)
+      throw Object.assign(new Error("Git was not found"), {
+        code: "GIT_NOT_FOUND",
+      });
+    return removeWorktree(
+      db,
+      git,
+      request.worktreeId,
+      request.discard,
+      (id) => runs.hasActive({ worktreeId: id }),
+      (id) => terminals.hasWorktree(id),
+    );
+  }
   if (request.method === "account.status") return account.status();
   if (request.method === "account.sign_in")
     return account.signIn(request.email, request.password);
@@ -260,7 +504,9 @@ function handle(socket: Socket, request: Request): unknown {
   if (request.method === "account.cancel") return account.cancel();
   if (request.method === "account.sign_out") return account.signOut();
   if (request.method === "shutdown") {
-    queueMicrotask(shutdown);
+    queueMicrotask(() => {
+      void shutdown();
+    });
     return { shuttingDown: true };
   }
   return {};
@@ -275,6 +521,7 @@ function serve(socket: Socket): void {
   let pendingBytes = 0;
   let ended = false;
   let authenticated = false;
+  let chain = Promise.resolve();
   let timedOut = false;
   const timeout = setTimeout(() => {
     timedOut = true;
@@ -284,6 +531,14 @@ function serve(socket: Socket): void {
     clearTimeout(timeout);
     sockets.delete(socket);
   });
+  /** Ends the connection, after the replies that are still on their way. */
+  const refuse = (id: string | null, code: string, message: string) => {
+    ended = true;
+    chain = chain.then(() => {
+      send(socket, { id, error: errorMessage(code, message) });
+      socket.end();
+    });
+  };
   // Returns false when the connection is finished.
   function processLine(lineBuf: Buffer): boolean {
     const line = lineBuf.toString("utf8");
@@ -291,12 +546,7 @@ function serve(socket: Socket): void {
     try {
       raw = JSON.parse(line);
     } catch {
-      send(socket, {
-        id: null,
-        error: errorMessage("INVALID_JSON", "Malformed JSON frame"),
-      });
-      ended = true;
-      socket.end();
+      refuse(null, "INVALID_JSON", "Malformed JSON frame");
       return false;
     }
     const parsed = RequestSchema.safeParse(raw);
@@ -309,15 +559,7 @@ function serve(socket: Socket): void {
         typeof candidate === "string" && candidate.length <= 200
           ? candidate
           : null;
-      send(socket, {
-        id,
-        error: errorMessage(
-          "INVALID_REQUEST",
-          "Request does not match the protocol",
-        ),
-      });
-      ended = true;
-      socket.end();
+      refuse(id, "INVALID_REQUEST", "Request does not match the protocol");
       return false;
     }
     const request = parsed.data;
@@ -338,7 +580,14 @@ function serve(socket: Socket): void {
       }
       authenticated = true;
       clearTimeout(timeout);
-      send(socket, { id: request.id, result: handle(socket, request) });
+      chain = chain
+        .then(async () =>
+          send(socket, {
+            id: request.id,
+            result: await handle(socket, request),
+          }),
+        )
+        .catch(() => {});
       return true;
     }
     if (request.method === "hello") {
@@ -351,6 +600,13 @@ function serve(socket: Socket): void {
       });
       return true;
     }
+    if (shuttingDown && request.method !== "shutdown") {
+      send(socket, {
+        id: request.id,
+        error: errorMessage("SHUTTING_DOWN", "Runner is shutting down"),
+      });
+      return true;
+    }
     active++;
     const finished = () => {
       active--;
@@ -358,30 +614,49 @@ function serve(socket: Socket): void {
     };
     const failed = (error: unknown) => {
       const e = error as Error & { code?: string };
-      const known = e.code === "INVALID_PATH" || e.code === "DUPLICATE_PROJECT";
-      send(socket, {
+      const known = [
+        "INVALID_PATH",
+        "DUPLICATE_PROJECT",
+        "NOT_FOUND",
+        "NOT_GIT",
+        "LIMIT_REACHED",
+        "PROJECT_IN_USE",
+        "WORKTREE_HAS_WORK",
+        "WORKTREE_IN_USE",
+        "GIT_FAILED",
+        "GIT_TIMEOUT",
+        "GIT_NOT_FOUND",
+        "SHUTTING_DOWN",
+        "RUN_ACTIVE",
+        "RUN_HAS_COPY",
+        "TERMINAL_FAILED",
+        "REPLY_TOO_LARGE",
+      ].includes(e.code ?? "");
+      const response = {
         id: request.id,
         error: errorMessage(
           known ? e.code! : "REQUEST_FAILED",
           known ? e.message : "Request could not be completed",
         ),
-      });
+      };
+      send(socket, response);
     };
-    // Answer at once when possible: a shutdown closes the socket right after.
-    try {
-      const result = handle(socket, request);
-      if (result instanceof Promise) {
-        void result
-          .then((value) => send(socket, { id: request.id, result: value }))
-          .catch(failed)
-          .finally(finished);
-        return true;
-      }
-      send(socket, { id: request.id, result });
-    } catch (error) {
-      failed(error);
-    }
-    finished();
+    chain = chain
+      .then(async () => {
+        try {
+          if (shuttingDown && request.method !== "shutdown")
+            throw fail("SHUTTING_DOWN", "Runner is shutting down");
+          send(socket, {
+            id: request.id,
+            result: await handle(socket, request),
+          });
+        } catch (error) {
+          failed(error);
+        } finally {
+          finished();
+        }
+      })
+      .catch(() => {});
     return true;
   }
   socket.on("data", (chunk: Buffer) => {
@@ -457,6 +732,7 @@ function listen(): void {
       if (process.platform !== "win32") chmodSync(tokenPath, 0o600);
       ready = true;
       console.log("ready");
+      void runs.recover().catch(() => console.error("Run recovery failed"));
     } catch {
       console.error("Unable to write runner token");
       server.close(() => {
