@@ -41,7 +41,8 @@ export function createHive(
 
   let width = 0;
   let height = 0;
-  let quality = Math.min(devicePixelRatio, 1.5);
+  const qualityFloor = Math.min(0.75 * devicePixelRatio, 1);
+  let quality = Math.min(devicePixelRatio, 2);
   let unit = 1;
   // The headline the glass bends right now, and where it sits in the page.
   let drawn: HTMLElement | null = null;
@@ -151,8 +152,8 @@ export function createHive(
 
       // Drop resolution when the machine cannot keep up.
       slow = dt > 0.024 ? slow + 1 : Math.max(0, slow - 0.5);
-      if (slow > 30 && quality > 0.5) {
-        quality = Math.max(0.5, quality * 0.8);
+      if (slow > 30 && quality > qualityFloor) {
+        quality = Math.max(qualityFloor, quality * 0.8);
         slow = 0;
         resize();
       }

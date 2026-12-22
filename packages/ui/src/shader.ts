@@ -51,10 +51,29 @@ float capsule(vec3 p, vec3 a, vec3 b, out float h) {
 }
 mat2 rot(float a) { float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }
 
+bool smoothSymbol = false;
+vec2 symbolSample(vec2 uv) {
+  if (!smoothSymbol) return texture(uSymbol, uv).xy;
+  vec2 size = vec2(textureSize(uSymbol, 0));
+  vec2 p = uv * size - 0.5;
+  vec2 base = floor(p);
+  vec2 f = p - base;
+  vec2 f2 = f * f, f3 = f2 * f;
+  vec4 wx = vec4(pow(1.0 - f.x, 3.0) / 6.0, (3.0 * f3.x - 6.0 * f2.x + 4.0) / 6.0, (-3.0 * f3.x + 3.0 * f2.x + 3.0 * f.x + 1.0) / 6.0, f3.x / 6.0);
+  vec4 wy = vec4(pow(1.0 - f.y, 3.0) / 6.0, (3.0 * f3.y - 6.0 * f2.y + 4.0) / 6.0, (-3.0 * f3.y + 3.0 * f2.y + 3.0 * f.y + 1.0) / 6.0, f3.y / 6.0);
+  float gx0 = wx.x + wx.y, gx1 = wx.z + wx.w;
+  float gy0 = wy.x + wy.y, gy1 = wy.z + wy.w;
+  float x0 = (base.x - 1.0 + wx.y / gx0 + 0.5) / size.x;
+  float x1 = (base.x + 1.0 + wx.w / gx1 + 0.5) / size.x;
+  float y0 = (base.y - 1.0 + wy.y / gy0 + 0.5) / size.y;
+  float y1 = (base.y + 1.0 + wy.w / gy1 + 0.5) / size.y;
+  return texture(uSymbol, vec2(x0, y0)).xy * gx0 * gy0 + texture(uSymbol, vec2(x1, y0)).xy * gx1 * gy0 + texture(uSymbol, vec2(x0, y1)).xy * gx0 * gy1 + texture(uSymbol, vec2(x1, y1)).xy * gx1 * gy1;
+}
+
 vec2 extrude(vec3 p) {
   vec2 half2 = uSymbolSize * 0.5;
   vec2 q = clamp(p.xy, -half2, half2);
-  vec2 d = texture(uSymbol, vec2(q.x, -q.y) / uSymbolSize + 0.5).xy + length(p.xy - q);
+  vec2 d = symbolSample(vec2(q.x, -q.y) / uSymbolSize + 0.5) + length(p.xy - q);
   const float r = 0.168;
   vec2 a = vec2(d.x + r, abs(p.z) - 0.02);
   vec2 b = vec2(d.y + r, abs(p.z) - 0.02);
@@ -152,7 +171,8 @@ vec3 glass(vec3 n, vec3 rd, float tint, vec2 px, float thick) {
   vec3 body = base * mix(0.95, 0.42, face) * (0.45 + 0.65 * wrap);
   // Light that crossed the glass pools on the side away from the lamp.
   body += (base * 0.9 + 0.12) * pow(clamp(dot(n, normalize(vec3(0.5, -0.7, 0.35))), 0.0, 1.0), 2.5) * 0.85;
-  vec3 c = mix(body, body * 0.55 + seen * (0.55 + 0.6 * base), 0.62 * g.a * thick);
+  // Only what is brighter than the glass shows through, or dim dots look like dirt.
+  vec3 c = mix(body, max(body, body * 0.55 + seen * (0.55 + 0.6 * base)), 0.62 * g.a * thick);
   c += studio(reflect(rd, n)) * (0.10 + 0.85 * rim);
   c += mix(vec3(0.75, 0.6, 1.0), vec3(0.6, 0.9, 1.0), tint) * rim * 0.35;
   return c;
@@ -186,22 +206,26 @@ vec3 inside(vec2 uv) {
   return col;
 }
 
-void main() {
-  vec2 px = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y);
-  vec2 uv = (2.0 * gl_FragCoord.xy - uRes) / uRes.y;
-  if (uInside > 0.999) { frag = vec4(inside(uv), 1.0); return; }
-
+vec4 tracePixel(vec2 px, out bool edge) {
+  edge = false;
+  vec2 uv = vec2(2.0 * px.x - uRes.x, uRes.y - 2.0 * px.y) / uRes.y;
+  if (uInside > 0.999) return vec4(inside(uv), 1.0);
   vec3 f = normalize(uLook - uCam);
   vec3 r = normalize(cross(f, vec3(0.0, 1.0, 0.0)));
   vec3 rd = normalize(uv.x * r + uv.y * cross(r, f) + FOCAL * f);
   float t = 0.0;
   vec2 m = vec2(1.0, 0.0);
-  float closest = 1.0;
+  float closest = 1e3;
+  float previous = 1e3, beforePrevious = 1e3;
   bool hit = false;
   for (int i = 0; i < 64; i++) {
     m = map(uCam + rd * t);
-    closest = min(closest, m.x / max(t, 0.2));
+    float clearance = m.x / max(t, 0.2);
+    // A dip that grows again is a surface this ray only brushed past.
+    if (previous < beforePrevious && previous < clearance) closest = min(closest, previous);
     if (m.x < 0.0012 * max(t, 0.4)) { hit = true; break; }
+    beforePrevious = previous;
+    previous = clearance;
     t += m.x * 0.9;
     if (t > 14.0) break;
   }
@@ -209,10 +233,13 @@ void main() {
   vec2 tr = (px - uTextRect.xy) / uTextRect.zw;
   if (uTextOn > 0.5 && tr.x > 0.0 && tr.x < 1.0 && tr.y > 0.0 && tr.y < 1.0 && texture(uText, tr).a > 0.02) back = vec4(0.0);
   vec4 col = vec4(back.rgb * back.a, back.a);
+  float pixelMargin = 1.5 * FOCAL / uRes.y;
   if (hit) {
     vec3 p = uCam + rd * t;
     vec2 e = vec2(0.011, -0.011);
+    smoothSymbol = true;
     vec3 n = normalize(e.xyy * map(p + e.xyy).x + e.yyx * map(p + e.yyx).x + e.yxy * map(p + e.yxy).x + e.xxx * map(p + e.xxx).x);
+    smoothSymbol = false;
     vec3 view = vec3(dot(n, r), dot(n, cross(r, f)), -dot(n, f));
     vec3 c = glass(view, vec3(uv, -FOCAL) / length(vec3(uv, FOCAL)), m.y, px, 1.0);
     if (uPortal > 0.001) c = mix(c, inside(uv + view.xy * 0.35 * (1.0 - uPortal)), uPortal * smoothstep(0.15, 0.75, view.z));
@@ -221,10 +248,21 @@ void main() {
     float solid = mix(1.0, 0.76 + 0.24 * pow(1.0 - clamp(view.z, 0.0, 1.0), 1.5), uClear);
     solid = max(solid, uClear * smoothstep(0.7, 1.2, dot(c, vec3(0.333))));
     col = vec4(c * solid, solid);
+    edge = closest < pixelMargin || dot(n, -rd) < 0.3;
   } else {
-    float edge = clamp(1.0 - closest * uRes.y * FOCAL * 0.42, 0.0, 1.0);
-    col = mix(col, vec4(mix(PURPLE, BLUE, m.y), 1.0), edge);
+    edge = min(closest, previous) < pixelMargin;
   }
   if (uInside > 0.001) col = mix(col, vec4(inside(uv), 1.0), smoothstep(1.0 - uInside - 0.25, 1.0 - uInside + 0.25, 1.0 - length(uv) * 0.45));
+  return col;
+}
+
+void main() {
+  vec2 px = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y);
+  bool edge = false;
+  vec4 col = tracePixel(px, edge);
+  if (edge) {
+    bool ignored;
+    col = 0.25 * (tracePixel(px + vec2(-0.125, -0.375), ignored) + tracePixel(px + vec2(0.375, -0.125), ignored) + tracePixel(px + vec2(0.125, 0.375), ignored) + tracePixel(px + vec2(-0.375, 0.125), ignored));
+  }
   frag = col;
 }`;

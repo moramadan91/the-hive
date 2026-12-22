@@ -37,6 +37,31 @@ const steps = [
   },
 ];
 
+function DownloadLinks() {
+  return (
+    <p className="actions downloads">
+      <a className="primary" href="/download/mac">
+        <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
+          <path
+            fill="currentColor"
+            d="M14.9 9.7c0-2 1.6-3 1.7-3.1a3.7 3.7 0 0 0-2.9-1.6c-1.2-.1-2.3.7-2.9.7-.6 0-1.5-.7-2.5-.7a3.8 3.8 0 0 0-3.2 1.9c-1.4 2.3-.4 5.7 1 7.6.7.9 1.4 1.9 2.4 1.8 1 0 1.4-.6 2.6-.6 1.2 0 1.5.6 2.6.6 1.1 0 1.8-.9 2.4-1.8.8-1 1.1-2.1 1.1-2.2 0 0-2.3-.9-2.3-2.6ZM12.9 3.7c.5-.6.9-1.5.8-2.4-.8 0-1.7.5-2.2 1.1-.5.5-.9 1.4-.8 2.2.9.1 1.7-.4 2.2-.9Z"
+          />
+        </svg>
+        Download for Mac
+      </a>
+      <a className="primary" href="/download/windows">
+        <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
+          <path
+            fill="currentColor"
+            d="M1 3.2 7.7 2.3v6.3H1V3.2Zm7.7-1L17 1v7.6H8.7V2.2ZM1 9.1h6.7v6.3L1 14.5V9.1Zm7.7 0H17V17l-8.3-1.1V9.1Z"
+          />
+        </svg>
+        Download for Windows
+      </a>
+    </p>
+  );
+}
+
 export function Home() {
   const root = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -218,14 +243,9 @@ export function Home() {
               work, others write and check it, on your computer and on your own
               accounts.
             </p>
-            <p className="actions">
-              <a className="primary" href="/download">
-                Download
-              </a>
-            </p>
+            <DownloadLinks />
             <p className="note">
-              Version {VERSION} is an early preview. It cannot connect agents
-              yet
+              Version {VERSION}, early preview. It cannot connect agents yet
             </p>
           </div>
           <form className="demo" onSubmit={start}>
@@ -389,11 +409,7 @@ export function Home() {
             No paid plan, no ads, no resale of AI usage. The Hive is licensed
             under Apache 2.0.
           </p>
-          <p className="actions">
-            <a className="primary" href="/download">
-              Download
-            </a>
-          </p>
+          <DownloadLinks />
         </div>
       </section>
     </div>

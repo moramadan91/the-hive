@@ -510,11 +510,14 @@ dd {
   align-items: flex-end;
   gap: 48px;
 }
-.pitch,
+.pitch {
+  width: min(480px, 100%);
+}
 .demo {
   width: min(440px, 100%);
 }
 .lead {
+  max-width: 440px;
   margin: 0;
   font-size: 18px;
   line-height: 28px;
@@ -524,6 +527,12 @@ dd {
   flex-wrap: wrap;
   gap: 12px;
   margin: 24px 0 0;
+}
+.downloads .primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
 }
 .note {
   margin: 12px 0 0;
@@ -851,6 +860,14 @@ figcaption {
   }
   .finale h2 {
     font-size: 11vw;
+  }
+}
+@media (max-width: 540px) {
+  .downloads {
+    flex-direction: column;
+  }
+  .downloads .primary {
+    width: 100%;
   }
 }
 @media (prefers-reduced-transparency: reduce) {
