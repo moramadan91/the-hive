@@ -76,8 +76,7 @@ export function App() {
     setTauri(ok);
     setWindows(/Windows/i.test(navigator.userAgent));
     if (!ok) return;
-    void refresh();
-    const timer = window.setInterval(() => {
+    const poll = () =>
       invoke<Status>("runner_status")
         .then((next) => {
           pollError.current = "";
@@ -89,9 +88,14 @@ export function App() {
           if (pollError.current !== message) addLog(message);
           pollError.current = message;
         });
-    }, 2000);
+    void poll();
+    const timer = window.setInterval(poll, 2000);
     return () => window.clearInterval(timer);
   }, []);
+  // The runner can take seconds to start, so ask for projects once it is up.
+  useEffect(() => {
+    if (tauri && status.state === "running") void refresh();
+  }, [tauri, status.state]);
   useEffect(() => {
     if (removeId) cancelRef.current?.focus();
   }, [removeId]);
