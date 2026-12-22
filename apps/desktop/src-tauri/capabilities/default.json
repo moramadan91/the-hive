@@ -2,5 +2,8 @@
   "identifier": "main-capability",
   "description": "Minimal main window access",
   "windows": ["main"],
-  "permissions": []
+  "permissions": [
+    "core:window:allow-start-dragging",
+    "core:window:allow-internal-toggle-maximize"
+  ]
 }
