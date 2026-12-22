@@ -43,7 +43,9 @@ Not proven: Developer ID signing, notarization, opening on another Mac, an updat
 
 ## Update, 2026-12-22
 
-- Developer ID Application certificate created and installed (expires 2028-01-21). A test file signs with it. The app itself is not signed with it or notarized yet.
+- Developer ID Application certificate created and installed (expires 2028-01-21). The app and its runner sign with it and start on this Mac. They are not notarized yet.
 - Private repository created: `moramadan91/hive-platform`. CI passes on macOS.
 - CI fails on Windows: 12 runner tests stop with `EACCES`, because the runner listens on a Unix socket path. Windows needs a named pipe that only the current user can open.
-- Interface prototype (black, dark canary gold, liquid glass): `docs/design/prototype.html`. It is not in the app yet.
+- Interface prototype (black, dark canary gold, liquid glass): `docs/design/prototype.html`. The desktop app now uses it, with real runner data only.
+- Supabase project created and the first migration applied: 20 tables, all with row level security. Anonymous reads were refused on the 5 tables checked. Access between signed-in users and the realtime channel policies are not tested on the live project.
+- Google OAuth client created. Sign-in waits for the client secret in Supabase, then a real test.
