@@ -1,15 +1,15 @@
 {
-  "version": "0.0.4",
-  "notes": "Terminal, runs in a separate Git copy, changes line by line and agent detection",
-  "pub_date": "2026-12-22T19:32:37.141Z",
+  "version": "0.0.5",
+  "notes": "Connect Codex CLI and Claude Code, and give them tasks",
+  "pub_date": "2026-12-22T21:00:53.835Z",
   "platforms": {
     "darwin-aarch64": {
-      "url": "https://github.com/moramadan91/the-hive/releases/download/v0.0.4/The-Hive-0.0.4-mac-apple-silicon.app.tar.gz",
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRMzBKRk9rZk1pNG5oSW1qWHFCTzI0SVhjeGFaWDZkbzRoUVVMTTc5dkZTTUNpWGpScjZKUFFtWW9QdHc0dXp3ZXFFSjZ5dVlJelFnWU50VnBYL3JHZkVPZjEzYTd4UUFFPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3OTY2NzI1CWZpbGU6VGhlIEhpdmUuYXBwLnRhci5negl2ZXJzaW9uOjAuMC40CnluMGVCRE82ckxFL0d4Tld3a0tmWHlLMXRHMXU1MEljanJ5UzU1NE0zNENDY1I2UHNGN1d1WHpxUlpYc1M0L216V001aHZwYjBWaWllbFJIR1ltcUJRPT0K"
+      "url": "https://github.com/moramadan91/the-hive/releases/download/v0.0.5/The-Hive-0.0.5-mac-apple-silicon.app.tar.gz",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRMzBKRk9rZk1pNHB3RHR6MVFqMldLQlhHR0owZkM5dk1vbmlNbEQyZVhUa0hzUldIbHp3NTVsckdiZmpKY25VSE9PRVI4c2s3RHpKMGhaRGxMMGlLNWwwcGtGdUNPR1E0PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3OTcyNTkyCWZpbGU6VGhlIEhpdmUuYXBwLnRhci5negl2ZXJzaW9uOjAuMC41CjlPeEpDU0J6aFpuN1JOSUVleUt0R093RVBtNThER1hCZVF3cnUzU0QwdG1oSDVUVmpneEF0UlJCUHFFK1FrM1VsbHk2RDdzRHh6RkF1enRYWVFSVUR3PT0K"
     },
     "windows-x86_64": {
-      "url": "https://github.com/moramadan91/the-hive/releases/download/v0.0.4/The-Hive-0.0.4-windows-x64-setup.exe",
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRMzBKRk9rZk1pNHVveU1zNlZ5RjJXSFR3MlpaTTdvajhCVythb2RqNS9UVWl5OWtDdnoyOXVpYVFrdVQ2WVlrTFk4bEc4bTlKWHpzY0lTOU00L0FVS28xdUx4Zm5ZQ2dBPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3OTY3MjI2CWZpbGU6VGhlLUhpdmUtMC4wLjQtd2luZG93cy14NjQtc2V0dXAuZXhlCXZlcnNpb246MC4wLjQKWjAwb09RZXVsN1I5WkhGczRmYmxNbThXS3hPK2ZpN1NOUnJZUVNuRFMwelY0SjlyOXpuSXFCZG53K20zSHlBSEl4K2RWVlhLZUQ0MTJzbmtubEpuQ1E9PQo="
+      "url": "https://github.com/moramadan91/the-hive/releases/download/v0.0.5/The-Hive-0.0.5-windows-x64-setup.exe",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRMzBKRk9rZk1pNGlha2kxZHRkRnNCVzVMK2FLTElNbVpPNWdzUlBqQkpBNTdQMjhuaU85NCs1dS83SEhNbThrZDRGdVBUVm53U1l0RVJHME1qc3BEL2RyRlJFbXNjcHdVPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3OTczMDc1CWZpbGU6VGhlLUhpdmUtMC4wLjUtd2luZG93cy14NjQtc2V0dXAuZXhlCXZlcnNpb246MC4wLjUKcEtORHR2SHp4MFJ2NGtZcDlwekxScDEwd0YyUTN0cWpuQ010dmdFczNSSWpSWCt4YTlXYXQ4OW5lSzFTUVlXbzVkSmNsdHVqaTgzeHpvNkEvbXI2Qnc9PQo="
     }
   }
 }
