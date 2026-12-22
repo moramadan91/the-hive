@@ -49,6 +49,7 @@
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "dev.thehive.mobile",
+      "buildNumber": "2",
       "infoPlist": {
         "NSCameraUsageDescription": "The Hive uses the camera to scan the code on your computer.",
         "NSFaceIDUsageDescription": "The Hive uses Face ID to unlock the app.",

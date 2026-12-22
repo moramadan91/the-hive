@@ -19,6 +19,7 @@ Each line comes from a refusal of an earlier app, or from a rule that fits this 
 - [ ] 5.1.1: App Privacy answers match the policy: email address, user ID, name, other user content, other data (device names). Linked, app functionality, no tracking.
 - [x] 2.4.5 taught us: only permissions that are used. Here: camera and Face ID.
 - [ ] 1.2: the notes say that nothing is shared between users and that no pictures or videos are generated.
+- [ ] 2.3.8: the icon and the opening screen of the submitted build show The Hive logo. Look at the picture inside the archive, not only at the source file. Build 1 went up with the default Expo icon.
 - [x] 2.3.3: screenshots show the app in use, not the sign-in page.
 - [x] 3.1.1: no price, no offer and no link to buy anything.
 
