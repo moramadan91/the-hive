@@ -45,7 +45,8 @@ async function repository(run: (repo: string, temp: string) => Promise<void>) {
     raw(repo, "commit", "-m", "first");
     await run(repo, temp);
   } finally {
-    await rm(temp, { recursive: true, force: true });
+    // Windows keeps a folder busy until a stopped git has fully exited.
+    await rm(temp, { recursive: true, force: true, maxRetries: 10 });
   }
 }
 const short = (r: Awaited<ReturnType<typeof git.status>>) =>

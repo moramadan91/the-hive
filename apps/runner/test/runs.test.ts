@@ -42,7 +42,11 @@ function fixture(parallel = 2, gitFn?: () => Promise<Git | null>) {
     gitFn ??
     (async () => {
       const path =
-        process.platform === "win32" ? process.env.ComSpec! : "/usr/bin/git";
+        process.platform === "win32"
+          ? spawnSync("where", ["git"], { encoding: "utf8" })
+              .stdout.split("\n")[0]!
+              .trim()
+          : "/usr/bin/git";
       return (await import("../src/workspaces.ts")).gitFor(path, await env());
     });
   const runs = new Runs({

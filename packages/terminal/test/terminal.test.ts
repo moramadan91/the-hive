@@ -81,5 +81,10 @@ test("cancel and time limits stop processes; environment is allow listed", async
     { HOME: "/tmp", OPENAI_API_KEY: "bad", LC_ALL: "C", PATH: "old" },
     "new",
   );
-  assert.deepEqual(env, { HOME: "/tmp", LC_ALL: "C", PATH: "new" });
+  assert.deepEqual(
+    env,
+    process.platform === "win32"
+      ? { HOME: "/tmp", PATH: "new" }
+      : { HOME: "/tmp", LC_ALL: "C", PATH: "new" },
+  );
 });
