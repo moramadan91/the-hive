@@ -5,7 +5,8 @@ export default function Policy() {
       <p>
         The Hive is a free, open source, non-commercial project under the Apache
         License 2.0. It has no paid plan, no ads, no resale of AI usage, and no
-        revenue from providers.
+        revenue from providers. This is true for the computer app and for the
+        phone app: there is nothing to buy in either.
       </p>
       <h2>How connections work</h2>
       <ul>

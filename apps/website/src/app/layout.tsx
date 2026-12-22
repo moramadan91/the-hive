@@ -58,6 +58,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             <a href="/policy">Policy</a>
             <a href="/privacy">Privacy</a>
             <a href="/terms">Terms</a>
+            <a href="/support">Support</a>
             <a href="/login">Sign in</a>
           </nav>
           <p>Free and open source under the Apache License 2.0</p>
