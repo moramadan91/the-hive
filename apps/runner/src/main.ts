@@ -32,6 +32,11 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import type { Git } from "./common.ts";
 import { fail } from "./common.ts";
+import { redact } from "@the-hive/security";
+import { RunTokens } from "./mcp.ts";
+import { fileURLToPath } from "node:url";
+import { dirname } from "node:path";
+import { existsSync } from "node:fs";
 
 const VERSION = "0.0.0";
 const MAX_FRAME = 1024 * 1024;
@@ -161,6 +166,15 @@ const connections = new Connections({
   env: buildEnvironment,
   terminals,
 });
+const runTokens = new RunTokens(dataDir);
+runTokens.clear();
+const bundledMcp = join(dirname(fileURLToPath(import.meta.url)), "mcp.mjs");
+const serverFile = existsSync(bundledMcp)
+  ? bundledMcp
+  : resolve(
+      dirname(fileURLToPath(import.meta.url)),
+      "../../../packages/mcp/src/main.ts",
+    );
 let gitCache: { path: string; promise: Promise<Git | null> } | undefined;
 const getGit = async (): Promise<Git | null> => {
   const path = await userPath;
@@ -202,6 +216,11 @@ const runs = new Runs({
   ),
   env: buildEnvironment,
   git: getGit,
+  connections,
+  delegation: {
+    config: (runId) => runTokens.config(runId, socketPath, serverFile),
+    release: (runId) => runTokens.revoke(runId),
+  },
 });
 let server: Server;
 let shuttingDown = false;
@@ -274,6 +293,67 @@ function errorMessage(
   return { code, message };
 }
 async function handle(socket: Socket, request: Request): Promise<unknown> {
+  if (request.method === "mcp.agents") {
+    const leadId = (socket as Socket & { runId?: string }).runId;
+    if (!leadId) throw fail("FORBIDDEN", "Run token required");
+    return (await connections.list(false))
+      .filter(
+        (a) => a.state === "connected" && a.id !== runs.get(leadId)?.agent_id,
+      )
+      .map((a) => ({ id: a.id, name: a.name }));
+  }
+  if (request.method === "mcp.delegate") {
+    const leadId = (socket as Socket & { runId?: string }).runId;
+    if (!leadId) throw fail("FORBIDDEN", "Run token required");
+    return runs.delegate(leadId, request);
+  }
+  if (request.method === "mcp.result") {
+    const leadId = (socket as Socket & { runId?: string }).runId;
+    if (!leadId) throw fail("FORBIDDEN", "Run token required");
+    const row = await runs.result(
+      leadId,
+      request.task_id,
+      request.wait_seconds,
+    );
+    let files: unknown[] = [],
+      diff = "",
+      truncated = false;
+    if (row.ended_at && row.access === "edit" && row.worktree_id) {
+      const worktree = db
+        .prepare("SELECT path,base_commit FROM worktrees WHERE id=?")
+        .get(row.worktree_id) as
+        { path: string; base_commit: string } | undefined;
+      const git = await getGit();
+      if (worktree && git) {
+        const status = await git.status(worktree.path, worktree.base_commit);
+        files = status.files;
+        for (const file of status.files) {
+          const part = await git.diff(
+            worktree.path,
+            file.path,
+            worktree.base_commit,
+          );
+          const safe = redact(part.text);
+          if (diff.length + safe.length > 60000) {
+            diff += safe.slice(0, 60000 - diff.length);
+            truncated = true;
+            break;
+          }
+          diff += safe;
+          truncated ||= part.truncated;
+        }
+        truncated ||= status.truncated;
+      }
+    }
+    return {
+      status: row.status,
+      summary: row.summary,
+      failure: row.failure,
+      files,
+      diff,
+      truncated,
+    };
+  }
   if (request.method === "hello")
     return { version: VERSION, pid: process.pid, protocol: PROTOCOL_VERSION };
   if (request.method === "ping") return { pong: true };
@@ -453,6 +533,14 @@ async function handle(socket: Socket, request: Request): Promise<unknown> {
     return terminals.close(request.terminalId);
   if (request.method === "runs.start")
     return runs.start(request.projectId, request.command, request.isolated);
+  if (request.method === "tasks.start")
+    return runs.startAgent({
+      projectId: request.projectId,
+      agentId: request.agentId,
+      prompt: request.prompt,
+      access: request.access,
+      mayDelegate: request.mayDelegate,
+    });
   if (request.method === "runs.list") return runs.list();
   if (request.method === "runs.log")
     return runs.log(request.runId, request.after);
@@ -547,6 +635,8 @@ function serve(socket: Socket): void {
   let pendingBytes = 0;
   let ended = false;
   let authenticated = false;
+  let runBound = false;
+  let boundToken = "";
   let chain = Promise.resolve();
   let timedOut = false;
   const timeout = setTimeout(() => {
@@ -594,10 +684,12 @@ function serve(socket: Socket): void {
         socket.destroy();
         return false;
       }
+      const runId = runTokens.verify(request.token);
       const supplied = Buffer.from(request.token, "hex");
+      const desktop =
+        supplied.length === token.length && timingSafeEqual(supplied, token);
       if (
-        supplied.length !== token.length ||
-        !timingSafeEqual(supplied, token) ||
+        (!desktop && !runId) ||
         request.hello.min_protocol > PROTOCOL_VERSION ||
         request.hello.max_protocol < PROTOCOL_VERSION
       ) {
@@ -605,6 +697,9 @@ function serve(socket: Socket): void {
         return false;
       }
       authenticated = true;
+      runBound = !desktop;
+      if (!desktop) boundToken = request.token;
+      if (runId) (socket as Socket & { runId?: string }).runId = runId;
       clearTimeout(timeout);
       chain = chain
         .then(async () =>
@@ -626,6 +721,23 @@ function serve(socket: Socket): void {
       });
       return true;
     }
+    const runId = (socket as Socket & { runId?: string }).runId;
+    const mcpMethod = request.method.startsWith("mcp.");
+    if (
+      (runBound && (!runId || runTokens.verify(boundToken) !== runId)) ||
+      (runBound &&
+        !["mcp.agents", "mcp.delegate", "mcp.result"].includes(
+          request.method,
+        )) ||
+      (!runBound && mcpMethod)
+    ) {
+      refuse(
+        request.id,
+        "FORBIDDEN",
+        "Method is not allowed for this connection",
+      );
+      return false;
+    }
     if (shuttingDown && request.method !== "shutdown") {
       send(socket, {
         id: request.id,
@@ -641,9 +753,11 @@ function serve(socket: Socket): void {
     const failed = (error: unknown) => {
       const e = error as Error & { code?: string };
       const known = [
+        "INVALID_REQUEST",
         "INVALID_PATH",
         "DUPLICATE_PROJECT",
         "NOT_FOUND",
+        "FORBIDDEN",
         "NOT_CONNECTED",
         "NOT_SUPPORTED",
         "NOT_INSTALLED",

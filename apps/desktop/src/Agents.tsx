@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Stage } from "./Stage";
 import { call, errorMessage, type Agent } from "./api";
 import { Connect } from "./Connect";
@@ -14,6 +14,10 @@ export function Agents({
     [looking, setLooking] = useState(true),
     [connect, setConnect] = useState<Agent | null>(null),
     [confirm, setConfirm] = useState("");
+  const keepRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (confirm) keepRef.current?.focus();
+  }, [confirm]);
   async function load() {
     setLooking(true);
     try {
@@ -87,7 +91,11 @@ export function Agents({
                     >
                       Disconnect
                     </button>
-                    <button className="btn" onClick={() => setConfirm("")}>
+                    <button
+                      className="btn"
+                      ref={keepRef}
+                      onClick={() => setConfirm("")}
+                    >
                       Keep
                     </button>
                   </span>

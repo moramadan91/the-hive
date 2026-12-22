@@ -14,7 +14,7 @@ const names: Record<string, string> = {
   CANCELLED: "Stopped",
   BLOCKED: "Blocked",
 };
-const failures: Record<string, string> = {
+export const failures: Record<string, string> = {
   signed_out: "Signed out. Connect it again in Agent Manager.",
   limit_reached: "The plan limit is reached.",
   overloaded: "The provider is busy. Try again later.",
@@ -41,6 +41,7 @@ export function Tasks({
     [log, setLog] = useState(""),
     [error, setError] = useState(""),
     [now, setNow] = useState(Date.now());
+  const [starting, setStarting] = useState(false);
   const p = projects.find((x) => x.id === project),
     connected = agents.filter((a) => a.state === "connected"),
     agent = agents.find((a) => a.id === agentId);
@@ -108,6 +109,8 @@ export function Tasks({
       logRef.current.scrollTop = logRef.current.scrollHeight;
   }, [log]);
   async function startAgent(r?: Run) {
+    if (starting) return;
+    setStarting(true);
     const id = r?.agent_id || agentId,
       task = r?.command || prompt;
     try {
@@ -124,6 +127,8 @@ export function Tasks({
       setError("");
     } catch (e) {
       setError(errorMessage(e));
+    } finally {
+      setStarting(false);
     }
   }
   async function startCommand() {
@@ -258,7 +263,7 @@ export function Tasks({
                 </label>
                 <button
                   className="btn primary"
-                  disabled={!p || !agent || !prompt.trim()}
+                  disabled={starting || !p || !agent || !prompt.trim()}
                 >
                   Start task
                 </button>
@@ -334,7 +339,11 @@ export function Tasks({
         <div className="split">
           <div className="rows pane" aria-label="Runs">
             {runs
-              .filter((r) => !r.parent_run_id)
+              .filter(
+                (r) =>
+                  !r.parent_run_id ||
+                  !runs.some((parent) => parent.id === r.parent_run_id),
+              )
               .map((r) => (
                 <>
                   {rowRun(r)}

@@ -12,6 +12,20 @@ const methods = [
     hello: VersionHello,
   }),
   z.strictObject({ method: z.literal("ping"), id }),
+  z.strictObject({ method: z.literal("mcp.agents"), id }),
+  z.strictObject({
+    method: z.literal("mcp.delegate"),
+    id,
+    agent: z.string().min(1),
+    task: z.string().min(1).max(20000),
+    access: z.enum(["read", "edit"]),
+  }),
+  z.strictObject({
+    method: z.literal("mcp.result"),
+    id,
+    task_id: uuid,
+    wait_seconds: z.number().int().min(0).max(50),
+  }),
   z.strictObject({ method: z.literal("status"), id }),
   z.strictObject({ method: z.literal("projects.list"), id }),
   z.strictObject({

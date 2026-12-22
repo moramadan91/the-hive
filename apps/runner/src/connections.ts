@@ -281,6 +281,13 @@ export class Connections {
       .prepare("UPDATE agent_connections SET signed_in=0 WHERE agent_id=?")
       .run(agentId);
   }
+  isConnected(agentId: string) {
+    return !!this.options.db
+      .prepare(
+        "SELECT 1 FROM agent_connections WHERE agent_id=? AND signed_in=1",
+      )
+      .get(agentId);
+  }
   async shutdown() {
     for (const t of this.tests.values()) if (!t.state.done) t.cancel?.();
     await Promise.all(

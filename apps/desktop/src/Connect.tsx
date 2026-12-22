@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { call, errorMessage, type Agent, type TerminalInfo } from "./api";
 import { XtermView } from "./Terminal";
+import { failures } from "./Tasks";
 
 export function Connect({
   agent,
@@ -14,6 +15,7 @@ export function Connect({
   tasks: () => void;
 }) {
   const [step, setStep] = useState(1),
+    [currentAgent, setCurrentAgent] = useState(agent),
     [check, setCheck] = useState<{
       installed: boolean;
       signed_in: boolean;
@@ -28,7 +30,14 @@ export function Connect({
     } | null>(null),
     [ack, setAck] = useState(false),
     [connected, setConnected] = useState(false),
-    [error, setError] = useState("");
+    [error, setError] = useState(""),
+    [message, setMessage] = useState(""),
+    [busy, setBusy] = useState(false),
+    heading = useRef<HTMLHeadingElement>(null),
+    stepHeading = useRef<HTMLElement>(null);
+  useEffect(() => {
+    stepHeading.current?.focus();
+  }, [step]);
   useEffect(() => {
     if (step !== 2) return;
     let live = true;
@@ -53,6 +62,8 @@ export function Connect({
             if (v?.signed_in) {
               live = false;
               clearInterval(timer);
+              setMessage("Signed in.");
+              setStep(3);
               await call("terminal.close", { terminalId: terminal.id }).catch(
                 () => {},
               );
@@ -110,6 +121,8 @@ export function Connect({
     ? "https://code.claude.com/docs/en/legal-and-compliance"
     : "https://learn.chatgpt.com/docs/non-interactive-mode";
   async function signIn() {
+    if (busy) return;
+    setBusy(true);
     try {
       const t = await call<TerminalInfo>("agents.sign_in", {
         agentId: agent.id,
@@ -120,9 +133,13 @@ export function Connect({
       setError("");
     } catch (e) {
       setError(errorMessage(e));
+    } finally {
+      setBusy(false);
     }
   }
   async function testAgent() {
+    if (busy) return;
+    setBusy(true);
     try {
       const v = await call<{ testId: string }>("agents.test", {
         agentId: agent.id,
@@ -131,15 +148,21 @@ export function Connect({
       setTest(null);
     } catch (e) {
       setError(errorMessage(e));
+    } finally {
+      setBusy(false);
     }
   }
   async function connect() {
+    if (busy) return;
+    setBusy(true);
     try {
       await call("agents.connect", { agentId: agent.id, acknowledged: true });
       setConnected(true);
       setError("");
     } catch (e) {
       setError(errorMessage(e));
+    } finally {
+      setBusy(false);
     }
   }
   return (
@@ -147,7 +170,9 @@ export function Connect({
       <button className="btn" onClick={back}>
         Back
       </button>
-      <h2>Connect {name}</h2>
+      <h2 ref={heading} tabIndex={-1}>
+        Connect {name}
+      </h2>
       {connected ? (
         <>
           <p role="status">{name} is connected.</p>
@@ -172,34 +197,63 @@ export function Connect({
                   aria-current={open ? "step" : undefined}
                   className={open ? "open" : ""}
                 >
-                  <button className="step-heading" onClick={() => setStep(n)}>
-                    {n < step ? "✓ " : `${n}. `}
-                    {title}
-                  </button>
+                  {n < step ? (
+                    <button className="step-heading" onClick={() => setStep(n)}>
+                      <span aria-hidden="true">
+                        <svg width="14" height="14" viewBox="0 0 16 16">
+                          <path
+                            d="m3 8 3 3 7-7"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2"
+                          />
+                        </svg>
+                      </span>
+                      <span className="sr-only">Done </span> {title}
+                    </button>
+                  ) : (
+                    <span
+                      ref={
+                        open
+                          ? (el) => {
+                              stepHeading.current = el;
+                            }
+                          : undefined
+                      }
+                      tabIndex={open ? -1 : undefined}
+                      className="step-heading"
+                    >
+                      {n}. {title}
+                    </span>
+                  )}
                   {open && (
                     <div className="step-content">
                       {n === 1 && (
                         <>
-                          {agent.installed ? (
+                          {currentAgent.installed ? (
                             <p>
-                              Found {agent.version || "the installed program"}
-                              {agent.path ? ` at ${agent.path}` : ""}.
+                              Found{" "}
+                              {currentAgent.version || "the installed program"}
+                              {currentAgent.path
+                                ? ` at ${currentAgent.path}`
+                                : ""}
+                              .
                             </p>
                           ) : (
                             <>
                               <p>Install {name} on this computer.</p>
                               <p>
                                 <code>
-                                  {agent.install_command ||
+                                  {currentAgent.install_command ||
                                     "Use the provider's official installation instructions."}
                                 </code>
                               </p>
-                              {agent.install_command && (
+                              {currentAgent.install_command && (
                                 <button
                                   className="btn"
                                   onClick={() =>
                                     void navigator.clipboard.writeText(
-                                      agent.install_command || "",
+                                      currentAgent.install_command || "",
                                     )
                                   }
                                 >
@@ -208,13 +262,27 @@ export function Connect({
                               )}{" "}
                               <button
                                 className="btn"
-                                onClick={() =>
-                                  void call<Agent[]>("agents.list", {
-                                    rescan: true,
-                                  })
-                                    .then(() => setStep(2))
-                                    .catch((e) => setError(errorMessage(e)))
-                                }
+                                disabled={busy}
+                                onClick={async () => {
+                                  if (busy) return;
+                                  setBusy(true);
+                                  try {
+                                    const rows = await call<Agent[]>(
+                                      "agents.list",
+                                      { rescan: true },
+                                    );
+                                    const found = rows.find(
+                                      (a) => a.id === agent.id,
+                                    );
+                                    if (found) setCurrentAgent(found);
+                                    if (found?.installed) setStep(2);
+                                    else setMessage("Not found yet.");
+                                  } catch (e) {
+                                    setError(errorMessage(e));
+                                  } finally {
+                                    setBusy(false);
+                                  }
+                                }}
                               >
                                 Look again
                               </button>
@@ -222,7 +290,11 @@ export function Connect({
                           )}
                           <button
                             className="btn primary"
-                            onClick={() => setStep(2)}
+                            disabled={!currentAgent.installed}
+                            onClick={() => {
+                              setMessage("");
+                              setStep(2);
+                            }}
                           >
                             Continue
                           </button>
@@ -244,22 +316,31 @@ export function Connect({
                               </p>
                               <button
                                 className="btn primary"
-                                disabled={!check || !!terminal}
+                                disabled={!check || !!terminal || busy}
                                 onClick={() => void signIn()}
                               >
                                 Open sign-in
                               </button>
                               {terminal && (
-                                <XtermView
-                                  terminalId={terminal.id}
-                                  theme={theme}
-                                />
+                                <div style={{ height: 320 }}>
+                                  <XtermView
+                                    terminalId={terminal.id}
+                                    theme={theme}
+                                  />
+                                </div>
+                              )}
+                              {terminal && (
+                                <p>
+                                  The sign-in runs in the provider's own
+                                  program. The Hive does not read what you type
+                                  here.
+                                </p>
                               )}
                             </>
                           )}
                           <button
                             className="btn"
-                            disabled={!check?.signed_in && !terminal}
+                            disabled={!check?.signed_in}
                             onClick={() => setStep(3)}
                           >
                             Continue
@@ -296,7 +377,7 @@ export function Connect({
                           </label>
                           <button
                             className="btn primary"
-                            disabled={!ack}
+                            disabled={!ack || !check?.signed_in}
                             onClick={() => setStep(4)}
                           >
                             Continue
@@ -311,7 +392,7 @@ export function Connect({
                           </p>
                           <button
                             className="btn"
-                            disabled={!!testId && !test?.done}
+                            disabled={busy || (!!testId && !test?.done)}
                             onClick={() => void testAgent()}
                           >
                             Test
@@ -321,13 +402,13 @@ export function Connect({
                               {test.done
                                 ? test.ok
                                   ? test.text
-                                  : test.failure || test.text
+                                  : `${failures[test.failure || "other"] || failures.other}${test.text ? ` ${test.text}` : ""}`
                                 : "Testing…"}
                             </p>
                           )}
                           <button
                             className="btn primary"
-                            disabled={!ack}
+                            disabled={!ack || !check?.signed_in || busy}
                             onClick={() => void connect()}
                           >
                             Connect

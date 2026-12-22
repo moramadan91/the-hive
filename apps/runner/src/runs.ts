@@ -25,6 +25,8 @@ import {
 import type { Git } from "./common.ts";
 import { fail, userShell } from "./common.ts";
 import { getSettings } from "./settings.ts";
+import { createLineReader, type Connections } from "./connections.ts";
+import type { AgentFailure } from "@the-hive/api-contracts";
 
 const CAP = 10 * 1024 * 1024;
 const LIMIT_LINE = "\n[The Hive: log limit reached]\n";
@@ -51,9 +53,21 @@ export type RunRow = {
   log_size: number;
   log_truncated: boolean;
   command_redacted: boolean;
+  agent_id: string | null;
+  access: "read" | "edit" | null;
+  parent_run_id: string | null;
+  summary: string | null;
+  failure: AgentFailure | null;
+  input_tokens: number | null;
+  output_tokens: number | null;
+  may_delegate: boolean;
 };
-type DbRun = Omit<RunRow, "log_truncated" | "command_redacted"> & {
+type DbRun = Omit<
+  RunRow,
+  "log_truncated" | "command_redacted" | "may_delegate"
+> & {
   log_truncated: number;
+  may_delegate: number;
 };
 type Workspace = {
   id: string;
@@ -71,6 +85,15 @@ type Job = {
   proc?: ManagedProcess;
   repoRoot: string | undefined;
   baseCommit: string | undefined;
+  agentId?: string;
+  access?: "read" | "edit";
+  mayDelegate?: boolean;
+  parent?: string;
+  direct?: boolean;
+  done: Promise<void>;
+  resolveDone: () => void;
+  cwd?: string;
+  pendingChildren?: number;
 };
 function isoNow() {
   return new Date().toISOString();
@@ -87,6 +110,11 @@ export class Runs {
   private readonly worktreeRoot: string;
   private readonly env: () => Promise<Record<string, string>>;
   private readonly git: () => Promise<Git | null>;
+  private readonly connections:
+    | Pick<Connections, "invocation" | "markSignedOut" | "isConnected">
+    | undefined;
+  private readonly delegation:
+    { config(runId: string): string; release(runId: string): void } | undefined;
   private readonly jobs = new Map<string, Job>();
   private readonly queue: string[] = [];
   private readonly startedThisSession = new Set<string>();
@@ -100,12 +128,22 @@ export class Runs {
     worktreeRoot: string;
     env(): Promise<Record<string, string>>;
     git(): Promise<Git | null>;
+    connections?: Pick<
+      Connections,
+      "invocation" | "markSignedOut" | "isConnected"
+    >;
+    delegation?: {
+      config(runId: string): string;
+      release(runId: string): void;
+    };
   }) {
     this.db = options.db;
     this.dataDir = options.dataDir;
     this.worktreeRoot = options.worktreeRoot;
     this.env = options.env;
     this.git = options.git;
+    this.connections = options.connections;
+    this.delegation = options.delegation;
   }
   private dbRow(id: string): DbRun | undefined {
     return this.db.prepare("SELECT * FROM runs WHERE id=?").get(id) as
@@ -118,12 +156,16 @@ export class Runs {
       ...r,
       log_truncated: !!r.log_truncated,
       command_redacted: r.command.includes("[redacted]"),
+      may_delegate: !!r.may_delegate,
     };
   }
   private required(id: string): RunRow {
     const r = this.row(id);
     if (!r) throw fail("NOT_FOUND", "Run not found");
     return r;
+  }
+  get(id: string) {
+    return this.row(id);
   }
   list(): RunRow[] {
     const rows = this.db
@@ -136,6 +178,7 @@ export class Runs {
         ...r,
         log_truncated: !!r.log_truncated,
         command_redacted: r.command.includes("[redacted]"),
+        may_delegate: !!r.may_delegate,
       };
       const n = JSON.stringify(row).length + (out.length ? 1 : 0);
       if (size + n > 800000) break;
@@ -148,6 +191,23 @@ export class Runs {
     projectId: string,
     command: string,
     isolated: boolean,
+  ): Promise<RunRow> {
+    return this.create(projectId, command, isolated);
+  }
+  private async create(
+    projectId: string,
+    command: string,
+    isolated: boolean,
+    fields: {
+      agentId?: string;
+      access?: "read" | "edit";
+      mayDelegate?: boolean;
+      parent?: string;
+      direct?: boolean;
+      baseCommit?: string;
+      repoRoot?: string;
+      cwd?: string;
+    } = {},
   ): Promise<RunRow> {
     if (this.stopping) throw fail("SHUTTING_DOWN", "Runner is shutting down");
     const project = this.db
@@ -164,9 +224,10 @@ export class Runs {
         "Project directory does not exist or cannot be accessed",
       );
     }
-    let repoRoot: string | undefined;
-    let baseCommit: string | undefined;
-    if (isolated) {
+    if (fields.cwd) rootPath = fields.cwd;
+    let repoRoot: string | undefined = fields.repoRoot;
+    let baseCommit: string | undefined = fields.baseCommit;
+    if (isolated && !repoRoot) {
       const g = await this.git();
       if (!g) throw fail("GIT_NOT_FOUND", "Git is not installed");
       const repo = await g.root(rootPath);
@@ -184,9 +245,19 @@ export class Runs {
       commandSafe = redact(command);
     this.db
       .prepare(
-        "INSERT INTO runs(id,project_id,command,cwd,status) VALUES(?,?,?,?,?)",
+        "INSERT INTO runs(id,project_id,command,cwd,status,agent_id,access,parent_run_id,may_delegate) VALUES(?,?,?,?,?,?,?,?,?)",
       )
-      .run(id, projectId, commandSafe, rootPath, "QUEUED");
+      .run(
+        id,
+        projectId,
+        commandSafe,
+        rootPath,
+        "QUEUED",
+        fields.agentId ?? null,
+        fields.access ?? null,
+        fields.parent ?? null,
+        fields.mayDelegate ? 1 : 0,
+      );
     this.db
       .prepare(
         "INSERT INTO audit_events(id,event_type,details_json) VALUES(?,?,?)",
@@ -202,13 +273,119 @@ export class Runs {
       original: command,
       isolated,
       cancelled: false,
+      done: Promise.resolve(),
+      resolveDone: () => {},
       repoRoot,
       baseCommit,
+      ...(fields.agentId ? { agentId: fields.agentId } : {}),
+      ...(fields.access ? { access: fields.access } : {}),
+      ...(fields.mayDelegate !== undefined
+        ? { mayDelegate: fields.mayDelegate }
+        : {}),
+      ...(fields.parent ? { parent: fields.parent } : {}),
+      ...(fields.direct ? { direct: true } : {}),
+      ...(fields.cwd ? { cwd: fields.cwd } : {}),
     };
+    job.done = new Promise<void>((resolve) => {
+      job.resolveDone = resolve;
+    });
     this.jobs.set(id, job);
-    this.queue.push(id);
-    void this.pump();
+    if (fields.direct) {
+      void this.execute(job).catch(() => {});
+    } else {
+      this.queue.push(id);
+      void this.pump();
+    }
     return this.required(id);
+  }
+  async startAgent(input: {
+    projectId: string;
+    agentId: string;
+    prompt: string;
+    access: "read" | "edit";
+    mayDelegate: boolean;
+    parent?: string;
+  }): Promise<RunRow> {
+    if (!this.connections?.isConnected(input.agentId))
+      throw fail("NOT_CONNECTED", "Agent is not connected");
+    if (input.mayDelegate && input.agentId !== "claude")
+      throw fail("INVALID_REQUEST", "Only Claude Code can delegate");
+    return this.create(input.projectId, input.prompt, input.access === "edit", {
+      agentId: input.agentId,
+      access: input.access,
+      mayDelegate: input.mayDelegate,
+      ...(input.parent ? { parent: input.parent } : {}),
+    });
+  }
+  async delegate(
+    leadId: string,
+    input: { agent: string; task: string; access: "read" | "edit" },
+  ) {
+    const lead = this.jobs.get(leadId);
+    const leadRow = this.row(leadId);
+    if (!lead || !leadRow || leadRow.ended_at || !lead.mayDelegate)
+      throw fail("FORBIDDEN", "Run cannot delegate");
+    if (
+      input.agent === lead.agentId ||
+      !this.connections?.isConnected(input.agent) ||
+      !this.connections.invocation
+    )
+      throw fail("NOT_FOUND", "Agent not found");
+    const total = (
+      this.db
+        .prepare("SELECT COUNT(*) AS n FROM runs WHERE parent_run_id=?")
+        .get(leadId) as { n: number }
+    ).n;
+    const active = (
+      this.db
+        .prepare(
+          "SELECT COUNT(*) AS n FROM runs WHERE parent_run_id=? AND ended_at IS NULL",
+        )
+        .get(leadId) as { n: number }
+    ).n;
+    const pending = lead.pendingChildren ?? 0;
+    if (total + pending >= 10 || active + pending >= 3)
+      throw fail("LIMIT_REACHED", "Delegation limit reached");
+    lead.pendingChildren = pending + 1;
+    try {
+      const child = await this.create(
+        leadRow.project_id,
+        input.task,
+        input.access === "edit",
+        {
+          agentId: input.agent,
+          access: input.access,
+          mayDelegate: false,
+          parent: leadId,
+          direct: true,
+          ...(input.access === "edit" && lead.repoRoot && lead.baseCommit
+            ? { repoRoot: lead.repoRoot, baseCommit: lead.baseCommit }
+            : {}),
+          ...(input.access === "read" && lead.cwd ? { cwd: lead.cwd } : {}),
+        },
+      );
+      if (!this.jobs.has(leadId)) await this.cancel(child.id);
+      return { task_id: child.id };
+    } finally {
+      lead.pendingChildren!--;
+    }
+  }
+  async result(leadId: string, taskId: string, waitSeconds: number) {
+    const row = this.row(taskId);
+    if (!row || row.parent_run_id !== leadId)
+      throw fail("NOT_FOUND", "Task not found");
+    const job = this.jobs.get(taskId);
+    if (job && waitSeconds > 0) {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      await Promise.race([
+        job.done,
+        new Promise<void>((resolve) => {
+          timer = setTimeout(resolve, waitSeconds * 1000);
+        }),
+      ]);
+      if (timer) clearTimeout(timer);
+    }
+    return this.required(taskId);
   }
   private async pump() {
     if (this.stopping) return;
@@ -291,7 +468,11 @@ export class Runs {
       )
       .run(status, reason, exit, now, job.id);
     if (result.changes) {
+      job.resolveDone();
       this.jobs.delete(job.id);
+      if (job.mayDelegate) this.delegation?.release(job.id);
+      for (const child of this.jobs.values())
+        if (child.parent === job.id) void this.cancel(child.id);
       this.queue.splice(
         0,
         this.queue.length,
@@ -356,16 +537,76 @@ export class Runs {
           "UPDATE runs SET status='RUNNING',started_at=?,cwd=? WHERE id=?",
         )
         .run(isoNow(), cwd, job.id);
+      job.cwd = cwd;
+      let agent:
+        | Awaited<
+            ReturnType<NonNullable<typeof this.connections>["invocation"]>
+          >
+        | undefined;
+      let mcpConfig: string | null = job.mayDelegate
+        ? (this.delegation?.config(job.id) ?? null)
+        : null;
+      if (job.agentId) agent = await this.connections!.invocation(job.agentId);
+      const invocation = agent?.adapter.buildInvocation({
+        prompt: command,
+        access: job.access!,
+        cwd,
+        mcp_config: mcpConfig,
+      });
+      const agentLines: AgentFailure[] = [];
+      let lastMessage = "";
+      let inputTokens = 0,
+        outputTokens = 0;
+      let stderr = "";
+      const reader = agent
+        ? createLineReader((raw) => {
+            for (const line of agent!.adapter.parseLine(raw)) {
+              const clean = (s: string) => redact(s);
+              if (line.type === "message" || line.type === "result") {
+                const duplicate =
+                  line.type === "result" && line.text === lastMessage;
+                lastMessage = line.text;
+                if (!duplicate)
+                  void this.append(job.id, `${clean(line.text)}\n`);
+              } else if (line.type === "command")
+                void this.append(job.id, `$ ${clean(line.text)}\n`);
+              else if (line.type === "file")
+                void this.append(job.id, `[file] ${clean(line.path)}\n`);
+              else if (line.type === "tool")
+                void this.append(
+                  job.id,
+                  `[tool] ${clean(line.name)}${line.detail ? `: ${clean(line.detail)}` : ""}\n`,
+                );
+              else if (line.type === "denied")
+                void this.append(job.id, `[not allowed] ${clean(line.name)}\n`);
+              else if (line.type === "usage") {
+                inputTokens += line.input_tokens;
+                outputTokens += line.output_tokens;
+              } else if (line.type === "failed") {
+                agentLines.push(line.reason);
+                lastMessage = line.text;
+                void this.append(job.id, `${clean(line.text)}\n`);
+              }
+            }
+          })
+        : undefined;
       const proc = startProcess({
-        executable: windows ? (process.env.ComSpec ?? "cmd.exe") : userShell(),
-        args: windows ? ["/d", "/s", "/c", `"${command}"`] : ["-lc", command],
-        windowsVerbatimArguments: windows,
+        executable:
+          agent?.path ??
+          (windows ? (process.env.ComSpec ?? "cmd.exe") : userShell()),
+        args:
+          invocation?.args ??
+          (windows ? ["/d", "/s", "/c", `"${command}"`] : ["-lc", command]),
+        ...(invocation ? { stdin: invocation.stdin } : {}),
+        windowsVerbatimArguments: agent ? false : windows,
         cwd,
         env,
         timeLimitMs: settings.time_limit_min * 60000,
         silenceLimitMs: settings.silence_limit_min * 60000,
-        onOutput: (text) => {
-          void this.append(job.id, redactor.push(text));
+        onOutput: (text, stream) => {
+          if (!agent) void this.append(job.id, redactor.push(text));
+          else if (stream === "stdout") reader!(text);
+          else stderr = (stderr + text).slice(-8192);
         },
       });
       job.proc = proc;
@@ -374,8 +615,42 @@ export class Runs {
         .prepare("UPDATE runs SET pid=?,pid_started=? WHERE id=?")
         .run(proc.pid, await proc.started, job.id);
       const outcome = await proc.done;
+      if (agent) reader!("\n");
       await this.append(job.id, redactor.end());
       const code = outcome.exit_code;
+      if (job.agentId) {
+        const failure =
+          outcome.reason === "cancelled"
+            ? undefined
+            : (agentLines[0] ?? (code === 0 ? undefined : "other"));
+        if (failure === "signed_out")
+          this.connections?.markSignedOut(job.agentId);
+        if (failure) await this.append(job.id, redact(stderr));
+        this.db
+          .prepare(
+            "UPDATE runs SET summary=?,failure=?,input_tokens=?,output_tokens=? WHERE id=?",
+          )
+          .run(
+            redact(lastMessage).slice(0, 4000),
+            failure ?? null,
+            inputTokens,
+            outputTokens,
+            job.id,
+          );
+        if (this.stopping) this.end(job, "BLOCKED", "device_restarted", code);
+        else if (outcome.reason === "cancelled")
+          this.end(job, "CANCELLED", "user_cancelled", code);
+        else if (outcome.reason !== "exited")
+          this.end(job, "FAILED", outcome.reason, code);
+        else
+          this.end(
+            job,
+            code === 0 && !failure ? "COMPLETED" : "FAILED",
+            null,
+            code,
+          );
+        return;
+      }
       if (this.stopping) this.end(job, "BLOCKED", "device_restarted", code);
       else if (outcome.reason === "cancelled")
         this.end(job, "CANCELLED", "user_cancelled", code);
@@ -578,7 +853,7 @@ export class Runs {
       if (j) this.end(j, "BLOCKED", "device_restarted", null);
     }
     const deadline = Date.now() + 6000;
-    while (this.active && Date.now() < deadline)
+    while (this.jobs.size && Date.now() < deadline)
       await new Promise((r) => setTimeout(r, 15));
     for (const j of this.jobs.values())
       this.end(j, "BLOCKED", "device_restarted", null);
@@ -593,6 +868,8 @@ export class Runs {
         cancelled: false,
         repoRoot: undefined,
         baseCommit: undefined,
+        done: Promise.resolve(),
+        resolveDone: () => {},
       };
       this.end(job, "BLOCKED", "device_restarted", null);
     }

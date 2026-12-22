@@ -30,7 +30,20 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
           ? "mcp.result"
           : null;
   if (!method) throw new Error("Unknown Hive tool");
-  const result = await runner.call(method, request.params.arguments ?? {});
-  return { content: [{ type: "text", text: JSON.stringify(result) }] };
+  try {
+    const result = await runner.call(method, request.params.arguments ?? {});
+    return { content: [{ type: "text", text: JSON.stringify(result) }] };
+  } catch (error) {
+    return {
+      isError: true,
+      content: [
+        {
+          type: "text",
+          text:
+            error instanceof Error ? error.message : "Runner request failed",
+        },
+      ],
+    };
+  }
 });
 await server.connect(new StdioServerTransport());

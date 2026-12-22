@@ -4,7 +4,8 @@ import { randomUUID } from "node:crypto";
 export const tools = [
   {
     name: "list_agents",
-    description: "List agents available to this run",
+    description:
+      "List connected agents that this lead run can delegate work to. The lead's own agent is excluded.",
     inputSchema: {
       type: "object",
       properties: {},
@@ -13,7 +14,8 @@ export const tools = [
   },
   {
     name: "delegate_task",
-    description: "Delegate work to an agent",
+    description:
+      "Start a child task on another connected agent and return its task_id immediately. Edit work runs in a separate Git copy that the person reviews. Call task_result with wait_seconds 50 until the returned task has a final status.",
     inputSchema: {
       type: "object",
       properties: {
@@ -27,7 +29,8 @@ export const tools = [
   },
   {
     name: "task_result",
-    description: "Wait for delegated work",
+    description:
+      "Wait up to wait_seconds (0 to 50) for a delegated task. Repeat with wait_seconds 50 until status is COMPLETED, FAILED, CANCELLED, or BLOCKED. Edit work is in a separate copy for the person to review.",
     inputSchema: {
       type: "object",
       properties: {
