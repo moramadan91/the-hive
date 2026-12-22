@@ -66,7 +66,11 @@ test("a cancel also ends a stubborn grandchild", posix, async () => {
     await isReady;
     proc.cancel();
     assert.equal((await proc.done).reason, "cancelled");
-    assert.equal(alive(Number(readFileSync(join(dir, "pid"), "utf8"))), false);
+    const pid = Number(readFileSync(join(dir, "pid"), "utf8"));
+    // A killed process keeps its id for a moment, until the system reaps it.
+    for (let i = 0; i < 50 && alive(pid); i++)
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    assert.equal(alive(pid), false);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
