@@ -1,6 +1,6 @@
 # Phase 4 report
 
-Date: 2026-12-22. Status: **built and tested on a Mac, not released**.
+Date: 2026-12-22. Status: **released as 0.0.5, an early preview, for Mac and Windows**.
 
 ## What was built
 
@@ -21,6 +21,9 @@ Date: 2026-12-22. Status: **built and tested on a Mac, not released**.
 | Real Codex task, packaged Mac runner            | Fixed one line in the copy in 12 seconds. The project was untouched |
 | Connect flow, tasks, Command Center in Chrome   | Worked with sample data                                             |
 | Independent review by Codex                     | One defect, fixed                                                   |
+| New screens in the packaged app window          | Agent Manager, connect steps, task report                           |
+| Upgrade from 0.0.4                              | On a copy of real data, plus a project and a run: nothing was lost  |
+| Tests and app start on Windows, in CI           | Passed                                                              |
 
 ## Bugs found on the way
 
@@ -32,7 +35,6 @@ Date: 2026-12-22. Status: **built and tested on a Mac, not released**.
 ## Not tested yet
 
 - Claude Code handing a task to the real Codex. Claude Code is signed out on this Mac.
-- The new screens inside the packaged app window, and an upgrade from 0.0.4.
-- Windows, in CI and on a real PC.
+- Windows on a real PC, and automatic updates on Windows.
 
 The user guide and the video come at the end of the whole project.

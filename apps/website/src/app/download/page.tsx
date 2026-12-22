@@ -5,9 +5,9 @@ export default function Download() {
     <div className="page wide">
       <h1>Download The Hive</h1>
       <p>
-        Version {VERSION} is an early preview. You can add projects, run
-        commands in a separate copy, use a terminal and read your changes. It
-        cannot connect AI agents yet.
+        Version {VERSION} is an early preview. You can connect Codex CLI and
+        Claude Code, give them tasks, run commands in a separate copy, use a
+        terminal and read your changes.
       </p>
       <div className="platforms">
         <section>

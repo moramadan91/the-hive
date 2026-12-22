@@ -25,11 +25,11 @@ const steps = [
   },
   {
     title: "Connect your accounts",
-    text: "Sign in with each provider itself, or add your own API key.",
+    text: "Sign in to Codex CLI or Claude Code, each in its own program.",
   },
   {
     title: "Describe the work",
-    text: "Create a task and choose which connection it uses.",
+    text: "Create a task and choose which agent does it.",
   },
   {
     title: "Review the result",
@@ -256,7 +256,8 @@ export function Home() {
             </p>
             <DownloadLinks />
             <p className="note">
-              Version {VERSION}, early preview. It cannot connect agents yet
+              Version {VERSION}, early preview. Connects Codex CLI and Claude
+              Code
             </p>
           </div>
           <form className="demo" onSubmit={start}>
@@ -356,8 +357,8 @@ export function Home() {
           <div className="head">
             <h2>From a sentence to a reviewed change</h2>
             <p className="intro">
-              You can install the app today. Steps 2 to 4 arrive with agent
-              connections.
+              All four steps work today with Codex CLI and Claude Code. More
+              agents come later.
             </p>
           </div>
           <ol className="steps">
