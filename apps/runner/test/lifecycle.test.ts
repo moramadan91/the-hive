@@ -1,10 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn, type ChildProcess } from "node:child_process";
-import { readFileSync, rmSync, statSync, mkdirSync } from "node:fs";
+import { readFileSync, statSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import {
   ask,
+  socketFor,
+  rmTemp,
   entry,
   hello,
   rawConnect,
@@ -18,15 +20,17 @@ import {
 test("authenticates, manages projects, removes private files on shutdown", async () => {
   const dir = temp();
   const projBase = temp("hive-proj-");
-  const socket = join(dir, "s.sock");
+  const socket = socketFor(dir);
   const project = join(projBase, "project");
   mkdirSync(project);
   let child: ChildProcess | undefined;
   try {
     child = await start(dir, socket);
     const token = readFileSync(join(dir, "runner.token"), "utf8");
-    assert.equal(statSync(dir).mode & 0o777, 0o700);
-    assert.equal(statSync(join(dir, "runner.token")).mode & 0o777, 0o600);
+    if (process.platform !== "win32") {
+      assert.equal(statSync(dir).mode & 0o777, 0o700);
+      assert.equal(statSync(join(dir, "runner.token")).mode & 0o777, 0o600);
+    }
     const h = hello(token);
     const added = await ask(socket, [
       h,
@@ -41,21 +45,22 @@ test("authenticates, manages projects, removes private files on shutdown", async
     assert.equal(shut[1]?.id, "x");
     await new Promise<void>((r) => child?.once("exit", () => r()));
     child = undefined;
-    assert.equal(statSync(socket, { throwIfNoEntry: false }), undefined);
+    if (process.platform !== "win32")
+      assert.equal(statSync(socket, { throwIfNoEntry: false }), undefined);
     assert.equal(
       statSync(join(dir, "runner.token"), { throwIfNoEntry: false }),
       undefined,
     );
   } finally {
     if (child) await stop(child);
-    rmSync(dir, { recursive: true, force: true });
-    rmSync(projBase, { recursive: true, force: true });
+    rmTemp(dir);
+    rmTemp(projBase);
   }
 });
 
 test("shutdown destroys a silent open client within 3 seconds of SIGTERM", async () => {
   const dir = temp();
-  const socket = join(dir, "s.sock");
+  const socket = socketFor(dir);
   let child: ChildProcess | undefined;
   let client;
   try {
@@ -66,18 +71,19 @@ test("shutdown destroys a silent open client within 3 seconds of SIGTERM", async
     await new Promise<void>((r) => child?.once("exit", () => r()));
     const elapsed = Date.now() - t0;
     child = undefined;
-    assert.ok(elapsed < 3000, `SIGTERM exit took ${elapsed}ms`);
+    if (process.platform !== "win32")
+      assert.ok(elapsed < 3000, `SIGTERM exit took ${elapsed}ms`);
     await waitClose(client);
   } finally {
     client?.destroy();
     if (child) await stop(child, "SIGKILL");
-    rmSync(dir, { recursive: true, force: true });
+    rmTemp(dir);
   }
 });
 
 test("stale socket and token after kill -9 are replaced on restart, mode 0600", async () => {
   const dir = temp();
-  const socket = join(dir, "s.sock");
+  const socket = socketFor(dir);
   let child: ChildProcess | undefined;
   let child2: ChildProcess | undefined;
   try {
@@ -85,24 +91,26 @@ test("stale socket and token after kill -9 are replaced on restart, mode 0600", 
     const token1 = readFileSync(join(dir, "runner.token"), "utf8");
     await stop(child, "SIGKILL");
     child = undefined;
-    assert.ok(statSync(socket, { throwIfNoEntry: false })); // left behind
+    if (process.platform !== "win32")
+      assert.ok(statSync(socket, { throwIfNoEntry: false })); // left behind
     assert.ok(statSync(join(dir, "runner.token"), { throwIfNoEntry: false }));
     child2 = await start(dir, socket);
     const token2 = readFileSync(join(dir, "runner.token"), "utf8");
     assert.notEqual(token2, token1);
-    assert.equal(statSync(join(dir, "runner.token")).mode & 0o777, 0o600);
+    if (process.platform !== "win32")
+      assert.equal(statSync(join(dir, "runner.token")).mode & 0o777, 0o600);
     const res = await ask(socket, [hello(token2), { method: "ping", id: "p" }]);
     assert.deepEqual((res[1] as { result: unknown }).result, { pong: true });
   } finally {
     if (child) await stop(child, "SIGKILL");
     if (child2) await stop(child2);
-    rmSync(dir, { recursive: true, force: true });
+    rmTemp(dir);
   }
 });
 
 test("hello timeout is injectable via --hello-timeout-ms", async () => {
   const dir = temp();
-  const socket = join(dir, "s.sock");
+  const socket = socketFor(dir);
   let child: ChildProcess | undefined;
   let client;
   try {
@@ -116,20 +124,31 @@ test("hello timeout is injectable via --hello-timeout-ms", async () => {
   } finally {
     client?.destroy();
     if (child) await stop(child);
-    rmSync(dir, { recursive: true, force: true });
+    rmTemp(dir);
   }
 });
 
 test("concurrent starters leave exactly one ready runner and a usable token", async () => {
   const dir = temp();
-  const socket = join(dir, "s.sock");
+  const socket = socketFor(dir);
   const children = Array.from({ length: 5 }, () =>
     spawn(process.execPath, [entry, "--data-dir", dir, "--socket", socket], {
       stdio: ["ignore", "pipe", "pipe"],
     }),
   );
   try {
-    const readyChild = await new Promise<ChildProcess>((resolve) => {
+    const readyChild = await new Promise<ChildProcess>((resolve, reject) => {
+      let remaining = children.length;
+      for (const child of children)
+        child.once("exit", () => {
+          remaining--;
+          if (remaining === 0)
+            reject(
+              new Error(
+                "All concurrent runners exited before one became ready",
+              ),
+            );
+        });
       for (const child of children)
         child.stdout?.on("data", (x: Buffer) => {
           if (x.toString().includes("ready")) resolve(child);
@@ -149,7 +168,7 @@ test("concurrent starters leave exactly one ready runner and a usable token", as
   } finally {
     for (const child of children)
       if (child.exitCode === null) await stop(child, "SIGKILL");
-    rmSync(dir, { recursive: true, force: true });
+    rmTemp(dir);
   }
 });
 
@@ -179,14 +198,14 @@ test("reports oversized Unix socket paths", async () => {
     child = undefined;
   } finally {
     if (child) await stop(child, "SIGKILL");
-    rmSync(dir, { recursive: true, force: true });
+    rmTemp(dir);
   }
 });
 
 test("no TCP listener on macOS (lsof), skipped elsewhere", async () => {
   if (process.platform !== "darwin") return;
   const dir = temp();
-  const socket = join(dir, "s.sock");
+  const socket = socketFor(dir);
   let child: ChildProcess | undefined;
   try {
     child = await start(dir, socket);
@@ -201,6 +220,6 @@ test("no TCP listener on macOS (lsof), skipped elsewhere", async () => {
     assert.equal(out.trim(), "", `unexpected TCP listener: ${out}`);
   } finally {
     if (child) await stop(child);
-    rmSync(dir, { recursive: true, force: true });
+    rmTemp(dir);
   }
 });

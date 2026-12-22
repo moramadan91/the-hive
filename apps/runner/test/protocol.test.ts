@@ -1,10 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { ChildProcess } from "node:child_process";
-import { readFileSync, rmSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   ask,
+  socketFor,
+  rmTemp,
   collectUntilClose,
   hello,
   rawConnect,
@@ -17,7 +19,7 @@ import {
 
 async function setup() {
   const dir = temp();
-  const socket = join(dir, "s.sock");
+  const socket = socketFor(dir);
   const child = await start(dir, socket);
   const token = readFileSync(join(dir, "runner.token"), "utf8");
   return { dir, socket, child, token };
@@ -39,7 +41,7 @@ test("malformed JSON returns INVALID_JSON and closes", async () => {
   } finally {
     client?.destroy();
     if (c) await stop(c);
-    rmSync(dir, { recursive: true, force: true });
+    rmTemp(dir);
   }
 });
 
@@ -52,7 +54,7 @@ test("unknown method returns INVALID_REQUEST", async () => {
     assert.equal((res[1]?.error as { code: string }).code, "INVALID_REQUEST");
   } finally {
     if (c) await stop(c);
-    rmSync(dir, { recursive: true, force: true });
+    rmTemp(dir);
   }
 });
 
@@ -68,7 +70,7 @@ test("unknown key returns INVALID_REQUEST", async () => {
     assert.equal((res[1]?.error as { code: string }).code, "INVALID_REQUEST");
   } finally {
     if (c) await stop(c);
-    rmSync(dir, { recursive: true, force: true });
+    rmTemp(dir);
   }
 });
 
@@ -90,6 +92,6 @@ test("oversized frame over 1 MB is refused and connection closed", async () => {
   } finally {
     client?.destroy();
     if (c) await stop(c);
-    rmSync(dir, { recursive: true, force: true });
+    rmTemp(dir);
   }
 });

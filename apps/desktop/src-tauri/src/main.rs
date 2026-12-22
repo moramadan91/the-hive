@@ -1,9 +1,9 @@
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+mod transport;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::{fs, io::{BufRead, BufReader, Read, Write}, path::PathBuf, process::{Child, ChildStdin, Command, Stdio}, sync::{Arc, Mutex, atomic::{AtomicBool, Ordering}}, thread, time::{Duration, Instant}};
 use tauri::{Manager, menu::{Menu, MenuItem}, tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent}};
-use std::os::unix::net::UnixStream;
-use std::os::fd::AsRawFd;
 
 const PROTOCOL: u32 = 1;
 const MAX_FRAME: usize = 1024 * 1024;
@@ -13,7 +13,9 @@ struct Runner { child: Option<Child>, stdin: Option<ChildStdin>, owned: bool, la
 type Shared = Arc<Mutex<Runner>>;
 static QUITTING: AtomicBool = AtomicBool::new(false);
 
-fn data_dir() -> PathBuf { std::env::var_os("HOME").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("/tmp")).join("Library/Application Support/HIVE") }
+#[cfg(not(windows))] fn data_dir() -> PathBuf { std::env::var_os("HOME").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("/tmp")).join("Library/Application Support/HIVE") }
+#[cfg(windows)] fn data_dir() -> PathBuf { std::env::var_os("LOCALAPPDATA").map(PathBuf::from).or_else(|| std::env::var_os("USERPROFILE").map(|p| PathBuf::from(p).join("AppData/Local"))).unwrap_or_default().join("HIVE Data") }
+fn strip_verbatim_prefix(path: &str) -> &str { path.strip_prefix(r"\\?\").unwrap_or(path) }
 fn socket_path() -> PathBuf { data_dir().join("runner.sock") }
 fn hello(token: &str) -> Value { json!({"method":"hello","id":"hive-shell-hello","token":token,"hello":{"surface":"desktop","app_version":env!("CARGO_PKG_VERSION"),"min_protocol":PROTOCOL,"max_protocol":PROTOCOL}}) }
 fn read_frame(reader: &mut impl BufRead) -> Result<String, String> {
@@ -31,17 +33,12 @@ fn checked_reply(line: &str, id: &str) -> Result<Value, String> {
     if let Some(e) = v.get("error") { return Err(e.get("message").and_then(Value::as_str).unwrap_or("Runner request failed").to_string()); }
     v.get("result").cloned().ok_or_else(|| "Runner response has no result".into())
 }
-fn exchange(stream: &mut UnixStream, reader: &mut BufReader<UnixStream>, id: &str, msg: &Value) -> Result<Value, String> {
+fn exchange(stream: &mut impl Write, reader: &mut impl BufRead, id: &str, msg: &Value) -> Result<Value, String> {
     writeln!(stream, "{msg}").map_err(|e| e.to_string())?;
     checked_reply(&read_frame(reader)?, id)
 }
-fn request(method: &str, fields: Value) -> Result<Value, String> {
-    let mut stream = UnixStream::connect(socket_path()).map_err(|e| format!("Cannot connect to HIVE runner: {e}"))?;
-    let mut uid: libc::uid_t = 0;
-    let mut gid: libc::gid_t = 0;
-    if unsafe { libc::getpeereid(stream.as_raw_fd(), &mut uid, &mut gid) } != 0 || uid != unsafe { libc::geteuid() } { return Err("Runner socket peer has a different user".into()); }
-    stream.set_read_timeout(Some(Duration::from_secs(5))).map_err(|e| e.to_string())?;
-    stream.set_write_timeout(Some(Duration::from_secs(5))).map_err(|e| e.to_string())?;
+fn request_inner(method: &str, fields: Value) -> Result<Value, String> {
+    let mut stream: transport::Conn = transport::connect()?;
     let token = fs::read_to_string(data_dir().join("runner.token")).map_err(|e| format!("Cannot read runner token: {e}"))?;
     let mut reader = BufReader::new(stream.try_clone().map_err(|e| e.to_string())?);
     let reply = exchange(&mut stream, &mut reader, "hive-shell-hello", &hello(token.trim()))?;
@@ -50,11 +47,24 @@ fn request(method: &str, fields: Value) -> Result<Value, String> {
     if let (Some(dst), Some(src)) = (req.as_object_mut(), fields.as_object()) { for (k,v) in src { dst.insert(k.clone(),v.clone()); } }
     exchange(&mut stream, &mut reader, &id, &req)
 }
+#[cfg(unix)] fn request(method: &str, fields: Value) -> Result<Value, String> { request_inner(method, fields) }
+#[cfg(windows)] fn request(method: &str, fields: Value) -> Result<Value, String> {
+    let method = method.to_string();
+    let (tx, rx) = std::sync::mpsc::channel();
+    // shortcut: a hung exchange leaks one thread until the pipe closes, use overlapped I/O if that ever happens
+    thread::spawn(move || { let _ = tx.send(request_inner(&method, fields)); });
+    rx.recv_timeout(Duration::from_secs(5)).map_err(|_| "HIVE runner did not answer".to_string())?
+}
 fn restart_allowed(times: &mut Vec<Instant>, now: Instant) -> bool { times.retain(|t| now.duration_since(*t) < Duration::from_secs(60)); if times.len() >= 3 { return false; } times.push(now); true }
 fn start(app: &tauri::AppHandle) -> Result<(Child, ChildStdin, String), String> {
-    let node = app.path().resource_dir().map_err(|e| e.to_string())?.join("resources/runner/node"); let main = app.path().resource_dir().map_err(|e| e.to_string())?.join("resources/runner/main.mjs");
-    let home = std::env::var("HOME").unwrap_or_default();
-    let mut child = Command::new(node).arg(main).arg("--parent-stdin").env_clear().env("HOME", &home).env("PATH", std::env::var("PATH").unwrap_or_default()).env("TMPDIR", std::env::var("TMPDIR").unwrap_or_else(|_| "/tmp".into())).env("LANG", std::env::var("LANG").unwrap_or_else(|_| "en_US.UTF-8".into())).env("USER", std::env::var("USER").unwrap_or_default()).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().map_err(|e| format!("Could not start HIVE runner: {e}"))?;
+    let resource = app.path().resource_dir().map_err(|e| e.to_string())?; let node = PathBuf::from(strip_verbatim_prefix(&resource.join("resources/runner/node").display().to_string())); let main = PathBuf::from(strip_verbatim_prefix(&resource.join("resources/runner/main.mjs").display().to_string()));
+    #[cfg(unix)] let home = std::env::var("HOME").unwrap_or_default();
+    #[cfg(windows)] let node = node.with_file_name("node.exe");
+    let mut command = Command::new(node);
+    command.arg(main).arg("--parent-stdin").env_clear();
+    #[cfg(unix)] command.env("HOME", &home).env("PATH", std::env::var("PATH").unwrap_or_default()).env("TMPDIR", std::env::var("TMPDIR").unwrap_or_else(|_| "/tmp".into())).env("LANG", std::env::var("LANG").unwrap_or_else(|_| "en_US.UTF-8".into())).env("USER", std::env::var("USER").unwrap_or_default());
+    #[cfg(windows)] { use std::os::windows::process::CommandExt; command.envs(["PATH","PATHEXT","SystemRoot","windir","ComSpec","TEMP","TMP","USERPROFILE","HOMEDRIVE","HOMEPATH","USERNAME","LOCALAPPDATA","APPDATA"].into_iter().filter_map(|k| std::env::var_os(k).map(|v| (k,v)))).creation_flags(0x08000000); }
+    let mut child = command.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().map_err(|e| format!("Could not start HIVE runner: {e}"))?;
     let stdin = child.stdin.take().ok_or("Runner stdin unavailable")?; let mut stdout = child.stdout.take().ok_or("Runner stdout unavailable")?;
     let (tx, rx) = std::sync::mpsc::channel();
     thread::spawn(move || { let mut pending = Vec::new(); let mut reported = false; let mut buf = [0; 4096]; loop { match stdout.read(&mut buf) { Ok(0) | Err(_) => break, Ok(n) => { if reported { continue; } pending.extend_from_slice(&buf[..n]); if let Some(end) = pending.iter().position(|b| *b == b'\n') { let ready = pending[..end].strip_suffix(b"\r").unwrap_or(&pending[..end]) == b"ready"; let _ = tx.send(ready); reported = true; pending.clear(); } } } } });
@@ -83,7 +93,7 @@ fn launch(state: Shared, app: tauri::AppHandle, retry_failures: bool) {
     });
 }
 fn stop_once(app: &tauri::AppHandle) { if QUITTING.swap(true, Ordering::SeqCst) { return; } if let Some(state) = app.try_state::<Shared>() { let mut owned = None; if let Ok(mut r) = state.lock() { if r.owned { owned = r.child.take(); r.stdin.take(); r.owned = false; } } if owned.is_some() { let _ = request("shutdown", json!({})); if let Some(mut child) = owned { let until = Instant::now() + Duration::from_secs(3); while Instant::now() < until { if child.try_wait().ok().flatten().is_some() { return; } thread::sleep(Duration::from_millis(50)); } let _ = child.kill(); let _ = child.wait(); } } } }
-#[tauri::command] fn runner_status(state: tauri::State<Shared>) -> Status { let mut r = state.lock().unwrap(); if !r.owned && r.status.state == "running" && UnixStream::connect(socket_path()).is_err() { r.status.state = "stopped".into(); r.status.version = "—".into(); } r.status.clone() }
+#[tauri::command] fn runner_status(state: tauri::State<Shared>) -> Status { let mut r = state.lock().unwrap(); if !r.owned && r.status.state == "running" && !transport::reachable() { r.status.state = "stopped".into(); r.status.version = "—".into(); } r.status.clone() }
 #[tauri::command] fn projects_list() -> Result<Vec<Project>, String> { let value = request("projects.list", json!({}))?; let rows = value.as_array().ok_or("Invalid projects response")?; serde_json::from_value(Value::Array(rows.clone())).map_err(|_| "Invalid projects response".into()) }
 #[tauri::command] fn projects_add(path: String) -> Result<Project, String> { serde_json::from_value(request("projects.add", json!({"path":path}))?).map_err(|_| "Invalid project response".into()) }
 #[tauri::command] fn projects_remove(id: String) -> Result<(), String> { let v = request("projects.remove", json!({"projectId":id}))?; if v.get("removed").and_then(Value::as_bool) == Some(true) { Ok(()) } else { Err("Project was not registered".into()) } }
@@ -99,4 +109,4 @@ fn main() {
   TrayIconBuilder::new().menu(&menu).on_menu_event(|app,event| match event.id().as_ref() { "open" => show(app), "quit" => { stop_once(app); app.exit(0); }, _ => {} }).on_tray_icon_event(|tray,event| if let TrayIconEvent::Click{button:MouseButton::Left,button_state:MouseButtonState::Up,..}=event { show(tray.app_handle()); }).build(app)?; Ok(())
  }).on_window_event(|window,event| if let tauri::WindowEvent::CloseRequested{api,..}=event { api.prevent_close(); let _ = window.hide(); }).invoke_handler(tauri::generate_handler![runner_status,projects_list,projects_add,projects_remove]).build(tauri::generate_context!()).expect("HIVE desktop failed").run(|app,event| match event { tauri::RunEvent::Exit => stop_once(app), #[cfg(target_os="macos")] tauri::RunEvent::Reopen { .. } => show(app), _ => {} });
 }
-#[cfg(test)] mod tests { use super::*; #[test] fn hello_has_exact_strict_contract_keys() { let h = hello("secret"); assert_eq!(h.as_object().unwrap().keys().map(String::as_str).collect::<Vec<_>>(), vec!["hello","id","method","token"]); assert_eq!(h["hello"].as_object().unwrap().keys().map(String::as_str).collect::<Vec<_>>(), vec!["app_version","max_protocol","min_protocol","surface"]); assert_eq!(h["hello"]["surface"],"desktop"); } #[test] fn reply_requires_matching_id_and_result() { assert!(checked_reply(r#"{"id":"x","result":{}}"#, "x").is_ok()); assert!(checked_reply(r#"{"id":"y","result":{}}"#, "x").is_err()); assert!(checked_reply(r#"{"id":"x","error":{}}"#, "x").is_err()); } #[test] fn restart_limit_is_three_in_sixty_seconds() { let now=Instant::now(); let mut t=Vec::new(); assert!(restart_allowed(&mut t,now)); assert!(restart_allowed(&mut t,now+Duration::from_secs(1))); assert!(restart_allowed(&mut t,now+Duration::from_secs(2))); assert!(!restart_allowed(&mut t,now+Duration::from_secs(3))); assert!(restart_allowed(&mut t,now+Duration::from_secs(62))); } #[test] fn frame_reader_is_bounded() { let mut r=BufReader::new(&b"{}\n"[..]); assert_eq!(read_frame(&mut r).unwrap(),"{}\n"); let b=vec![b'x';MAX_FRAME+1]; assert!(read_frame(&mut BufReader::new(b.as_slice())).is_err()); } }
+#[cfg(test)] mod tests { use super::*; #[test] fn verbatim_prefix_is_removed() { assert_eq!(strip_verbatim_prefix(r"\\?\C:\Users\HIVE"), r"C:\Users\HIVE"); assert_eq!(strip_verbatim_prefix("/tmp/hive"), "/tmp/hive"); } #[test] fn hello_has_exact_strict_contract_keys() { let h = hello("secret"); assert_eq!(h.as_object().unwrap().keys().map(String::as_str).collect::<Vec<_>>(), vec!["hello","id","method","token"]); assert_eq!(h["hello"].as_object().unwrap().keys().map(String::as_str).collect::<Vec<_>>(), vec!["app_version","max_protocol","min_protocol","surface"]); assert_eq!(h["hello"]["surface"],"desktop"); } #[test] fn reply_requires_matching_id_and_result() { assert!(checked_reply(r#"{"id":"x","result":{}}"#, "x").is_ok()); assert!(checked_reply(r#"{"id":"y","result":{}}"#, "x").is_err()); assert!(checked_reply(r#"{"id":"x","error":{}}"#, "x").is_err()); } #[test] fn restart_limit_is_three_in_sixty_seconds() { let now=Instant::now(); let mut t=Vec::new(); assert!(restart_allowed(&mut t,now)); assert!(restart_allowed(&mut t,now+Duration::from_secs(1))); assert!(restart_allowed(&mut t,now+Duration::from_secs(2))); assert!(!restart_allowed(&mut t,now+Duration::from_secs(3))); assert!(restart_allowed(&mut t,now+Duration::from_secs(62))); } #[test] fn frame_reader_is_bounded() { let mut r=BufReader::new(&b"{}\n"[..]); assert_eq!(read_frame(&mut r).unwrap(),"{}\n"); let b=vec![b'x';MAX_FRAME+1]; assert!(read_frame(&mut BufReader::new(b.as_slice())).is_err()); } }

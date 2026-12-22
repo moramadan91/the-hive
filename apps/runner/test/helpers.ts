@@ -1,11 +1,26 @@
 import { spawn, type ChildProcess } from "node:child_process";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { connect, type Socket } from "node:net";
 import { PROTOCOL_VERSION } from "@hive/api-contracts";
 
 export const entry = join(process.cwd(), "apps/runner/src/main.ts");
+
+export function socketFor(dir: string): string {
+  return process.platform === "win32"
+    ? `\\\\.\\pipe\\${basename(dir)}`
+    : join(dir, "s.sock");
+}
+
+export function rmTemp(path: string): void {
+  rmSync(path, {
+    recursive: true,
+    force: true,
+    maxRetries: 10,
+    retryDelay: 100,
+  });
+}
 
 export function temp(prefix = "hive-runner-"): string {
   return mkdtempSync(join(tmpdir(), prefix));
@@ -27,7 +42,7 @@ export function hello(token: string, id = "h") {
 
 export async function start(
   dir: string,
-  socket = join(dir, "s.sock"),
+  socket = socketFor(dir),
   extra: string[] = [],
 ): Promise<ChildProcess> {
   const child = spawn(

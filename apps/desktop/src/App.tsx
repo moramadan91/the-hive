@@ -253,7 +253,11 @@ export function App() {
                       className="field mono"
                       value={path}
                       onChange={(e) => setPath(e.target.value)}
-                      placeholder="/Users/you/project"
+                      placeholder={
+                        windows
+                          ? "C:\\Users\\you\\project"
+                          : "/Users/you/project"
+                      }
                     />
                   </label>
                   <button className="btn gold" disabled={!path.trim()}>

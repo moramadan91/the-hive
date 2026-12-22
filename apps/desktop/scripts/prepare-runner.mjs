@@ -21,6 +21,17 @@ if (arg < 0 || !process.argv[arg + 1])
   throw new Error(
     "Usage: node scripts/prepare-runner.mjs --node <official-node-binary>",
   );
+const platform =
+  process.platform === "darwin" && process.arch === "arm64"
+    ? "darwin-arm64"
+    : process.platform === "win32" && process.arch === "x64"
+      ? "win32-x64"
+      : null;
+if (!platform)
+  throw new Error(
+    `Unsupported runner platform: ${process.platform}-${process.arch}`,
+  );
+const isMac = platform === "darwin-arm64";
 const node = resolve(process.argv[arg + 1]);
 if (!existsSync(node) || !statSync(node).isFile())
   throw new Error(`Node binary not found: ${node}`);
@@ -30,17 +41,20 @@ if (
   Number(version.stdout.trim().replace(/^v/, "").split(".")[0]) !== 26
 )
   throw new Error("The shipped Node binary must be major version 26");
-const dylibs = spawnSync("otool", ["-L", node], { encoding: "utf8" });
-if (dylibs.status !== 0) throw new Error(`otool -L failed: ${dylibs.stderr}`);
-const nonSystem = dylibs.stdout
-  .split("\n")
-  .slice(1)
-  .map((x) => x.trim().split(" ")[0])
-  .filter(
-    (x) => x && !x.startsWith("/System/Library/") && !x.startsWith("/usr/lib/"),
-  );
-if (nonSystem.length)
-  throw new Error(`Node links to non-system dylibs: ${nonSystem.join(", ")}`);
+if (isMac) {
+  const dylibs = spawnSync("otool", ["-L", node], { encoding: "utf8" });
+  if (dylibs.status !== 0) throw new Error(`otool -L failed: ${dylibs.stderr}`);
+  const nonSystem = dylibs.stdout
+    .split("\n")
+    .slice(1)
+    .map((x) => x.trim().split(" ")[0])
+    .filter(
+      (x) =>
+        x && !x.startsWith("/System/Library/") && !x.startsWith("/usr/lib/"),
+    );
+  if (nonSystem.length)
+    throw new Error(`Node links to non-system dylibs: ${nonSystem.join(", ")}`);
+}
 const out = join(tauri, "resources/runner");
 const nm = join(root, "node_modules");
 rmSync(out, { recursive: true, force: true });
@@ -62,8 +76,11 @@ cpSync(dbMigrations, migrationTarget, { recursive: true });
 const modules = join(out, "node_modules");
 rmSync(modules, { recursive: true, force: true });
 mkdirSync(modules, { recursive: true });
+const keyringPackage = isMac
+  ? "@napi-rs/keyring-darwin-arm64"
+  : "@napi-rs/keyring-win32-x64-msvc";
 for (const [pkg, files] of [
-  ["node-pty", ["lib", "prebuilds/darwin-arm64", "package.json"]],
+  ["node-pty", ["lib", `prebuilds/${platform}`, "package.json"]],
   ["@napi-rs/keyring", null],
 ]) {
   const src = join(nm, pkg),
@@ -76,23 +93,27 @@ for (const [pkg, files] of [
   } else
     cpSync(src, dst, {
       recursive: true,
-      filter: (p) =>
-        !p.includes("darwin-x64") &&
-        !p.includes("linux-") &&
-        !p.includes("win32-") &&
-        !p.includes("freebsd-"),
+      filter: (p) => {
+        if (!p.includes("@napi-rs/keyring-")) return true;
+        return p.includes(keyringPackage);
+      },
     });
 }
-const keyringNative = join(nm, "@napi-rs/keyring-darwin-arm64");
-const keyringNativeTarget = join(modules, "@napi-rs/keyring-darwin-arm64");
+const keyringNative = join(nm, keyringPackage);
+const keyringNativeTarget = join(modules, keyringPackage);
 if (!existsSync(keyringNative))
-  throw new Error("Missing @napi-rs/keyring-darwin-arm64 runtime package");
+  throw new Error(`Missing ${keyringPackage} runtime package`);
 cpSync(keyringNative, keyringNativeTarget, { recursive: true });
-const helper = join(modules, "node-pty/prebuilds/darwin-arm64/spawn-helper");
-if (existsSync(helper)) chmodSync(helper, 0o755);
+const helper = join(modules, `node-pty/prebuilds/${platform}/spawn-helper`);
+if (isMac && existsSync(helper)) chmodSync(helper, 0o755);
+if (!isMac) {
+  const prebuild = join(modules, `node-pty/prebuilds/${platform}`);
+  for (const f of readdirSync(prebuild))
+    if (f.endsWith(".pdb")) rmSync(join(prebuild, f), { force: true });
+}
 // A resource, not a Tauri externalBin: Tauri re-signs those with the app's
 // entitlements, and Node crashes at start without allow-jit.
-const binary = join(out, "node");
+const binary = join(out, isMac ? "node" : "node.exe");
 rmSync(binary, { force: true });
 cpSync(node, binary);
 chmodSync(binary, 0o755);
@@ -120,10 +141,11 @@ function findFiles(dir) {
     e.isDirectory() ? findFiles(join(dir, e.name)) : [join(dir, e.name)],
   );
 }
-for (const f of findFiles(modules)
-  .filter((x) => x.endsWith(".node") || x.endsWith("spawn-helper"))
-  .concat(binary))
-  sign(f);
+if (isMac)
+  for (const f of findFiles(modules)
+    .filter((x) => x.endsWith(".node") || x.endsWith("spawn-helper"))
+    .concat(binary))
+    sign(f);
 // Test exactly what ships, away from the repository's node_modules.
 const validation = mkdtempSync(join(tmpdir(), "hive-runner-check-"));
 cpSync(join(tauri, "resources"), validation, { recursive: true });
@@ -149,5 +171,5 @@ if (onlyKeyringFailed)
     "Warning: keyring self-test failed; continuing with packaged keyring runtime.",
   );
 console.log(
-  `Prepared Node ${version.stdout.trim()}, bundled runner, migrations and macOS arm64 native modules${identity ? `; signed with ${identity}` : "; ad-hoc signed"}.`,
+  `Prepared Node ${version.stdout.trim()}, bundled runner, migrations and ${platform} native modules${isMac ? (identity ? `; signed with ${identity}` : "; ad-hoc signed") : "; unsigned"}.`,
 );

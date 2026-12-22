@@ -1,11 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { ChildProcess } from "node:child_process";
-import { mkdirSync, readFileSync, rmSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import {
   ask,
+  socketFor,
+  rmTemp,
   hello,
   rawConnect,
   readLine,
@@ -17,7 +19,7 @@ import {
 test("kill -9 during projects.add loop: acked projects survive restart, integrity ok", async () => {
   const dir = temp();
   const base = temp("hive-proj-");
-  const socket = join(dir, "s.sock");
+  const socket = socketFor(dir);
   let child: ChildProcess | undefined;
   let child2: ChildProcess | undefined;
   let client;
@@ -77,7 +79,7 @@ test("kill -9 during projects.add loop: acked projects survive restart, integrit
     client?.destroy();
     if (child) await stop(child, "SIGKILL");
     if (child2) await stop(child2, "SIGKILL");
-    rmSync(dir, { recursive: true, force: true });
-    rmSync(base, { recursive: true, force: true });
+    rmTemp(dir);
+    rmTemp(base);
   }
 });

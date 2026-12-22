@@ -33,8 +33,8 @@ function defaultDir(): string {
   if (process.platform === "win32")
     return join(
       process.env.LOCALAPPDATA ?? join(homedir(), "AppData", "Local"),
-      "HIVE",
-    );
+      "HIVE Data",
+    ); // Keep user data outside the NSIS install directory.
   return join(
     process.env.XDG_DATA_HOME ?? join(homedir(), ".local", "share"),
     "HIVE",
@@ -179,18 +179,19 @@ function handle(socket: Socket, request: Request): unknown {
       });
     let path: string;
     try {
-      path = realpathSync(request.path);
+      path = realpathSync.native(request.path);
     } catch {
       throw Object.assign(
         new Error("Project directory does not exist or cannot be accessed"),
         { code: "INVALID_PATH" },
       );
     }
+    // Native realpaths preserve Windows casing and expand 8.3 aliases.
     const root = parse(path).root;
-    const home = realpathSync(homedir());
+    const home = realpathSync.native(homedir());
     let dataReal = dataDir;
     try {
-      dataReal = realpathSync(dataDir);
+      dataReal = realpathSync.native(dataDir);
     } catch {
       dataReal = resolve(dataDir);
     }

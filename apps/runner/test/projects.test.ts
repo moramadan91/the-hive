@@ -1,21 +1,44 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { ChildProcess } from "node:child_process";
-import {
-  mkdirSync,
-  readFileSync,
-  rmSync,
-  symlinkSync,
-  writeFileSync,
-} from "node:fs";
+import { mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, parse } from "node:path";
-import { ask, hello, start, stop, temp } from "./helpers.ts";
+import { socketFor, rmTemp, ask, hello, start, stop, temp } from "./helpers.ts";
+
+test("Windows and macOS path casing is canonicalized", async () => {
+  if (process.platform !== "darwin" && process.platform !== "win32") return;
+  const dir = temp();
+  const base = temp("hive-proj-");
+  const good = join(base, "GoodProject");
+  mkdirSync(good);
+  let child: ChildProcess | undefined;
+  try {
+    child = await start(dir);
+    const token = readFileSync(join(dir, "runner.token"), "utf8");
+    const home = homedir().toUpperCase();
+    const replies = await ask(socketFor(dir), [
+      hello(token),
+      { method: "projects.add", id: "home", path: home },
+      { method: "projects.add", id: "good", path: good },
+      { method: "projects.add", id: "duplicate", path: good.toUpperCase() },
+    ]);
+    assert.equal((replies[1]?.error as { code: string }).code, "INVALID_PATH");
+    assert.equal(
+      (replies[3]?.error as { code: string }).code,
+      "DUPLICATE_PROJECT",
+    );
+  } finally {
+    if (child) await stop(child);
+    rmTemp(dir);
+    rmTemp(base);
+  }
+});
 
 test("path rules for projects.add", async () => {
   const dir = temp();
   const base = temp("hive-proj-");
-  const socket = join(dir, "s.sock");
+  const socket = socketFor(dir);
   let child: ChildProcess | undefined;
   try {
     child = await start(dir, socket);
@@ -61,16 +84,16 @@ test("path rules for projects.add", async () => {
     assert.equal((await add(file)).error?.code, "INVALID_PATH");
     // symlink to home
     const link = join(base, "home-link");
-    symlinkSync(homedir(), link, "dir");
+    symlinkSync(homedir(), link, "junction");
     assert.equal((await add(link)).error?.code, "INVALID_PATH");
     // symlink to a real project is accepted (resolves to it)
     const linkGood = join(base, "good-link");
-    symlinkSync(good, linkGood, "dir");
+    symlinkSync(good, linkGood, "junction");
     const viaLink = await add(linkGood);
     assert.ok(viaLink.result?.id, JSON.stringify(viaLink));
   } finally {
     if (child) await stop(child);
-    rmSync(dir, { recursive: true, force: true });
-    rmSync(base, { recursive: true, force: true });
+    rmTemp(dir);
+    rmTemp(base);
   }
 });
