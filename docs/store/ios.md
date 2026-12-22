@@ -1,5 +1,7 @@
 # App Store: The Hive for iPhone
 
+Store name "The Hive: AI Agents", because plain "The Hive" was taken. Version 1.0.0, `dev.thehive.mobile`.
+
 iPhone only. Free, no in-app purchases. Mainland China is left out, because it asks for extra licences.
 
 ## Before submitting
@@ -12,13 +14,13 @@ Each line comes from a refusal of an earlier app, or from a rule that fits this 
 - [ ] 2.1: a review account in the sign-in fields, and the demo without an account.
 - [ ] 2.1: a published computer version that can pair phones, or the reviewer cannot use the main feature.
 - [ ] 5.1.1: Delete account in the app works against the live database.
-- [ ] 5.1.1: privacy policy live on the website, linked in the app, no word "draft". A support page with a contact address.
-- [ ] 5.1.2: the app asks before the first task goes to an AI company, and names the companies.
-- [ ] 5.1.1: App Privacy answers match the policy: email address, user ID, name, other user content. Linked, app functionality, no tracking.
-- [ ] 2.4.5 taught us: only permissions that are used. Here: camera and Face ID.
+- [x] 5.1.1: privacy policy live on the website, linked in the app, no word "draft". A support page with a contact address.
+- [x] 5.1.2: the app asks before the first task goes to an AI company, and names the companies.
+- [ ] 5.1.1: App Privacy answers match the policy: email address, user ID, name, other user content, other data (device names). Linked, app functionality, no tracking.
+- [x] 2.4.5 taught us: only permissions that are used. Here: camera and Face ID.
 - [ ] 1.2: the notes say that nothing is shared between users and that no pictures or videos are generated.
-- [ ] 2.3.3: screenshots show the app in use, not the sign-in page.
-- [ ] 3.1.1: no price, no offer and no link to buy anything.
+- [x] 2.3.3: screenshots show the app in use, not the sign-in page.
+- [x] 3.1.1: no price, no offer and no link to buy anything.
 
 ## Notes for App Review
 
