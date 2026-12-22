@@ -9,7 +9,14 @@ export default function Privacy() {
       </p>
       <p>
         The Hive runs on your computer and is designed so that The Hive servers
-        never receive provider credentials, source code, or local file paths.
+        never receive provider credentials, source files, or full folder paths.
+      </p>
+      <p>
+        Phone access is off for every project until you turn it on. When a phone
+        is paired and a project is on, our cloud stores the project name, a
+        short title for each task, its status and the agent&apos;s answer, so
+        that your phone can show them. A title or an answer can name a file or
+        quote code. Turning the project off deletes this from our cloud.
       </p>
       <p>
         An account is optional. If you create one, the website stores your email

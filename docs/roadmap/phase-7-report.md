@@ -1,6 +1,6 @@
 # Phase 7 report
 
-Date: 2026-12-22. Status: **built and tested on this Mac, not released**. The cloud change `20261224000000_remote.sql` is not applied to the live project yet.
+Date: 2026-12-22. Status: **released as 0.0.6, an early preview, for Mac and Windows**. The cloud change `20261224000000_remote.sql` is applied to the live project.
 
 ## What was built
 
@@ -59,6 +59,6 @@ The review found these, all fixed: a command refused as too early could have run
 
 ## Not tested yet
 
-- A run against the live cloud, with its Realtime channel. It needs the cloud change first.
-- Windows, until CI runs on this branch.
+- The whole path between a real phone and the live cloud. The pairing, command and task statements ran on the live database in one transaction that was rolled back, and passed. The live Realtime channel refused a stranger. A signed-in join was not tried.
+- Windows on a real PC, and automatic updates on Windows.
 - Phases 5 and 6 are not built. The owner chose to do this phase first.

@@ -398,6 +398,7 @@ export function Home() {
                   Connecting Codex CLI and Claude Code with your own account
                 </li>
                 <li>Giving an agent a task, with its answer and log</li>
+                <li>Choosing the Claude model and effort for each task</li>
                 <li>A Windows version, tried on test machines only</li>
               </ul>
             </div>
@@ -406,6 +407,7 @@ export function Home() {
               <ul>
                 <li>One agent that plans the work and shares it out</li>
                 <li>More agent programs</li>
+                <li>The phone app, to give agents work from anywhere</li>
                 <li>Previews of your running project</li>
                 <li>A first stable release</li>
               </ul>
