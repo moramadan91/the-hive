@@ -1,6 +1,6 @@
 # Phase 3 report
 
-Date: 2026-12-22. Status: **finished on the `phase-3` branch, not released**. The next app version is 0.0.4.
+Date: 2026-12-22. Status: **released as 0.0.4 on 2026-12-22** for Mac and Windows.
 
 ## What was built
 
@@ -32,17 +32,12 @@ Date: 2026-12-22. Status: **finished on the `phase-3` branch, not released**. Th
 - Deleting a copy failed with Git older than 2.36, which does not have `git worktree list -z`. Fixed.
 - The log of a finished run looked empty when it was selected again. Fixed.
 
+## The packaged app
+
+- Mac: opened on data from 0.0.3 and upgraded it. Adding a project, opening a terminal, a run in its own copy and agent detection worked. No process stayed after quitting.
+- Windows: tests and the automatic start test passed in CI.
+
 ## Not tested yet
 
-- These new pages in a packaged 0.0.4 app, on Mac or Windows.
-- The Windows build in CI with this code. The branch has not been pushed.
-- The last CI run on `main` failed only because GitHub had no free macOS machine.
-
-## Before release
-
-`apps/website/src/lib/release.ts` already says 0.0.4, but its sizes and checksums still belong to 0.0.3. **Do not deploy the website before they are replaced**: the 0.0.4 files do not exist yet, so the download buttons would fail.
-
-1. Push the branch and wait for CI on both systems.
-2. Build and sign 0.0.4 as described in the Phase 2 report, then open the packaged app once.
-3. Publish the release, then update `release.ts` and `latest.json`.
-4. Deploy the website. This also starts the automatic update.
+- The new pages on a real Windows PC, and automatic updates on Windows.
+- The macOS job in CI. GitHub had no free macOS machine; the same tests pass on a Mac here.
