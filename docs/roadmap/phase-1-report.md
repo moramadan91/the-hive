@@ -1,6 +1,6 @@
 # Phase 1 report
 
-Date: 2026-12-22. Status: **partly complete**. Everything that needs no outside account is built. Sign-in, notarization and Windows are open.
+Date: 2026-12-22. Status: **partly complete**. Everything that needs no outside account is built. Sign-in inside the desktop app and notarization are open.
 
 | Step                          | State                         | Evidence or what is missing                                                        |
 | ----------------------------- | ----------------------------- | ---------------------------------------------------------------------------------- |
@@ -31,7 +31,6 @@ Not proven: Developer ID signing, notarization, opening on another Mac, an updat
 
 - `main.rs` is dense and unformatted, because `rustfmt` is not installed. Format and split it before inviting contributors.
 - The website CSP allows inline scripts, which Next.js needs without nonces. Move to nonces before accounts open.
-- The app icon is a placeholder.
 - The privacy and terms pages are drafts.
 
 ## Needed from the project owner
@@ -45,8 +44,8 @@ Not proven: Developer ID signing, notarization, opening on another Mac, an updat
 
 - Developer ID Application certificate created and installed (expires 2028-01-21). The app and its runner sign with it and start on this Mac. They are not notarized yet.
 - Private repository created: `moramadan91/the-hive`. CI passes on macOS.
-- CI fails on Windows: 12 runner tests stop with `EACCES`, because the runner listens on a Unix socket path. Windows needs a named pipe that only the current user can open.
-- Interface prototype (black, dark canary gold, liquid glass): `docs/design/prototype.html`. The desktop app now uses it, with real runner data only.
+- Windows: the runner uses a named pipe there. The tests pass, the installer builds, and the installed app starts and reaches its runner on GitHub Windows machines. It is unsigned and has not been tried on a real Windows PC.
+- New brand and interface: logo and pattern as vectors in `brand/`, dark and light themes, and a Command Center that draws the runner and projects as a live network in the shape of the brand pattern. It shows real runner data only.
 - Supabase project created and the first migration applied: 20 tables, all with row level security. `tests/database/live-rls-check.sql` passed 17 of 17 checks on the live project: two users, a linked phone, the website session, a revoked desktop and the realtime channel. Users and sessions were simulated in SQL and rolled back.
 - An anonymous client was refused on 5 tables and on a private device channel.
 - A new project has no realtime message partitions until the first client connects. Before that, realtime notifications are lost.

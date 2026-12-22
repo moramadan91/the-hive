@@ -1,70 +1,55 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { descriptions, groups, type Project, type Status } from "./types";
 import { Icon, Mark } from "./icons";
+import { Graph } from "./Graph";
+import { Palette } from "./Palette";
 
-const navLabels: Record<string, string> = {
-  "AI Providers and Model Router": "AI Providers and Router",
+type Theme = "system" | "dark" | "light";
+type LogEvent = { time: string; text: string };
+const short: Record<string, string> = {
+  "AI Providers and Model Router": "AI Providers",
   "Devices and Remote Access": "Devices",
 };
-
-function Scene() {
-  return (
-    <svg
-      className="scene"
-      viewBox="0 0 1440 860"
-      preserveAspectRatio="xMidYMid slice"
-      aria-hidden="true"
-    >
-      <defs>
-        <linearGradient id="g1" x1="0" y1="0" x2="1" y2="1">
-          <stop stopColor="#f3cf45" />
-          <stop offset=".45" stopColor="#8a6a08" />
-          <stop offset="1" stopColor="#1c1502" />
-        </linearGradient>
-        <linearGradient id="g2" x1="0" y1="0" x2=".4" y2="1">
-          <stop stopColor="#1d1603" />
-          <stop offset="1" stopColor="#050403" />
-        </linearGradient>
-      </defs>
-      <path
-        d="M1010 90L1382 305L1382 735L1010 950L638 735L638 305z"
-        fill="url(#g2)"
-      />
-      <path
-        d="M1010 90L1382 305L1382 735L1010 950L638 735L638 305z"
-        fill="none"
-        stroke="url(#g1)"
-        strokeWidth="26"
-        opacity=".3"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M1010 90L1382 305L1382 735L1010 950L638 735L638 305z"
-        fill="none"
-        stroke="url(#g1)"
-        strokeWidth="2.5"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
+function readTheme(): Theme {
+  try {
+    const v = localStorage.getItem("the-hive.theme");
+    return v === "dark" || v === "light" ? v : "system";
+  } catch {
+    return "system";
+  }
 }
 
 export function App() {
-  const [tauri, setTauri] = useState(false);
-  const [windows, setWindows] = useState(false);
-  const [area, setArea] = useState("Command Center");
-  const [projects, setProjects] = useState<Project[]>([]);
-  const [status, setStatus] = useState<Status>({
-    state: "starting",
-    version: "—",
-    data_location: "—",
-  });
-  const [path, setPath] = useState("");
-  const [error, setError] = useState("");
-  const [removeId, setRemoveId] = useState<string | null>(null);
-  const cancelRef = useRef<HTMLButtonElement>(null);
-
+  const [tauri, setTauri] = useState(false),
+    [windows, setWindows] = useState(false),
+    [area, setArea] = useState("Command Center");
+  const [projects, setProjects] = useState<Project[]>([]),
+    [status, setStatus] = useState<Status>({
+      state: "starting",
+      version: "—",
+      data_location: "—",
+    });
+  const [path, setPath] = useState(""),
+    [error, setError] = useState(""),
+    [removeId, setRemoveId] = useState<string | null>(null),
+    [theme, setTheme] = useState<Theme>(readTheme);
+  const [log, setLog] = useState<LogEvent[]>([]),
+    [activity, setActivity] = useState(true),
+    [paletteOpen, setPaletteOpen] = useState(false);
+  const cancelRef = useRef<HTMLButtonElement>(null),
+    logRef = useRef<HTMLDivElement>(null),
+    stick = useRef(true),
+    previousRunner = useRef(""),
+    navRef = useRef<HTMLDivElement>(null),
+    indicatorRef = useRef<HTMLDivElement>(null);
+  const [resolvedTheme, setResolvedTheme] = useState<"dark" | "light">("dark"),
+    loadedOnce = useRef(false),
+    pollError = useRef("");
+  const addLog = (text: string) => {
+    const time = new Date().toLocaleTimeString("en-GB", { hour12: false });
+    setLog((old) => [...old.slice(-199), { time, text }]);
+  };
   async function refresh() {
     try {
       const [list, current] = await Promise.all([
@@ -72,10 +57,18 @@ export function App() {
         invoke<Status>("runner_status"),
       ]);
       setProjects(list);
+      if (!loadedOnce.current)
+        addLog(
+          `Loaded ${list.length} ${list.length === 1 ? "project" : "projects"}`,
+        );
+      loadedOnce.current = true;
       setStatus(current);
       setError("");
+      pollError.current = "";
     } catch (e) {
-      setError(String(e));
+      const message = String(e);
+      setError(message);
+      addLog(message);
     }
   }
   useEffect(() => {
@@ -87,13 +80,15 @@ export function App() {
     const timer = window.setInterval(() => {
       invoke<Status>("runner_status")
         .then((next) => {
-          setStatus((previous) => {
-            if (previous.state === "starting" && next.state === "running")
-              void refresh();
-            return next;
-          });
+          pollError.current = "";
+          setStatus(next);
         })
-        .catch((e) => setError(String(e)));
+        .catch((e) => {
+          const message = String(e);
+          setError(message);
+          if (pollError.current !== message) addLog(message);
+          pollError.current = message;
+        });
     }, 2000);
     return () => window.clearInterval(timer);
   }, []);
@@ -101,31 +96,84 @@ export function App() {
     if (removeId) cancelRef.current?.focus();
   }, [removeId]);
   useEffect(() => {
-    const key = (e: KeyboardEvent) => {
+    const fn = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setPaletteOpen((v) => !v);
+      }
       if (e.key === "Escape") setRemoveId(null);
     };
-    window.addEventListener("keydown", key);
-    return () => window.removeEventListener("keydown", key);
+    window.addEventListener("keydown", fn);
+    return () => window.removeEventListener("keydown", fn);
   }, []);
+  useEffect(() => {
+    try {
+      localStorage.setItem("the-hive.theme", theme);
+    } catch {
+      /* storage unavailable */
+    }
+    if (theme === "system") {
+      const media = matchMedia("(prefers-color-scheme: dark)");
+      const apply = () => {
+        const next = media.matches ? "dark" : "light";
+        document.documentElement.dataset.theme = next;
+        setResolvedTheme(next);
+      };
+      apply();
+      media.addEventListener("change", apply);
+      return () => media.removeEventListener("change", apply);
+    }
+    document.documentElement.dataset.theme = theme;
+    setResolvedTheme(theme);
+  }, [theme]);
+  useEffect(() => {
+    if (status.state !== "starting" && previousRunner.current !== status.state)
+      addLog(
+        status.state === "running"
+          ? "Runner is running"
+          : `Runner is ${status.state}`,
+      );
+    previousRunner.current = status.state;
+  }, [status.state]);
+  useLayoutEffect(() => {
+    const el = logRef.current;
+    if (el && stick.current) el.scrollTop = el.scrollHeight;
+  }, [log, area, activity]);
+  // Slide the shared highlight to the open area. It gets its transition only
+  // after the first placement, so it does not fly in at launch.
+  useLayoutEffect(() => {
+    const row = navRef.current?.querySelector<HTMLElement>("[aria-current]");
+    const mark = indicatorRef.current;
+    if (!row || !mark) return;
+    mark.style.transform = `translateY(${row.offsetTop}px)`;
+    const id = requestAnimationFrame(() => mark.classList.add("ready"));
+    return () => cancelAnimationFrame(id);
+  }, [area, tauri]);
   async function add(e: React.FormEvent) {
     e.preventDefault();
     try {
       await invoke("projects_add", { path });
+      const name = path.split(/[\\/]/).filter(Boolean).pop() || path;
+      addLog(`Added ${name}`);
       setPath("");
       await refresh();
       setError("");
     } catch (e) {
       setError(String(e));
+      addLog(String(e));
     }
   }
   async function remove(id: string) {
+    const name = projects.find((p) => p.id === id)?.name || id;
     try {
       await invoke("projects_remove", { id });
+      addLog(`Removed ${name}`);
       setRemoveId(null);
       await refresh();
       setError("");
     } catch (e) {
       setError(String(e));
+      addLog(String(e));
     }
   }
   function keyNav(e: React.KeyboardEvent) {
@@ -142,27 +190,33 @@ export function App() {
   if (!tauri)
     return (
       <main className="outside">
+        <Mark />
         <h1>The Hive</h1>
         <p>Open this in the Hive app to continue.</p>
       </main>
     );
-  const runnerOn = status.state === "running";
-  const header = (
-    <div className="head">
-      <h1>{area}</h1>
-    </div>
-  );
+  const runnerOn = status.state === "running",
+    navigate = (next: string) => setArea(next),
+    count = projects.length;
+  function openAdd() {
+    setArea("Projects");
+    setTimeout(() => document.getElementById("project-path")?.focus());
+  }
   return (
     <div className={`window${windows ? " windows" : ""}`}>
-      <Scene />
-      <div className="bar" data-tauri-drag-region aria-hidden="true" />
       <div className="app">
         <nav className="side" aria-label="Areas">
+          {!windows && <div className="mac-zone" data-tauri-drag-region />}
           <div className="brand">
             <Mark />
             <span>The Hive</span>
           </div>
-          <div className="nav-groups" onKeyDown={keyNav}>
+          <div className="nav-groups" ref={navRef} onKeyDown={keyNav}>
+            <div
+              className="nav-indicator"
+              ref={indicatorRef}
+              aria-hidden="true"
+            />
             {Object.entries(groups).map(([group, items]) => (
               <section key={group}>
                 <h2>{group}</h2>
@@ -170,211 +224,405 @@ export function App() {
                   <button
                     data-nav
                     key={item}
-                    title={navLabels[item] || item}
-                    aria-label={navLabels[item] || item}
+                    title={item}
+                    aria-label={item}
                     aria-current={area === item ? "page" : undefined}
-                    onClick={() => setArea(item)}
+                    onClick={() => navigate(item)}
                   >
                     <Icon name={item} />
-                    <span>{navLabels[item] || item}</span>
+                    <span>{short[item] || item}</span>
                   </button>
                 ))}
               </section>
             ))}
           </div>
-          <div className="runner">
-            <i className={`dot${runnerOn ? " good" : ""}`} />
-            {runnerOn ? "Runner is on" : `Runner: ${status.state}`}
-          </div>
         </nav>
-        <main className="content">
-          <section className="view">
-            {!descriptions[area] || area === "AI Providers and Model Router"
-              ? header
-              : null}
-            {error && (
-              <p role="alert" className="error">
-                {error}
-              </p>
-            )}
-            {area === "Command Center" ? (
-              <>
-                <form className="ask" onSubmit={(e) => e.preventDefault()}>
-                  <input
-                    aria-label="Describe the work"
-                    placeholder="Describe the work. The lead plans it and shares it out."
-                    disabled
-                  />
-                  {projects.length > 0 && (
-                    <select aria-label="Project" disabled>
-                      {projects.map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.name}
-                        </option>
-                      ))}
-                    </select>
-                  )}
-                  <button className="btn gold" disabled>
-                    Plan it
-                  </button>
-                </form>
-                <div className="split">
-                  <div>
-                    <div className="score pane">
-                      <p>
-                        No tasks yet. Planning arrives with agent connections.
-                      </p>
+        <div className="main-column">
+          <header className="topbar" data-tauri-drag-region>
+            <h1>{short[area] || area}</h1>
+            <div className="top-actions">
+              <button
+                className="search-trigger"
+                onClick={() => setPaletteOpen(true)}
+              >
+                <Icon name="Search" />
+                <span>Search or jump to</span>
+                <kbd>{windows ? "Ctrl K" : "⌘ K"}</kbd>
+              </button>
+              <button
+                className="icon-button"
+                aria-label={
+                  resolvedTheme === "dark"
+                    ? "Use light theme"
+                    : "Use dark theme"
+                }
+                title={
+                  resolvedTheme === "dark"
+                    ? "Use light theme"
+                    : "Use dark theme"
+                }
+                onClick={() =>
+                  setTheme(resolvedTheme === "dark" ? "light" : "dark")
+                }
+              >
+                <Icon name={resolvedTheme === "dark" ? "Moon" : "Sun"} />
+              </button>
+              <span className="runner-pill">
+                <i className={`dot${runnerOn ? " good" : ""}`} />
+                {runnerOn ? "Runner on" : `Runner ${status.state}`}
+              </span>
+            </div>
+          </header>
+          <main className="content">
+            <section
+              key={area}
+              className={`view ${area === "Command Center" ? "command-view" : ""}`}
+            >
+              {error && area !== "Projects" && (
+                <p role="alert" className="error">
+                  {error}
+                </p>
+              )}
+              {area === "Command Center" ? (
+                <div className="command-grid">
+                  <div className="stage">
+                    <Graph
+                      projects={projects}
+                      status={status.state}
+                      onNavigate={navigate}
+                      onAdd={openAdd}
+                    />
+                    <form
+                      className="composer"
+                      onSubmit={(e) => e.preventDefault()}
+                    >
+                      <div className="composer-row">
+                        <input
+                          aria-label="Describe the work"
+                          placeholder="Describe the work. The lead plans it and shares it out."
+                          disabled
+                        />
+                        {count > 0 && (
+                          <select aria-label="Project" disabled>
+                            {projects.map((p) => (
+                              <option key={p.id} value={p.id}>
+                                {p.name}
+                              </option>
+                            ))}
+                          </select>
+                        )}
+                        <button className="btn primary" disabled>
+                          Plan it
+                        </button>
+                      </div>
+                      <p>Planning turns on when agent connections arrive.</p>
+                    </form>
+                  </div>
+                  <section
+                    className={`activity${activity ? "" : " collapsed"}`}
+                  >
+                    <div className="activity-head">
+                      <h2>Activity</h2>
+                      <button
+                        className="icon-button small"
+                        aria-label={
+                          activity ? "Collapse activity" : "Expand activity"
+                        }
+                        aria-expanded={activity}
+                        onClick={() => setActivity(!activity)}
+                      >
+                        <Icon name="Chevron" />
+                      </button>
                     </div>
-                    <div className="detail pane">
-                      <h3>Runner</h3>
+                    {activity && (
+                      <div
+                        className="activity-log mono"
+                        role="log"
+                        aria-label="Session activity"
+                        ref={logRef}
+                        onScroll={(e) => {
+                          const el = e.currentTarget;
+                          stick.current =
+                            el.scrollHeight - el.scrollTop - el.clientHeight <
+                            28;
+                        }}
+                      >
+                        {log.map((entry, i) => (
+                          <div key={`${entry.time}-${i}`}>
+                            <time>{entry.time}</time>
+                            <span>{entry.text}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </section>
+
+                  <aside className="right-rail">
+                    <section className="rail-panel">
+                      <h2>Needs you</h2>
+                      <p className="muted">Nothing needs you.</p>
+                    </section>
+                    <section className="rail-panel">
+                      <h2>Runner</h2>
                       <dl>
                         <dt>Status</dt>
-                        <dd>{status.state}</dd>
+                        <dd>
+                          <i className={`dot${runnerOn ? " good" : ""}`} />
+                          {status.state}
+                        </dd>
                         <dt>Version</dt>
-                        <dd>{status.version}</dd>
+                        <dd className="mono">{status.version}</dd>
                         <dt>Projects</dt>
-                        <dd>{projects.length}</dd>
+                        <dd>{count}</dd>
                       </dl>
-                    </div>
-                  </div>
-                  <aside className="needs pane">
-                    <h3>Needs you</h3>
-                    <p>Nothing needs you.</p>
+                    </section>
+                    <section className="rail-panel">
+                      <div className="rail-title">
+                        <h2>Projects</h2>
+                        <button
+                          className="text-button"
+                          onClick={() => navigate("Projects")}
+                        >
+                          View all
+                        </button>
+                      </div>
+                      {count ? (
+                        projects.slice(0, 6).map((p) => (
+                          <button
+                            className="project-link"
+                            key={p.id}
+                            onClick={() => navigate("Projects")}
+                          >
+                            <span>{p.name}</span>
+                            <code>{p.default_branch}</code>
+                          </button>
+                        ))
+                      ) : (
+                        <>
+                          <p className="muted">No projects yet.</p>
+                          <button className="btn primary" onClick={openAdd}>
+                            <Icon name="Plus" />
+                            Add project
+                          </button>
+                        </>
+                      )}
+                    </section>
                   </aside>
                 </div>
-              </>
-            ) : area === "Projects" ? (
-              <>
-                <form className="addp" onSubmit={add}>
-                  <label htmlFor="project-path">
-                    Project folder
-                    <input
-                      id="project-path"
-                      className="field mono"
-                      value={path}
-                      onChange={(e) => setPath(e.target.value)}
-                      placeholder={
-                        windows
-                          ? "C:\\Users\\you\\project"
-                          : "/Users/you/project"
-                      }
-                    />
-                  </label>
-                  <button className="btn gold" disabled={!path.trim()}>
-                    Add project
-                  </button>
-                </form>
-                {projects.length === 0 ? (
-                  <div className="pane project-empty">
-                    No projects yet. Add a folder to start.
-                  </div>
-                ) : (
-                  <div className="pane table-wrap">
-                    <table>
-                      <thead>
-                        <tr>
-                          <th>Project</th>
-                          <th>Branch</th>
-                          <th>Remove</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {projects.map((p) => (
-                          <tr key={p.id}>
-                            <td>
-                              <b>{p.name}</b>
-                              <span className="mono muted">{p.root_path}</span>
-                            </td>
-                            <td className="mono">{p.default_branch}</td>
-                            <td>
-                              {removeId === p.id ? (
-                                <div className="confirm-row">
-                                  <span>
-                                    Remove from The Hive? Nothing will be
-                                    deleted from disk.
+              ) : area === "Projects" ? (
+                <div className="area-page">
+                  <form className="addp" onSubmit={add}>
+                    <label htmlFor="project-path">
+                      Project folder
+                      <input
+                        id="project-path"
+                        aria-describedby={error ? "project-error" : undefined}
+                        className="field mono"
+                        value={path}
+                        onChange={(e) => setPath(e.target.value)}
+                        placeholder={
+                          windows
+                            ? "C:\\Users\\you\\project"
+                            : "/Users/you/project"
+                        }
+                      />
+                    </label>
+                    <button className="btn primary" disabled={!path.trim()}>
+                      <Icon name="Plus" />
+                      Add project
+                    </button>
+                  </form>
+                  {error && (
+                    <p id="project-error" role="alert" className="error">
+                      {error}
+                    </p>
+                  )}
+                  {projects.length === 0 ? (
+                    <div className="empty project-empty">
+                      <div>
+                        <h2>No projects yet</h2>
+                        <p>Add a folder to start.</p>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="pane table-wrap">
+                      <table>
+                        <thead>
+                          <tr>
+                            <th>Project</th>
+                            <th>Branch</th>
+                            <th>Actions</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {projects.map((p) => (
+                            <tr key={p.id}>
+                              <td>
+                                <div className="project-name">
+                                  <span className="project-glyph">
+                                    <Icon name="Projects" />
                                   </span>
+                                  <div>
+                                    <b>{p.name}</b>
+                                    <span
+                                      className="mono muted path-text"
+                                      title={p.root_path}
+                                    >
+                                      {p.root_path}
+                                    </span>
+                                  </div>
+                                </div>
+                              </td>
+                              <td>
+                                <code>{p.default_branch}</code>
+                              </td>
+                              <td>
+                                {removeId === p.id ? (
+                                  <div className="confirm-row">
+                                    <span>
+                                      Remove from The Hive? Nothing will be
+                                      deleted from disk.
+                                    </span>
+                                    <button
+                                      className="btn danger"
+                                      onClick={() => void remove(p.id)}
+                                    >
+                                      Remove
+                                    </button>
+                                    <button
+                                      ref={cancelRef}
+                                      className="btn"
+                                      onClick={() => setRemoveId(null)}
+                                    >
+                                      Cancel
+                                    </button>
+                                  </div>
+                                ) : (
                                   <button
                                     className="btn"
-                                    onClick={() => void remove(p.id)}
+                                    onClick={() => setRemoveId(p.id)}
                                   >
                                     Remove
                                   </button>
-                                  <button
-                                    ref={cancelRef}
-                                    className="btn"
-                                    onClick={() => setRemoveId(null)}
-                                  >
-                                    Cancel
-                                  </button>
-                                </div>
-                              ) : (
-                                <button
-                                  className="btn"
-                                  onClick={() => setRemoveId(p.id)}
-                                >
-                                  Remove
-                                </button>
-                              )}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
+                                )}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+              ) : area === "Settings" ? (
+                <div className="area-page">
+                  <section className="settings">
+                    <h2>Appearance</h2>
+                    <div
+                      className="segmented"
+                      role="radiogroup"
+                      aria-label="Appearance"
+                    >
+                      {(["system", "dark", "light"] as Theme[]).map((v) => (
+                        <label key={v}>
+                          <input
+                            type="radio"
+                            name="theme"
+                            checked={theme === v}
+                            onChange={() => setTheme(v)}
+                          />
+                          {v[0].toUpperCase() + v.slice(1)}
+                        </label>
+                      ))}
+                    </div>
+                  </section>
+                  <section className="settings">
+                    <h2>Runner</h2>
+                    <dl>
+                      <dt>Status</dt>
+                      <dd>{status.state}</dd>
+                      <dt>Version</dt>
+                      <dd className="mono">{status.version}</dd>
+                      <dt>Data location</dt>
+                      <dd className="mono">{status.data_location}</dd>
+                    </dl>
+                  </section>
+                  <section className="settings">
+                    <h2>Account</h2>
+                    <p>Sign-in is not available in this build.</p>
+                  </section>
+                  <section className="settings">
+                    <h2>Open source and provider accounts</h2>
+                    <p>
+                      The Hive is free and open source. You connect your own
+                      accounts and are responsible for them and their provider
+                      terms. The Hive never sells, shares or pools access. Being
+                      free does not lift provider rules.
+                    </p>
+                  </section>
+                </div>
+              ) : area === "AI Providers and Model Router" ? (
+                <div className="area-page">
+                  <div className="intro">
+                    <p>
+                      Your own accounts, on this computer. The Hive is free and
+                      never resells access.
+                    </p>
+                    <p className="muted">
+                      You are responsible for your accounts and for following
+                      each provider's terms. The Hive keeps a connection out of
+                      automatic work when its provider forbids that.
+                    </p>
                   </div>
-                )}
-              </>
-            ) : area === "Settings" ? (
-              <div className="settings-layout">
-                <div className="pane settings">
-                  <dl>
-                    <dt>Runner status</dt>
-                    <dd>{status.state}</dd>
-                    <dt>Runner version</dt>
-                    <dd>{status.version}</dd>
-                    <dt>Data location</dt>
-                    <dd>{status.data_location}</dd>
-                  </dl>
-                  <p className="signin">
-                    Sign-in is not available in this build.
-                  </p>
+                  <div className="provider-list pane">
+                    {["Lead", "Worker", "Reviewer"].map((role) => (
+                      <div className="provider-row" key={role}>
+                        <span className="role-icon">{role[0]}</span>
+                        <b>{role}</b>
+                        <span className="muted">Not connected</span>
+                      </div>
+                    ))}
+                    <p>
+                      No connections yet. Connecting accounts is not built yet.
+                    </p>
+                  </div>
                 </div>
-                <section className="pane policy">
-                  <h2>Open source and provider accounts</h2>
-                  <p>
-                    The Hive is free and open source. You connect your own
-                    accounts and are responsible for them and their provider
-                    terms. The Hive never sells, shares or pools access. Being
-                    free does not lift provider rules.
-                  </p>
-                </section>
-              </div>
-            ) : area === "AI Providers and Model Router" ? (
-              <>
-                <div className="head-copy">
-                  <p>
-                    Your own accounts, on this computer. The Hive is free and
-                    never resells access.
-                  </p>
-                  <p className="muted">
-                    You are responsible for your accounts and for following each
-                    provider's terms. The Hive keeps a connection out of
-                    automatic work when its provider forbids that.
-                  </p>
+              ) : (
+                <div className="empty">
+                  <div>
+                    <span className="empty-icon">
+                      <Icon name={area} />
+                    </span>
+                    <h2>{short[area] || area}</h2>
+                    <p>{descriptions[area]}</p>
+                  </div>
                 </div>
-                <div className="pane provider-empty">
-                  No connections yet. Connecting accounts is not built yet.
-                </div>
-              </>
-            ) : (
-              <div className="empty">
-                <Mark />
-                <h1>{area}</h1>
-                <p>{descriptions[area]}</p>
-              </div>
-            )}
-          </section>
-        </main>
+              )}
+            </section>
+          </main>
+          <footer className="statusbar">
+            <span>
+              <i className={`dot${runnerOn ? " good" : ""}`} />
+              {status.state}
+            </span>
+            <code>{status.version}</code>
+            <span>
+              {count} {count === 1 ? "project" : "projects"}
+            </span>
+            <code className="location" title={status.data_location}>
+              {status.data_location}
+            </code>
+          </footer>
+        </div>
       </div>
+      <Palette
+        open={paletteOpen}
+        onClose={() => setPaletteOpen(false)}
+        area={area}
+        onNavigate={navigate}
+        theme={theme}
+        onTheme={setTheme}
+        onRefresh={() => void refresh()}
+      />
     </div>
   );
 }

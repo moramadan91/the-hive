@@ -79,3 +79,9 @@ Apache License 2.0. Users bring their own accounts. The public text is `../polic
 This changes the Codex plan. OpenAI documents Sign in with ChatGPT for open source and locally hosted apps, and shows how to run Codex app-server with the token it returns. That is The Hive's main way to use a ChatGPT plan. The Hive then holds an OAuth token that OpenAI issued **to The Hive** for this purpose. It goes in the OS keychain, is refreshed only by the runner, and reaches app-server through its environment as OpenAI documents. The Hive still never touches the Codex CLI's own login files.
 
 Limits in the preview: no hosted Responses tools such as image generation, and app-server must be restarted when the token is renewed. If The Hive is ever sold or hosted, this path must be reviewed first.
+
+## 17. Windows uses a named pipe
+
+The runner listens on `\\.\pipe\the-hive-runner-<user>`. The desktop app checks that the server process belongs to the same Windows user before it sends the token.
+
+Known limit: Node creates the pipe with default permissions, so other users on the same PC can open it for reading. They cannot complete the hello step, because they do not have the token.

@@ -1,12 +1,21 @@
 :root {
+  --background: #f8f8fb;
+  --text: #20212b;
+  --muted: #5f6173;
+  --lines: #dfe1ea;
+  --link: #5a49ae;
+  --error: #b4322a;
+  --input-border: #85879a;
+  --focus-ring: #7868c6;
+  --primary: #6f5fc0;
   font-family:
     system-ui,
     -apple-system,
     BlinkMacSystemFont,
     "Segoe UI",
     sans-serif;
-  color: #252525;
-  background: #faf9f6;
+  color: var(--text);
+  background: var(--background);
 }
 * {
   box-sizing: border-box;
@@ -28,9 +37,12 @@ footer {
   align-items: baseline;
   padding-top: 20px;
   padding-bottom: 20px;
-  border-bottom: 1px solid #dedbd5;
+  border-bottom: 1px solid var(--lines);
 }
 .brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   font-size: 18px;
   font-weight: 650;
   color: inherit;
@@ -42,17 +54,17 @@ nav {
   flex-wrap: wrap;
 }
 nav a {
-  color: inherit;
+  color: var(--link);
 }
 main {
   padding-top: 32px;
   padding-bottom: 48px;
 }
 footer {
-  border-top: 1px solid #dedbd5;
+  border-top: 1px solid var(--lines);
   padding-top: 20px;
   padding-bottom: 32px;
-  color: #716d67;
+  color: var(--muted);
 }
 h1 {
   font-size: 28px;
@@ -64,12 +76,12 @@ h2 {
   margin-top: 36px;
 }
 a {
-  color: inherit;
+  color: var(--link);
 }
 a:focus-visible,
 button:focus-visible,
 input:focus-visible {
-  outline: 2px solid #f5b21a;
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
 .skip {
@@ -79,8 +91,8 @@ input:focus-visible {
 .skip:focus {
   left: 16px;
   top: 16px;
-  background: #f5b21a;
-  color: #211a08;
+  background: var(--primary);
+  color: #fff;
   padding: 8px 12px;
   z-index: 10;
 }
@@ -93,7 +105,7 @@ input {
   width: 100%;
   font: inherit;
   padding: 9px 10px;
-  border: 1px solid #c9c5be;
+  border: 1px solid var(--input-border);
   border-radius: 6px;
   background: transparent;
   color: inherit;
@@ -103,9 +115,9 @@ button {
   cursor: pointer;
 }
 .primary {
-  background: #f5b21a;
-  color: #211a08;
-  border: 1px solid #d99d0d;
+  background: var(--primary);
+  color: #fff;
+  border: 1px solid var(--primary);
   border-radius: 6px;
   padding: 9px 16px;
   margin-top: 20px;
@@ -113,7 +125,7 @@ button {
 .quiet {
   background: transparent;
   color: inherit;
-  border: 1px solid #c9c5be;
+  border: 1px solid var(--input-border);
   border-radius: 6px;
   padding: 8px 14px;
   margin-top: 12px;
@@ -124,10 +136,10 @@ button {
   cursor: default;
 }
 .error {
-  border: 1px solid #bd5550;
+  border: 1px solid var(--error);
   border-radius: 6px;
   padding: 10px;
-  color: #8c2824;
+  color: var(--error);
 }
 table {
   border-collapse: collapse;
@@ -137,7 +149,7 @@ th,
 td {
   text-align: left;
   padding: 8px 6px;
-  border-bottom: 1px solid #dedbd5;
+  border-bottom: 1px solid var(--lines);
   overflow-wrap: anywhere;
 }
 @media (max-width: 480px) {
@@ -148,24 +160,28 @@ td {
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    color: #eceae5;
-    background: #191918;
+    --background: #20212b;
+    --text: #f8f8fb;
+    --muted: #a6a8b8;
+    --lines: #343647;
+    --link: #b0a5f0;
+    --error: #f2938a;
+    --input-border: #77798c;
+    --focus-ring: #75bce8;
+    color: var(--text);
+    background: var(--background);
   }
   .site-header,
   footer,
   th,
   td {
-    border-color: #3c3a36;
+    border-color: var(--lines);
   }
   footer {
-    color: #aaa69e;
-  }
-  input,
-  .quiet {
-    border-color: #57534c;
+    color: var(--muted);
   }
   .error {
-    color: #ff9b94;
+    color: var(--error);
   }
 }
 @media (prefers-reduced-motion: reduce) {
