@@ -483,7 +483,7 @@ dd {
 }
 .hero h1 {
   margin-left: -0.05em;
-  font-size: min(11.6vw, 24svh, 160px);
+  font-size: min(10.4vw, 24svh, 160px);
 }
 [data-line] {
   display: block;
