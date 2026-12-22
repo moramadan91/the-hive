@@ -18,6 +18,7 @@ import {
   Words,
   useColors,
 } from "./ui.tsx";
+import { storage } from "./storage.ts";
 
 const SITE = "https://thehive-app.vercel.app";
 const words = (error: unknown) =>
@@ -123,6 +124,10 @@ export function SignIn({
         onPress={() => void Linking.openURL(`${SITE}/reset`)}
       />
       <Link title="Try the demo without an account" onPress={demo} />
+      <Link
+        title="Privacy policy"
+        onPress={() => void Linking.openURL(`${SITE}/privacy`)}
+      />
     </Screen>
   );
 }
@@ -439,7 +444,22 @@ export function NewTask({
   const [agent, setAgent] = useState("");
   const [text, setText] = useState("");
   const [edit, setEdit] = useState(false);
+  const [asking, setAsking] = useState(false);
   const request = useRequest(cloud, front, started);
+  const send = () =>
+    void request.send(() =>
+      cloud.sign(computer.id, {
+        type: "agent_task_request",
+        project_id: project!,
+        agent_id: agent || null,
+        task: {
+          title: text.trim().split("\n")[0]!.slice(0, 200),
+          description: text.trim(),
+          acceptance_criteria: ["The task above is done."],
+        },
+        requested_policy: edit ? "standard" : "read_only",
+      }),
+    );
   if (request.state === "waiting")
     return (
       <Screen title="Waiting for your computer" back={back}>
@@ -461,6 +481,34 @@ export function NewTask({
         </Words>
       </Screen>
     );
+  if (asking)
+    return (
+      <Screen title="Before your first task" back={() => setAsking(false)}>
+        <Words>
+          Your task goes through The Hive to your computer. There, the agent you
+          connected sends it, with the project files it needs, to its own
+          company: Anthropic for Claude Code, OpenAI for Codex, Meta for Muse
+          Code or Google for Antigravity.
+        </Words>
+        <Words>
+          This happens under your own account with that company. Do not send
+          anything it should not see.
+        </Words>
+        <Link
+          title="Privacy policy"
+          onPress={() => void Linking.openURL(`${SITE}/privacy`)}
+        />
+        <Button
+          title="Agree and send"
+          onPress={() => {
+            void storage.set("hive.ai_agreed", "yes").catch(() => {});
+            setAsking(false);
+            send();
+          }}
+        />
+        <Button quiet title="Do not send" onPress={() => setAsking(false)} />
+      </Screen>
+    );
   const change =
     <T,>(set: (value: T) => void) =>
     (value: T) => {
@@ -477,18 +525,9 @@ export function NewTask({
           busy={request.state === "sending"}
           disabled={!text.trim()}
           onPress={() =>
-            void request.send(() =>
-              cloud.sign(computer.id, {
-                type: "agent_task_request",
-                project_id: project!,
-                agent_id: agent || null,
-                task: {
-                  title: text.trim().split("\n")[0]!.slice(0, 200),
-                  description: text.trim(),
-                  acceptance_criteria: ["The task above is done."],
-                },
-                requested_policy: edit ? "standard" : "read_only",
-              }),
+            void storage.get("hive.ai_agreed").then(
+              (agreed) => (agreed ? send() : setAsking(true)),
+              () => setAsking(true),
             )
           }
         />
@@ -565,7 +604,8 @@ export function TaskPage({
   usePoll(
     async () => {
       setResult(await cloud.result(task.id));
-      setLoaded(true);
+      // An empty answer only counts once the task has ended.
+      setLoaded(over);
     },
     4000,
     // The last words arrive just after the last status.
@@ -641,6 +681,7 @@ export function Settings({
   const [error, setError] = useState("");
   const [asking, setAsking] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const demo = cloud.email() === null;
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState("");
@@ -659,7 +700,7 @@ export function Settings({
   return (
     <Screen title="Settings" back={back}>
       <Card>
-        <Words>{cloud.email() ?? ""}</Words>
+        <Words>{demo ? "Demo, no account" : cloud.email()!}</Words>
         <Words muted>{`This phone is called ${cloud.deviceName}.`}</Words>
       </Card>
       <Heading>Computers</Heading>
@@ -669,10 +710,14 @@ export function Settings({
           <Words muted>{seen(x)}</Words>
         </Card>
       ))}
-      <Button quiet title="Pair another computer" onPress={pair} />
-      <Words muted>
-        To unpair, remove this phone under Devices on that computer.
-      </Words>
+      {!demo && (
+        <>
+          <Button quiet title="Pair another computer" onPress={pair} />
+          <Words muted>
+            To unpair, remove this phone under Devices on that computer.
+          </Words>
+        </>
+      )}
       <Heading>Lock</Heading>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
         <View style={{ flex: 1 }}>
@@ -688,8 +733,22 @@ export function Settings({
         />
       </View>
       <Problem>{error}</Problem>
+      <Heading>About</Heading>
+      <Words muted>
+        The Hive is free and open source. There is nothing to buy.
+      </Words>
+      <Link
+        title="Privacy policy"
+        onPress={() => void Linking.openURL(`${SITE}/privacy`)}
+      />
+      <Link
+        title="Terms"
+        onPress={() => void Linking.openURL(`${SITE}/terms`)}
+      />
       <Heading>Account</Heading>
-      {asking ? (
+      {demo ? (
+        <Button quiet title="Leave the demo" onPress={signOut} />
+      ) : asking ? (
         <>
           <Words>
             This phone forgets your account and every pairing. You pair again
@@ -701,7 +760,7 @@ export function Settings({
       ) : (
         <Button quiet title="Sign out" onPress={() => setAsking(true)} />
       )}
-      {deleting ? (
+      {demo ? null : deleting ? (
         <>
           <Words>
             This deletes your account, its devices and everything The Hive

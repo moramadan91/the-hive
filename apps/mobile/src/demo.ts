@@ -38,7 +38,7 @@ export function createDemo(now: () => number = Date.now): Cloud {
   const ends = new Map<string, number>();
   let count = 2;
   return {
-    email: () => "Demo, no account",
+    email: () => null,
     deviceName: "Demo phone",
     open: async () => true,
     signIn: async () => {},

@@ -59,6 +59,7 @@ export default function App() {
     setLock(false);
     setLocked(false);
     void storage.remove("hive.lock");
+    void storage.remove("hive.ai_agreed");
     setPage({ name: "sign_in" });
   }, []);
 
