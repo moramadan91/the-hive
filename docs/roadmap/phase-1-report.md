@@ -2,16 +2,16 @@
 
 Date: 2026-12-22. Status: **partly complete**. Everything that needs no outside account is built. Sign-in, notarization and Windows are open.
 
-| Step | State | Evidence or what is missing |
-|---|---|---|
-| 1.1 Packaging proof | **Gate open** | See below |
-| 1.2 CI and rules | Written, never run on GitHub | There is no remote yet. The dependency and secret checks run locally in `npm test` |
-| 1.3 Cloud schema, sign-in | Migration ready, not applied | Needs a Supabase project, a container runtime and a Google OAuth client |
-| 1.4 Runner and local database | Done on macOS | Killed during writes: nothing confirmed was lost. Token needed. No TCP port |
-| 1.5 Desktop shell | Works without sign-in | Sign-in and device registration need 1.3 |
-| 1.6 Website shell | Built and opened locally | Sign-in, reset and device pages never ran against real Supabase |
-| 1.7 Mobile shell | Postponed | Decision 3 |
-| 1.8 Review | Done for the code that exists | Repeat for auth and RLS after 1.3 |
+| Step                          | State                         | Evidence or what is missing                                                        |
+| ----------------------------- | ----------------------------- | ---------------------------------------------------------------------------------- |
+| 1.1 Packaging proof           | **Gate open**                 | See below                                                                          |
+| 1.2 CI and rules              | Written, never run on GitHub  | There is no remote yet. The dependency and secret checks run locally in `npm test` |
+| 1.3 Cloud schema, sign-in     | Migration ready, not applied  | Needs a Supabase project, a container runtime and a Google OAuth client            |
+| 1.4 Runner and local database | Done on macOS                 | Killed during writes: nothing confirmed was lost. Token needed. No TCP port        |
+| 1.5 Desktop shell             | Works without sign-in         | Sign-in and device registration need 1.3                                           |
+| 1.6 Website shell             | Built and opened locally      | Sign-in, reset and device pages never ran against real Supabase                    |
+| 1.7 Mobile shell              | Postponed                     | Decision 3                                                                         |
+| 1.8 Review                    | Done for the code that exists | Repeat for auth and RLS after 1.3                                                  |
 
 ## Packaging proof
 
@@ -40,3 +40,10 @@ Not proven: Developer ID signing, notarization, opening on another Mac, an updat
 2. A Supabase project, and OrbStack or Docker on this Mac
 3. A Google OAuth client
 4. A public repository, so CI can run and the provider messages in `../policy/provider-letters.md` have a link
+
+## Update, 2026-12-22
+
+- Developer ID Application certificate created and installed (expires 2028-01-21). A test file signs with it. The app itself is not signed with it or notarized yet.
+- Private repository created: `moramadan91/hive-platform`. CI passes on macOS.
+- CI fails on Windows: 12 runner tests stop with `EACCES`, because the runner listens on a Unix socket path. Windows needs a named pipe that only the current user can open.
+- Interface prototype (black, dark canary gold, liquid glass): `docs/design/prototype.html`. It is not in the app yet.
