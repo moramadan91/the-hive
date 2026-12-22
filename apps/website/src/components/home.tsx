@@ -5,7 +5,7 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
 import Lenis from "lenis";
 import "lenis/dist/lenis.css";
-import { VERSION } from "../lib/release.ts";
+import { VERSION, WINDOWS_VERSION } from "../lib/release.ts";
 import { createHive, type Hive } from "../scene/engine.ts";
 import { AppWindow } from "./app-window.tsx";
 import { Network } from "./network.tsx";
@@ -394,7 +394,10 @@ export function Home() {
                 <li>Running commands, with logs, in a separate Git copy</li>
                 <li>A terminal in every project, and changes line by line</li>
                 <li>Finding the agent programs you already have</li>
-                <li>A Windows version, tried on test machines only</li>
+                <li>
+                  An older version for Windows ({WINDOWS_VERSION}), tried on
+                  test machines only
+                </li>
               </ul>
             </div>
             <div className="later">

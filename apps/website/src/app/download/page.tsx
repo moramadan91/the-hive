@@ -1,4 +1,4 @@
-import { VERSION, downloads } from "../../lib/release.ts";
+import { VERSION, WINDOWS_VERSION, downloads } from "../../lib/release.ts";
 
 export default function Download() {
   return (
@@ -32,7 +32,11 @@ export default function Download() {
         </section>
         <section>
           <h2>Windows</h2>
-          <p>64-bit (x64). {downloads.windows.size}.</p>
+          <p>
+            64-bit (x64). {downloads.windows.size}. This is version{" "}
+            {WINDOWS_VERSION}, without the terminal, runs and Git pages.{" "}
+            {VERSION} is not out for Windows yet.
+          </p>
           <a className="primary" href="/download/windows">
             Download for Windows
           </a>

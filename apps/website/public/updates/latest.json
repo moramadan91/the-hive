@@ -1,15 +1,11 @@
 {
-  "version": "0.0.3",
-  "notes": "Automatic updates, account page and session management",
-  "pub_date": "2026-12-22T15:20:21.737Z",
+  "version": "0.0.4",
+  "notes": "Terminal, runs in a separate Git copy, changes line by line and agent detection",
+  "pub_date": "2026-12-22T19:18:10Z",
   "platforms": {
     "darwin-aarch64": {
-      "url": "https://github.com/moramadan91/the-hive/releases/download/v0.0.3/The-Hive-0.0.3-mac-apple-silicon.app.tar.gz",
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRMzBKRk9rZk1pNG1McUduSXk0d1dFS0dKRkNweG9zcFpPbndnSEhsYWNtWGVrOXg4b0VHc2l5NkY0ZGswVVc5OEJQd1E0cnJQR0xjZjlNL1poc0w4eGhpSWpMZmpZbHdnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3OTUyMzY1CWZpbGU6VGhlIEhpdmUuYXBwLnRhci5negl2ZXJzaW9uOjAuMC4zCjJ1enIvUW1IZmZ5UDF5MTk0MGtjdVhrUHRpS2lYb0ZxZTN6RGJTU2tSY1B5aDNEZm1uTzZsWEFjQThKaXV6c3loNGV2WVRZVEJYY3ZNaE1oK0ovNUNnPT0K"
-    },
-    "windows-x86_64": {
-      "url": "https://github.com/moramadan91/the-hive/releases/download/v0.0.3/The-Hive-0.0.3-windows-x64-setup.exe",
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRMzBKRk9rZk1pNHFWZUcvSDd4RklrdkFBQisyanlld0d2Ui9UbStWUWNnNjBQcHRHZ1BIZndBNk9pSy9FaEhFRHBYNHllQVZReFVsRWJjdHRvN2ZxdExGak5OVENXN3dZPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3OTUyODIxCWZpbGU6VGhlLUhpdmUtMC4wLjMtd2luZG93cy14NjQtc2V0dXAuZXhlCXZlcnNpb246MC4wLjMKM0duYndRbWlXZW15YjNrVS9NMDJnSWU0bWh0OGd3TTdzZmlIR1hYT3ZsNlloRE9zVDFNYUoycFRUNVZOZmtjd2pXN0F4ajgyYU1GMEtjRDFjb2VYRGc9PQo="
+      "url": "https://github.com/moramadan91/the-hive/releases/download/v0.0.4/The-Hive-0.0.4-mac-apple-silicon.app.tar.gz",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRMzBKRk9rZk1pNG5oSW1qWHFCTzI0SVhjeGFaWDZkbzRoUVVMTTc5dkZTTUNpWGpScjZKUFFtWW9QdHc0dXp3ZXFFSjZ5dVlJelFnWU50VnBYL3JHZkVPZjEzYTd4UUFFPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3OTY2NzI1CWZpbGU6VGhlIEhpdmUuYXBwLnRhci5negl2ZXJzaW9uOjAuMC40CnluMGVCRE82ckxFL0d4Tld3a0tmWHlLMXRHMXU1MEljanJ5UzU1NE0zNENDY1I2UHNGN1d1WHpxUlpYc1M0L216V001aHZwYjBWaWllbFJIR1ltcUJRPT0K"
     }
   }
 }
