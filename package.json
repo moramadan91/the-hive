@@ -12,7 +12,7 @@
   ],
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "node --test --test-timeout=30000 \"packages/**/*.test.ts\" \"integrations/**/*.test.ts\" \"apps/**/*.test.ts\" \"tests/**/*.test.ts\"",
+    "test": "node --test --test-timeout=60000 \"packages/**/*.test.ts\" \"integrations/**/*.test.ts\" \"apps/**/*.test.ts\" \"tests/**/*.test.ts\"",
     "format": "prettier --write packages integrations apps tests scripts"
   },
   "devDependencies": {

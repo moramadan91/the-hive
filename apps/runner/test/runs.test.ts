@@ -15,7 +15,8 @@ import { Runs, type RunRow } from "../src/runs.ts";
 import { setSettings } from "../src/settings.ts";
 import type { Git } from "../src/common.ts";
 
-const wait = async (fn: () => boolean, ms = 6000) => {
+// Long, because Windows test machines start programs slowly.
+const wait = async (fn: () => boolean, ms = 20000) => {
   const until = Date.now() + ms;
   while (Date.now() < until) {
     if (fn()) return;

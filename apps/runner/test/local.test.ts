@@ -91,7 +91,8 @@ test("a run, its copy, a terminal and the limits work over the socket", async ()
       return (reply.result ?? reply.error) as any;
     };
     const until = async (done: (row: any) => boolean) => {
-      for (let i = 0; i < 200; i++) {
+      // Long, because Windows test machines start programs slowly.
+      for (let i = 0; i < 500; i++) {
         const row = (await call("runs.list"))[0];
         if (done(row)) return row;
         await new Promise((resolve) => setTimeout(resolve, 50));
