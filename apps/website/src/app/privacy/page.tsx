@@ -1,3 +1,5 @@
+import { SUPPORT_EMAIL } from "../../lib/release.ts";
+
 export default function Privacy() {
   return (
     <div className="page">
@@ -49,7 +51,12 @@ export default function Privacy() {
       <p>
         In the phone app, open Settings and choose Delete account. This deletes
         the account and everything stored with it in our cloud. Files and
-        projects on your computer stay.
+        projects on your computer stay. Without the phone app, write to us from
+        the email address of the account.
+      </p>
+      <h2>Questions</h2>
+      <p>
+        Write to <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>.
       </p>
     </div>
   );
