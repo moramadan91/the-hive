@@ -1,5 +1,7 @@
 "use client";
-import { useActionState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
+import { PASSWORD_MISMATCH_MESSAGE } from "../../lib/config.ts";
+import { PasswordField } from "../password-field.tsx";
 import {
   changePassword,
   revokeOthers,
@@ -87,6 +89,15 @@ function ProfileForm({
 }
 function PasswordForm({ email }: { email: string }) {
   const [state, action, pending] = useActionState(changePassword, {});
+  const [password, setPassword] = useState("");
+  const [confirmation, setConfirmation] = useState("");
+  const confirmationRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (state.notice) {
+      setPassword("");
+      setConfirmation("");
+    }
+  }, [state]);
   return (
     <form action={action}>
       <input
@@ -99,24 +110,42 @@ function PasswordForm({ email }: { email: string }) {
         tabIndex={-1}
         aria-hidden="true"
       />
-      <label htmlFor="current-password">Current password</label>
-      <input
+      <PasswordField
         id="current-password"
         name="current_password"
-        type="password"
+        label="Current password"
         autoComplete="current-password"
-        required
-        aria-describedby="password-message"
+        describedBy="password-message"
       />
-      <label htmlFor="new-password">New password</label>
-      <input
+      <PasswordField
         id="new-password"
         name="password"
-        type="password"
+        label="New password"
         autoComplete="new-password"
-        required
-        minLength={12}
-        aria-describedby="password-message"
+        minLength={8}
+        describedBy="password-message"
+        value={password}
+        onChange={(value) => {
+          setPassword(value);
+          confirmationRef.current?.setCustomValidity(
+            value === confirmation ? "" : PASSWORD_MISMATCH_MESSAGE,
+          );
+        }}
+      />
+      <PasswordField
+        id="confirm-new-password"
+        name="confirm_password"
+        label="Confirm new password"
+        autoComplete="new-password"
+        describedBy="password-message"
+        value={confirmation}
+        onChange={(value) => {
+          setConfirmation(value);
+          confirmationRef.current?.setCustomValidity(
+            password === value ? "" : PASSWORD_MISMATCH_MESSAGE,
+          );
+        }}
+        inputRef={confirmationRef}
       />
       <Message state={state} id="password-message" />
       <button className="primary" disabled={pending}>

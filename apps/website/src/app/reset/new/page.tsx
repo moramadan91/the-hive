@@ -15,7 +15,7 @@ export default async function ResetNew() {
   return (
     <div className="page">
       <h1>Set a new password</h1>
-      <p>Use a password of at least 12 characters.</p>
+      <p>Use at least 8 characters, with a letter and a number.</p>
       <ResetNewForm />
     </div>
   );

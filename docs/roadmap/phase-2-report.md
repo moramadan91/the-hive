@@ -35,8 +35,8 @@ Signed test builds 0.0.3 and 0.0.4 with their own identifier and data folder, ag
 
 ## Still needed from the project owner
 
-1. Custom SMTP in Supabase: set up on 2026-12-22 through Gmail. Gmail caps how many emails an account can send a day, so move to a mail service with an own domain as sign-ups grow. A test email was accepted for sending; its arrival still has to be confirmed.
-2. The confirmation and reset templates now use `/auth/confirm` with a token hash, so links also work in another browser. Still to do: turn on "Secure password change".
+1. Custom SMTP in Supabase: set up on 2026-12-22 through Gmail. Gmail caps how many emails an account can send a day, so move to a mail service with an own domain as sign-ups grow. A real reset email arrived, but in the spam folder.
+2. The confirmation and reset templates now use `/auth/confirm` with a token hash, so links also work in another browser. "Secure password change" stays off: it refuses a change from a session older than 24 hours, and the account page has no step for that yet.
 3. A backup of the update signing key.
 
 People on 0.0.2 install 0.0.3 by hand once. Later versions arrive by themselves.

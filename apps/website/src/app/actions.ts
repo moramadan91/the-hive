@@ -10,6 +10,7 @@ import {
   getSupabaseConfig,
   isUuid,
   validatePassword,
+  validatePasswordConfirmation,
 } from "../lib/config.ts";
 import { authErrorMessage, validateDisplayName } from "../lib/account.ts";
 
@@ -74,6 +75,11 @@ export async function signup(_: AuthState, form: FormData): Promise<AuthState> {
   const origin = getSiteOrigin();
   if (!origin) return { error: NOT_OPEN };
   const password = String(form.get("password") ?? "");
+  const mismatch = validatePasswordConfirmation(
+    password,
+    String(form.get("confirm_password") ?? ""),
+  );
+  if (mismatch) return { error: mismatch };
   const invalid = validatePassword(password);
   if (invalid) return { error: invalid };
   const email = String(form.get("email") ?? "");
@@ -82,10 +88,7 @@ export async function signup(_: AuthState, form: FormData): Promise<AuthState> {
     password,
     options: { emailRedirectTo: `${origin}/auth/callback` },
   });
-  if (error)
-    return {
-      error: authErrorMessage(error.code, GENERIC),
-    };
+  if (error) return { error: authErrorMessage(error.code, GENERIC) };
   return { notice: `Check ${email} for a confirmation link.`, email };
 }
 export async function reset(_: AuthState, form: FormData): Promise<AuthState> {
@@ -108,10 +111,15 @@ export async function updatePassword(
   const { supabase, user } = await current();
   if (!supabase || !user) redirect("/account");
   const password = String(form.get("password") ?? "");
+  const mismatch = validatePasswordConfirmation(
+    password,
+    String(form.get("confirm_password") ?? ""),
+  );
+  if (mismatch) return { error: mismatch };
   const invalid = validatePassword(password);
   if (invalid) return { error: invalid };
   const { error } = await supabase.auth.updateUser({ password });
-  if (error) return { error: GENERIC };
+  if (error) return { error: authErrorMessage(error.code, GENERIC) };
   jar.delete({ name: "hive-recovery", path: "/reset" });
   const { error: revokeError } = await supabase.rpc("revoke_other_sessions");
   if (revokeError) await supabase.auth.signOut({ scope: "others" });
@@ -170,6 +178,11 @@ export async function changePassword(
   if (!identity) return { error: GENERIC };
   const currentPassword = String(form.get("current_password") ?? "");
   const password = String(form.get("password") ?? "");
+  const mismatch = validatePasswordConfirmation(
+    password,
+    String(form.get("confirm_password") ?? ""),
+  );
+  if (mismatch) return { error: mismatch };
   const invalid = validatePassword(password);
   if (invalid) return { error: invalid };
   const config = getSupabaseConfig();
@@ -202,7 +215,7 @@ export async function changePassword(
     current_password: currentPassword,
   });
   await check.auth.signOut({ scope: "local" });
-  if (error) return { error: GENERIC };
+  if (error) return { error: authErrorMessage(error.code, GENERIC) };
   const { error: revokeError } = await supabase.rpc("revoke_other_sessions");
   revalidatePath("/account");
   return revokeError

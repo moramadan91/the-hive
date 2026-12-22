@@ -47,10 +47,22 @@ export function isUuid(value: string): boolean {
   );
 }
 
-export const MIN_PASSWORD_LENGTH = 12;
+export const MIN_PASSWORD_LENGTH = 8;
+export const PASSWORD_RULE_MESSAGE =
+  "Use at least 8 characters, with a letter and a number.";
+export const PASSWORD_MISMATCH_MESSAGE = "The passwords do not match.";
 
 export function validatePassword(password: string): string | null {
-  if (password.length < MIN_PASSWORD_LENGTH)
-    return `Password must be at least ${MIN_PASSWORD_LENGTH} characters.`;
-  return null;
+  return password.length >= MIN_PASSWORD_LENGTH &&
+    /[A-Za-z]/.test(password) &&
+    /[0-9]/.test(password)
+    ? null
+    : PASSWORD_RULE_MESSAGE;
+}
+
+export function validatePasswordConfirmation(
+  password: string,
+  confirmation: string,
+): string | null {
+  return password === confirmation ? null : PASSWORD_MISMATCH_MESSAGE;
 }

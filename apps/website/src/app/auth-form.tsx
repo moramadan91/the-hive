@@ -1,9 +1,17 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { useActionState, useState, type ReactNode } from "react";
+import {
+  useActionState,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { JoinScene, type JoinState } from "@the-hive/ui/join-scene.tsx";
 import type { AuthState } from "./actions.ts";
 import { google, resend } from "./actions.ts";
+import { PasswordField } from "./password-field.tsx";
+import { PASSWORD_MISMATCH_MESSAGE } from "../lib/config.ts";
 
 type Action = (state: AuthState, form: FormData) => Promise<AuthState>;
 
@@ -56,6 +64,7 @@ export function AuthForm({
   pendingLabel,
   passwordAutoComplete,
   passwordHint,
+  confirmPassword = false,
   showPassword = true,
   showGoogle = true,
   forgot = false,
@@ -70,6 +79,7 @@ export function AuthForm({
   pendingLabel: string;
   passwordAutoComplete?: string;
   passwordHint?: string;
+  confirmPassword?: boolean;
   showPassword?: boolean;
   showGoogle?: boolean;
   forgot?: boolean;
@@ -87,7 +97,28 @@ export function AuthForm({
     resend,
     {},
   );
-  const [visible, setVisible] = useState(false);
+  const [password, setPassword] = useState("");
+  const [confirmation, setConfirmation] = useState("");
+  const confirmationRef = useRef<HTMLInputElement>(null);
+  function updatePassword(value: string) {
+    setPassword(value);
+    if (confirmationRef.current)
+      confirmationRef.current.setCustomValidity(
+        value === confirmation ? "" : PASSWORD_MISMATCH_MESSAGE,
+      );
+  }
+  function updateConfirmation(value: string) {
+    setConfirmation(value);
+    confirmationRef.current?.setCustomValidity(
+      password === value ? "" : PASSWORD_MISMATCH_MESSAGE,
+    );
+  }
+  useEffect(() => {
+    if (confirmPassword && state.notice) {
+      setPassword("");
+      setConfirmation("");
+    }
+  }, [confirmPassword, state]);
   const error = state.error ?? gState.error;
   const busy = pending || gPending;
   const scene: JoinState = state.next
@@ -161,33 +192,34 @@ export function AuthForm({
           />
           {showPassword ? (
             <>
-              <div className="label-row">
-                <label htmlFor="password">Password</label>
-                {forgot ? <a href="/reset">Forgot it?</a> : null}
-              </div>
-              <div className="password">
-                <input
-                  id="password"
-                  name="password"
-                  type={visible ? "text" : "password"}
-                  autoComplete={passwordAutoComplete}
-                  aria-describedby={passwordHint ? "password-hint" : undefined}
-                  required
-                  minLength={12}
-                />
-                <button
-                  type="button"
-                  aria-pressed={visible}
-                  aria-label="Show password"
-                  onClick={() => setVisible(!visible)}
-                >
-                  {visible ? "Hide" : "Show"}
-                </button>
-              </div>
+              <PasswordField
+                id="password"
+                name="password"
+                label="Password"
+                autoComplete={passwordAutoComplete ?? "current-password"}
+                minLength={confirmPassword ? 8 : undefined}
+                describedBy={passwordHint ? "password-hint" : undefined}
+                besideLabel={
+                  forgot ? <a href="/reset">Forgot it?</a> : undefined
+                }
+                value={confirmPassword ? password : undefined}
+                onChange={confirmPassword ? updatePassword : undefined}
+              />
               {passwordHint ? (
                 <p id="password-hint" className="hint">
                   {passwordHint}
                 </p>
+              ) : null}
+              {confirmPassword ? (
+                <PasswordField
+                  id="confirm-password"
+                  name="confirm_password"
+                  label="Confirm password"
+                  autoComplete="new-password"
+                  value={confirmation}
+                  onChange={updateConfirmation}
+                  inputRef={confirmationRef}
+                />
               ) : null}
             </>
           ) : null}

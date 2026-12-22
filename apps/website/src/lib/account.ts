@@ -1,3 +1,4 @@
+import { PASSWORD_RULE_MESSAGE } from "./config.ts";
 export function validateDisplayName(value: string): string | null {
   const name = value.trim();
   return name.length > 80
@@ -51,8 +52,9 @@ export function authErrorMessage(
   code: string | undefined,
   fallback: string,
 ): string {
-  if (code === "weak_password")
-    return "Choose a stronger password and try again.";
+  if (code === "weak_password") return PASSWORD_RULE_MESSAGE;
+  if (code === "same_password")
+    return "Choose a password that is different from your current one.";
   if (code === "over_email_send_rate_limit")
     return "Too many emails were sent. Try again in an hour";
   if (code === "email_address_not_authorized" || code === "unexpected_failure")

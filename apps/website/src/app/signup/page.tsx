@@ -11,7 +11,8 @@ export default function Signup() {
       submitLabel="Create account"
       pendingLabel="Creating account"
       passwordAutoComplete="new-password"
-      passwordHint="At least 12 characters"
+      passwordHint="Use at least 8 characters, with a letter and a number."
+      confirmPassword
     >
       <p className="switch">
         Already have an account? <a href="/login">Sign in</a>

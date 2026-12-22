@@ -9,6 +9,7 @@ import {
   isSupabaseConfigured,
   isUuid,
   validatePassword,
+  validatePasswordConfirmation,
 } from "../src/lib/config.ts";
 
 test("safeRedirectPath allows relative paths", () => {
@@ -83,9 +84,18 @@ test("isUuid validates device ids", () => {
   assert.equal(isUuid(""), false);
 });
 
-test("password needs at least 12 characters", () => {
-  assert.ok(validatePassword("short"));
-  assert.equal(validatePassword("a".repeat(12)), null);
+test("password requires 8 characters, an ASCII letter, and a digit", () => {
+  assert.ok(validatePassword("a1bcdef"));
+  assert.ok(validatePassword("abcdefgh"));
+  assert.ok(validatePassword("12345678"));
+  assert.equal(validatePassword("abcd1234"), null);
+});
+test("password confirmation must match", () => {
+  assert.equal(validatePasswordConfirmation("abcd1234", "abcd1234"), null);
+  assert.equal(
+    validatePasswordConfirmation("abcd1234", "abcd1235"),
+    "The passwords do not match.",
+  );
 });
 
 test("a desktop sign-in code only goes back to this computer", () => {
@@ -145,6 +155,6 @@ test("auth errors use fixed send failure messages", () => {
   );
   assert.equal(
     authErrorMessage("weak_password", "x"),
-    "Choose a stronger password and try again.",
+    "Use at least 8 characters, with a letter and a number.",
   );
 });

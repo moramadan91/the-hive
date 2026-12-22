@@ -326,17 +326,23 @@ main:has(.auth)::before {
   position: relative;
 }
 .password input {
-  padding-right: 72px;
+  padding-right: 52px;
 }
 .password button {
   position: absolute;
   inset: 4px 4px 4px auto;
-  padding: 0 12px;
+  min-width: 40px;
+  display: grid;
+  place-items: center;
+  padding: 0 8px;
   border: 0;
   border-radius: 6px;
   background: none;
   color: var(--secondary);
   font-size: 14px;
+}
+.password input::-ms-reveal {
+  display: none;
 }
 .password button:hover {
   color: var(--text);
