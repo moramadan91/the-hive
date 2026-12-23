@@ -1,6 +1,6 @@
 # Images page
 
-Status: **released** in 0.0.12. The page with several pictures, a model choice and the library is built, not released.
+Status: **released** in 0.0.12. The page with several pictures, a model choice and the library is **released** in 0.0.16.
 
 The person describes a picture, Antigravity makes it with the person's own Google account, and it appears in the library of The Hive. It starts from scratch, or from up to 3 pictures: uploaded, picked from a folder or a project, or an earlier result to change.
 
