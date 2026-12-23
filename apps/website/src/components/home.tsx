@@ -406,6 +406,9 @@ export function Home() {
                 </li>
                 <li>Plan limits and counted work for each agent</li>
                 <li>
+                  Making and changing pictures with your own Antigravity account
+                </li>
+                <li>
                   Rendering videos with Remotion, Blender or FFmpeg, one after
                   another
                 </li>
