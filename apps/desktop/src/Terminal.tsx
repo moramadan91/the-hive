@@ -8,14 +8,18 @@ import { Stage } from "./Stage";
 import type { Project } from "./types";
 
 /** xterm draws every letter in its own cell, from the left. Arabic needs whole
- * phrases, so join them and give each one exactly the cells it covers. */
+ * phrases, so join them and give each one exactly the cells it covers.
+ * shortcut: xterm splits a phrase again while the cursor or the edge of a
+ * selection is inside it, until xterm.js itself supports right to left. */
 function joinArabic(term: XTerminal) {
   term.registerCharacterJoiner(rtlRuns);
-  term.onRender(({ start, end }) => {
-    const rows = term.element?.querySelector(".xterm-rows");
-    const cell = (rows?.clientWidth ?? 0) / term.cols;
-    for (let y = start; y <= end; y++)
-      for (const span of rows?.children[y]?.querySelectorAll("span") ?? []) {
+  const rows = term.element!.querySelector(".xterm-rows")!;
+  // Not onRender: xterm also redraws on focus, blur, selection and links, and
+  // says nothing then.
+  const watch = new MutationObserver((changes) => {
+    const cell = rows.clientWidth / term.cols;
+    for (const row of new Set(changes.map((x) => x.target as Element)))
+      for (const span of row.querySelectorAll("span")) {
         const text = span.textContent ?? "";
         if (!rtlRuns(text).length) continue;
         span.dir = "rtl";
@@ -24,6 +28,7 @@ function joinArabic(term: XTerminal) {
         span.style.width = `${text.replace(/\p{M}/gu, "").length * cell}px`;
       }
   });
+  watch.observe(rows, { childList: true, subtree: true });
 }
 
 export function XtermView({

@@ -252,6 +252,7 @@ code,
   color: var(--muted);
 }
 .search-trigger {
+  white-space: nowrap;
   gap: 9px;
   width: 260px;
   padding: 0 7px 0 10px;
