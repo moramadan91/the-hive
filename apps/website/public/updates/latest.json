@@ -1,15 +1,15 @@
 {
-  "version": "0.0.13",
-  "notes": "Agents have their own place in the Command Center drawing, and a new 3D robot face.",
-  "pub_date": "2026-12-23T17:52:02.531Z",
+  "version": "0.0.14",
+  "notes": "Arabic reads from right to left in tasks, answers, plans, logs and the terminal.",
+  "pub_date": "2026-12-23T18:29:21.830Z",
   "platforms": {
     "darwin-aarch64": {
-      "url": "https://github.com/moramadan91/the-hive/releases/download/v0.0.13/The-Hive-0.0.13-mac-apple-silicon.app.tar.gz",
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRMzBKRk9rZk1pNGxQVFRNR3I1aEltTVplcEpseloyaHVaaTBZc3RYaHZ2VEl1b25kOFZKc3lDN0I1cVd6Sk52ejhuOEZDZkhTdFVPRFpPbFpkb1l6aGIzd2w2clZOOVFrPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MDQ3MjE4CWZpbGU6VGhlIEhpdmUuYXBwLnRhci5negl2ZXJzaW9uOjAuMC4xMwpUSThvN2U4cU84NThrTUFRL3J2cFZ3WktIbVgyalJwUU1ZTEJ2dThwdG5LUWlUcVNCT1JKN0JUS243cjFNdk42Y1dyeWlabC9SS3dWSW1TeGxPNlhCdz09Cg=="
+      "url": "https://github.com/moramadan91/the-hive/releases/download/v0.0.14/The-Hive-0.0.14-mac-apple-silicon.app.tar.gz",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRMzBKRk9rZk1pNHYwWmV0TVVUMldzdXJtaDJHR3ZwbHhVbjBlZmV1NzRHR1gyRDNxZ1NsbEhENkYyWitpSXFlWmxlalB1Njl5R29JTENnWXlvdXpVTVBKSmFueU1JaXc4PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MDQ5NjM3CWZpbGU6VGhlIEhpdmUuYXBwLnRhci5negl2ZXJzaW9uOjAuMC4xNApVREIxdVl1YWVOM1FXd2ZObjZGN3RhYTRBbHVHNVBucGpGSHZMMkpFazdFRUF6T2kwa1VGL2d1VlFhNWtKTW9NUHAzb0hGQ3VQMnVIUTdaaHBHSEdCdz09Cg=="
     },
     "windows-x86_64": {
-      "url": "https://github.com/moramadan91/the-hive/releases/download/v0.0.13/The-Hive-0.0.13-windows-x64-setup.exe",
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRMzBKRk9rZk1pNGk5eVhKcklhUDA2RHE1Y0xFMUhyeGJyQ2RISDlMZzJpWkQyZFRHenVzbllUVzRFOWJBYjNaK2JkVFBHSHIxK2k1VEgzWDUvZDYwbUw4cThCc0dvM2c4PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MDQ4MDk2CWZpbGU6VGhlLUhpdmUtMC4wLjEzLXdpbmRvd3MteDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMC4xMwpVQnVGc0FTVVlsMVpudDlBdVYrY09KOWNJOVp5ZCtZVDJKbkkyR1E3Z2Y1N1FOUEJPM2NjVmxra291MzY3bGtZT0NFeW1mWnNLOHFOVlg0TzEzMG1Edz09Cg=="
+      "url": "https://github.com/moramadan91/the-hive/releases/download/v0.0.14/The-Hive-0.0.14-windows-x64-setup.exe",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRMzBKRk9rZk1pNHZqbGw3YllZRXhLdUFGY0cwbFRvT2pqSlJ0M29rYy9tOVpCdWJDVVhuSjJzaDB4WkJ1V3grMldVdURGOGtvd2RXVmNzNHFGY0gyRUtqcm53cWduRWdjPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MDUwMjkyCWZpbGU6VGhlLUhpdmUtMC4wLjE0LXdpbmRvd3MteDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMC4xNApTTHJyRWp3ZmgxNmN2UEYydnBBUFkzd3Z6RlNmVWxHYXV1NkhLZHlBdWw0cWhWd09MVTBnY0x1K0NwSHM1VzBycUhPRWdmMHFjWHpzNEgyTXd1VitEQT09Cg=="
     }
   }
 }
