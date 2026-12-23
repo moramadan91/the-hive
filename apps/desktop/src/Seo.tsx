@@ -8,22 +8,24 @@ import {
   type FoundSkills,
   type Level,
   type Run,
+  type SearchStatus,
   type SiteCheck,
   type Skill,
   type SkillPreview,
   type SkillSource,
 } from "./api";
 import { Mic } from "./Mic";
+import { SearchResults, siteName, type SearchChoice } from "./SearchResults";
 import { Stage } from "./Stage";
 import { failures, savedChoices } from "./Tasks";
 import type { Project } from "./types";
 import { Words } from "./Words";
 
-const TABS = ["Site check", "Skills", "Results"] as const;
+const TABS = ["Site check", "Search Console", "Skills", "Results"] as const;
 type Tab = (typeof TABS)[number];
 type Navigate = (area: string, projectId?: string, worktreeId?: string) => void;
 /** What another tab asked the Skills tab to start with. */
-type Job = { skillId: string; checkId: string };
+type Job = { skillId: string; checkId: string; search?: SearchChoice };
 const levels: [Level, string][] = [
   ["high", "Fix first"],
   ["medium", "Worth fixing"],
@@ -102,6 +104,13 @@ export function Seo({
         <Checks
           onFix={(checkId) => {
             setJob({ skillId: "fix-check", checkId });
+            setTab("Skills");
+          }}
+        />
+      ) : tab === "Search Console" ? (
+        <SearchResults
+          onWork={(search) => {
+            setJob({ skillId: "search-results", checkId: "", search });
             setTab("Skills");
           }}
         />
@@ -386,6 +395,7 @@ function Library({
   const [skills, setSkills] = useState<Skill[] | null>(null),
     [agents, setAgents] = useState<Agent[] | null>(null),
     [checks, setChecks] = useState<SiteCheck[]>([]),
+    [sites, setSites] = useState<string[]>([]),
     [selected, setSelected] = useState(job.skillId),
     [adding, setAdding] = useState(false),
     [search, setSearch] = useState(""),
@@ -402,6 +412,13 @@ function Library({
   };
   useEffect(() => {
     void load().catch((e) => setError(errorMessage(e)));
+    // The skills work without it, so a problem here shows on its own tab.
+    void call<SearchStatus>("search.status")
+      .then(async (x) => {
+        if (x.state === "connected")
+          setSites(await call<string[]>("search.sites"));
+      })
+      .catch(() => {});
   }, []);
   if (!skills || !agents)
     return error ? (
@@ -485,6 +502,8 @@ function Library({
             agents={agents}
             checks={checks}
             checkId={skill.id === job.skillId ? job.checkId : ""}
+            sites={sites}
+            search={skill.id === job.skillId ? job.search : undefined}
             projects={projects}
             navigate={navigate}
             onStart={onStart}
@@ -503,6 +522,8 @@ function Use({
   agents,
   checks,
   checkId: given,
+  sites,
+  search,
   projects,
   navigate,
   onStart,
@@ -512,17 +533,21 @@ function Use({
   agents: Agent[];
   checks: SiteCheck[];
   checkId: string;
+  sites: string[];
+  search: SearchChoice | undefined;
   projects: Project[];
   navigate: Navigate;
   onStart: (runId: string) => void;
   onRemoved: () => void;
 }) {
-  const fixes = skill.id === "fix-check";
+  const fixes = skill.id === "fix-check",
+    reads = skill.id === "search-results";
   const [request, setRequest] = useState(skill.ask),
     [url, setUrl] = useState(""),
     [checkId, setCheckId] = useState(
       given || (fixes ? (checks[0]?.id ?? "") : ""),
     ),
+    [picked, setPicked] = useState<string | null>(search?.site ?? null),
     [project, setProject] = useState(""),
     [mayEdit, setMayEdit] = useState(false),
     [agentId, setAgentId] = useState(agents[0]?.id ?? ""),
@@ -530,6 +555,10 @@ function Use({
     [starting, setStarting] = useState(false),
     [removing, setRemoving] = useState(false),
     [error, setError] = useState("");
+  // The one skill that is about these results starts with a site.
+  const site = picked ?? (reads ? (sites[0] ?? "") : ""),
+    days = search?.days ?? 28,
+    siteList = [...new Set([...(search ? [search.site] : []), ...sites])];
   const p = projects.find((x) => x.id === project);
   const pick = offered(agents, {
     agentId,
@@ -552,6 +581,7 @@ function Use({
         request: request.trim(),
         url: (skill.url && url.trim()) || null,
         checkId: checkId || null,
+        search: site ? { site, days } : null,
         access: mayEdit && p?.git ? "edit" : "read",
         model: pick.model || null,
         effort: pick.effort || null,
@@ -668,6 +698,19 @@ function Use({
               </select>
             </label>
           )}
+          {skill.search && !!siteList.length && (
+            <label>
+              {`Search Console, ${days} days`}
+              <select value={site} onChange={(e) => setPicked(e.target.value)}>
+                {!reads && <option value="">None</option>}
+                {siteList.map((x) => (
+                  <option key={x} value={x}>
+                    {siteName(x)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <label>
             Project
             <select
@@ -721,12 +764,22 @@ function Use({
               </p>
             )}
           </div>
+          {site && (
+            <p className="muted search-note">
+              {`The searches and pages of this site go to ${agents.find((a) => a.id === agentId)?.name ?? "the agent"}, under your own account with it.`}
+            </p>
+          )}
+          {reads && !siteList.length && (
+            <p className="muted">Connect Search Console first.</p>
+          )}
           {fixes && !checks.length && (
             <p className="muted">Check a site first.</p>
           )}
           <button
             className="btn primary"
-            disabled={starting || unfinished || (fixes && !checkId)}
+            disabled={
+              starting || unfinished || (fixes && !checkId) || (reads && !site)
+            }
           >
             {starting ? "Starting" : "Start"}
           </button>

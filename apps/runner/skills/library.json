@@ -6,7 +6,18 @@
     "what": "Finds where each problem comes from and fixes it, or writes the exact change.",
     "ask": "Fix the problems this check found",
     "url": false,
-    "check": true
+    "check": true,
+    "search": false
+  },
+  {
+    "id": "search-results",
+    "name": "Read the Search Console results",
+    "category": "Technical",
+    "what": "Says what rose, what fell and which pages are close to more visits, from your own numbers.",
+    "ask": "Tell me what to work on first, from these results",
+    "url": false,
+    "check": true,
+    "search": true
   },
   {
     "id": "seo-audit",
@@ -15,6 +26,8 @@
     "what": "Goes over a site and lists what to do first, with reasons.",
     "ask": "Review this site and tell me what to fix first",
     "url": true,
+    "check": true,
+    "search": true,
     "source": {
       "repo": "coreyhaines31/marketingskills",
       "commit": "52e78c716af775e50b80f72025413872aa0b09b5",
@@ -22,8 +35,7 @@
       "author": "Corey Haines",
       "license": "MIT",
       "licenseFile": "licenses/marketingskills.txt"
-    },
-    "check": true
+    }
   },
   {
     "id": "schema",
@@ -32,6 +44,8 @@
     "what": "Writes the JSON-LD that tells search engines what a page is about.",
     "ask": "Write the structured data for this page",
     "url": true,
+    "check": false,
+    "search": false,
     "source": {
       "repo": "coreyhaines31/marketingskills",
       "commit": "52e78c716af775e50b80f72025413872aa0b09b5",
@@ -39,8 +53,7 @@
       "author": "Corey Haines",
       "license": "MIT",
       "licenseFile": "licenses/marketingskills.txt"
-    },
-    "check": false
+    }
   },
   {
     "id": "site-architecture",
@@ -49,6 +62,8 @@
     "what": "Plans pages, addresses, menus and links between pages.",
     "ask": "Plan the pages and the menu for my site: ",
     "url": true,
+    "check": true,
+    "search": true,
     "source": {
       "repo": "coreyhaines31/marketingskills",
       "commit": "52e78c716af775e50b80f72025413872aa0b09b5",
@@ -56,8 +71,7 @@
       "author": "Corey Haines",
       "license": "MIT",
       "licenseFile": "licenses/marketingskills.txt"
-    },
-    "check": true
+    }
   },
   {
     "id": "seo-hreflang",
@@ -66,6 +80,8 @@
     "what": "Checks and writes the tags that link the versions of a page.",
     "ask": "Write the language tags for my Arabic and English pages: ",
     "url": true,
+    "check": false,
+    "search": false,
     "source": {
       "repo": "AgriciDaniel/claude-seo",
       "commit": "f599db7b1f4dbc3208ae0991792fc4b52181290a",
@@ -73,8 +89,7 @@
       "author": "AgriciDaniel",
       "license": "MIT",
       "licenseFile": "licenses/claude-seo.txt"
-    },
-    "check": false
+    }
   },
   {
     "id": "content-strategy",
@@ -83,6 +98,8 @@
     "what": "Picks subjects worth writing about and puts them in order.",
     "ask": "Plan three months of articles for ",
     "url": true,
+    "check": true,
+    "search": true,
     "source": {
       "repo": "coreyhaines31/marketingskills",
       "commit": "52e78c716af775e50b80f72025413872aa0b09b5",
@@ -90,8 +107,7 @@
       "author": "Corey Haines",
       "license": "MIT",
       "licenseFile": "licenses/marketingskills.txt"
-    },
-    "check": true
+    }
   },
   {
     "id": "seo-content-brief",
@@ -100,6 +116,8 @@
     "what": "Tells a writer what a page must cover, section by section.",
     "ask": "Write a brief for a page about ",
     "url": true,
+    "check": false,
+    "search": true,
     "source": {
       "repo": "AgriciDaniel/claude-seo",
       "commit": "f599db7b1f4dbc3208ae0991792fc4b52181290a",
@@ -107,8 +125,7 @@
       "author": "puneetindersingh",
       "license": "MIT",
       "licenseFile": "licenses/seo-content-brief.txt"
-    },
-    "check": false
+    }
   },
   {
     "id": "article-outline",
@@ -117,7 +134,8 @@
     "what": "Titles, sections and the facts to collect before writing.",
     "ask": "Outline an article about ",
     "url": false,
-    "check": false
+    "check": false,
+    "search": true
   },
   {
     "id": "programmatic-seo",
@@ -126,6 +144,8 @@
     "what": "Judges if pages for every city or product are worth it, and plans them safely.",
     "ask": "Should I make a page for every city I serve? My business: ",
     "url": true,
+    "check": false,
+    "search": true,
     "source": {
       "repo": "coreyhaines31/marketingskills",
       "commit": "52e78c716af775e50b80f72025413872aa0b09b5",
@@ -133,8 +153,7 @@
       "author": "Corey Haines",
       "license": "MIT",
       "licenseFile": "licenses/marketingskills.txt"
-    },
-    "check": false
+    }
   },
   {
     "id": "product-marketing",
@@ -143,6 +162,8 @@
     "what": "Collects the audience, offer, rivals and tone of a business in one document.",
     "ask": "Write a profile of this business",
     "url": true,
+    "check": false,
+    "search": true,
     "source": {
       "repo": "coreyhaines31/marketingskills",
       "commit": "52e78c716af775e50b80f72025413872aa0b09b5",
@@ -150,8 +171,7 @@
       "author": "Corey Haines",
       "license": "MIT",
       "licenseFile": "licenses/marketingskills.txt"
-    },
-    "check": false
+    }
   },
   {
     "id": "copywriting",
@@ -160,6 +180,8 @@
     "what": "Writes the text of a home, service or product page.",
     "ask": "Write the text of a page for ",
     "url": true,
+    "check": false,
+    "search": true,
     "source": {
       "repo": "coreyhaines31/marketingskills",
       "commit": "52e78c716af775e50b80f72025413872aa0b09b5",
@@ -167,8 +189,7 @@
       "author": "Corey Haines",
       "license": "MIT",
       "licenseFile": "licenses/marketingskills.txt"
-    },
-    "check": false
+    }
   },
   {
     "id": "copy-editing",
@@ -177,6 +198,8 @@
     "what": "Edits a text in several passes and keeps its voice.",
     "ask": "Improve this text: ",
     "url": true,
+    "check": false,
+    "search": false,
     "source": {
       "repo": "coreyhaines31/marketingskills",
       "commit": "52e78c716af775e50b80f72025413872aa0b09b5",
@@ -184,8 +207,7 @@
       "author": "Corey Haines",
       "license": "MIT",
       "licenseFile": "licenses/marketingskills.txt"
-    },
-    "check": false
+    }
   },
   {
     "id": "refresh-article",
@@ -194,7 +216,8 @@
     "what": "Finds what is old, missing or repeated, and rewrites those parts.",
     "ask": "Bring this article up to date",
     "url": true,
-    "check": false
+    "check": false,
+    "search": true
   },
   {
     "id": "competitors",
@@ -203,6 +226,8 @@
     "what": "Plans and writes honest comparison pages.",
     "ask": "Write a page that compares us with ",
     "url": true,
+    "check": false,
+    "search": true,
     "source": {
       "repo": "coreyhaines31/marketingskills",
       "commit": "52e78c716af775e50b80f72025413872aa0b09b5",
@@ -210,8 +235,7 @@
       "author": "Corey Haines",
       "license": "MIT",
       "licenseFile": "licenses/marketingskills.txt"
-    },
-    "check": false
+    }
   },
   {
     "id": "cro",
@@ -220,6 +244,8 @@
     "what": "Finds what stops visitors from calling, booking or buying.",
     "ask": "Why do visitors of this page not book?",
     "url": true,
+    "check": false,
+    "search": false,
     "source": {
       "repo": "coreyhaines31/marketingskills",
       "commit": "52e78c716af775e50b80f72025413872aa0b09b5",
@@ -227,8 +253,7 @@
       "author": "Corey Haines",
       "license": "MIT",
       "licenseFile": "licenses/marketingskills.txt"
-    },
-    "check": false
+    }
   },
   {
     "id": "arabic-article",
@@ -237,7 +262,8 @@
     "what": "A full article in clear Arabic, with title, description and address.",
     "ask": "اكتب مقالًا عن ",
     "url": false,
-    "check": false
+    "check": false,
+    "search": true
   },
   {
     "id": "arabic-titles",
@@ -246,7 +272,8 @@
     "what": "Page titles and descriptions at the right length, based on the page.",
     "ask": "اكتب عنوانًا ووصفًا لهذه الصفحة",
     "url": true,
-    "check": false
+    "check": false,
+    "search": true
   },
   {
     "id": "arabic-keywords",
@@ -255,7 +282,8 @@
     "what": "The words people may use in standard Arabic, in dialect and in Latin letters.",
     "ask": "اجمع كلمات البحث في مصر عن ",
     "url": false,
-    "check": false
+    "check": false,
+    "search": true
   },
   {
     "id": "arabic-review",
@@ -264,7 +292,8 @@
     "what": "Language, direction and clarity, with the new text ready to copy.",
     "ask": "راجع هذه الصفحة",
     "url": true,
-    "check": false
+    "check": false,
+    "search": false
   },
   {
     "id": "seo-local",
@@ -273,6 +302,8 @@
     "what": "Reviews what helps a shop, clinic or office show up on the map.",
     "ask": "Review the local SEO of this business",
     "url": true,
+    "check": false,
+    "search": true,
     "source": {
       "repo": "AgriciDaniel/claude-seo",
       "commit": "f599db7b1f4dbc3208ae0991792fc4b52181290a",
@@ -280,8 +311,7 @@
       "author": "AgriciDaniel",
       "license": "MIT",
       "licenseFile": "licenses/claude-seo.txt"
-    },
-    "check": false
+    }
   },
   {
     "id": "business-profile",
@@ -290,7 +320,8 @@
     "what": "Posts, replies to reviews, and the description of the business.",
     "ask": "Write a reply to this review: ",
     "url": false,
-    "check": false
+    "check": false,
+    "search": false
   },
   {
     "id": "ai-seo",
@@ -299,6 +330,8 @@
     "what": "What helps ChatGPT, Gemini and others to find and quote a page.",
     "ask": "How can AI tools quote this page more often?",
     "url": true,
+    "check": false,
+    "search": true,
     "source": {
       "repo": "coreyhaines31/marketingskills",
       "commit": "52e78c716af775e50b80f72025413872aa0b09b5",
@@ -306,7 +339,6 @@
       "author": "Corey Haines",
       "license": "MIT",
       "licenseFile": "licenses/marketingskills.txt"
-    },
-    "check": false
+    }
   }
 ]

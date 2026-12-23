@@ -353,6 +353,7 @@ test("a check and a skill work through the runner", async () => {
       request: "Review it",
       url: s.url,
       checkId: id,
+      search: null,
       access: "read",
     };
     const refused = await call("skills.start", { ...job, access: "edit" });

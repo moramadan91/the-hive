@@ -54,6 +54,14 @@ export const RenderJob = z.discriminatedUnion("kind", [
   }),
 ]);
 export type RenderJob = z.infer<typeof RenderJob>;
+/** Results of one site in Search Console, for this many days. */
+const results = {
+  site: z
+    .string()
+    .max(2000)
+    .regex(/^(https?:\/\/|sc-domain:)/),
+  days: z.union([z.literal(7), z.literal(28), z.literal(90)]),
+};
 const choice = {
   model: z.string().max(80).nullable().default(null),
   effort: z.string().max(20).nullable().default(null),
@@ -193,6 +201,17 @@ const methods = [
     id,
     checkId: uuid,
   }),
+  z.strictObject({
+    method: z.enum([
+      "search.status",
+      "search.connect",
+      "search.cancel",
+      "search.disconnect",
+      "search.sites",
+    ]),
+    id,
+  }),
+  z.strictObject({ method: z.literal("search.report"), id, ...results }),
   z.strictObject({ method: z.literal("skills.list"), id }),
   z.strictObject({ method: z.literal("skills.read"), id, skillId: skill }),
   z.strictObject({
@@ -224,6 +243,8 @@ const methods = [
     request: z.string().trim().min(1).max(20000),
     url: z.string().trim().min(1).max(2000).nullable(),
     checkId: uuid.nullable(),
+    /** Search Console results that go to the agent. */
+    search: z.strictObject(results).nullable(),
     access: z.enum(["read", "edit"]),
     ...choice,
   }),
