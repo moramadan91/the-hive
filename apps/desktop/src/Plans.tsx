@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { direction } from "@the-hive/ui/words.ts";
+import { Words } from "./Words";
+import { Fragment, useEffect, useRef, useState } from "react";
 import {
   call,
   errorMessage,
@@ -187,7 +189,7 @@ export function Plans({
                   }}
                 >
                   <i className={`dot ${planDot(p.status)}`} />
-                  <b dir="auto">{title(p.goal)}</b>
+                  <b dir={direction(title(p.goal))}>{title(p.goal)}</b>
                   <time>
                     {p.tasks.length
                       ? `${p.tasks.filter((t) => t.status === "DONE").length}/${p.tasks.filter((t) => t.status !== "SKIPPED").length}`
@@ -326,7 +328,7 @@ function NewPlan({
               <textarea
                 id="plan-goal"
                 className="field"
-                dir="auto"
+                dir={direction(draft.goal)}
                 maxLength={10000}
                 value={draft.goal}
                 onChange={(e) => set({ goal: e.target.value })}
@@ -491,15 +493,21 @@ function Detail({
   return (
     <section className="run-detail plan-detail" aria-label="Plan">
       <div className="run-summary">
-        <h2>{plan.goal}</h2>
+        <h2>
+          <Words text={plan.goal} />
+        </h2>
         <p className="muted">
           {planStatus[plan.status]}. Lead:{" "}
           {choice(plan.lead_agent, plan.lead_model, plan.lead_effort)}
         </p>
-        {plan.summary && <p dir="auto">{plan.summary}</p>}
+        {plan.summary && (
+          <p>
+            <Words text={plan.summary} />
+          </p>
+        )}
         {plan.error && (
           <p className={plan.status === "FAILED" ? "error" : "muted"}>
-            {plan.error}
+            <Words text={plan.error} />
           </p>
         )}
         {plan.check_exit !== null && (
@@ -676,12 +684,12 @@ function Detail({
                           )
                         }
                       />
-                      <span dir="auto">{t.title}</span>
+                      <span dir={direction(t.title)}>{t.title}</span>
                     </label>
                   ) : (
                     <h3>
                       <i className={`dot ${taskDot(t.status)}`} />
-                      <span>{t.title}</span>
+                      <span dir={direction(t.title)}>{t.title}</span>
                     </h3>
                   )}
                   <span className="muted">
@@ -693,8 +701,14 @@ function Detail({
                   </span>
                 </div>
                 {!!after.length && (
-                  <p className="muted" dir="auto">
-                    After: {after.join(", ")}
+                  <p className="muted">
+                    After:{" "}
+                    {after.map((x, i) => (
+                      <Fragment key={i}>
+                        {i > 0 && ", "}
+                        <bdi>{x}</bdi>
+                      </Fragment>
+                    ))}
                   </p>
                 )}
                 {asking && !out && (
@@ -717,23 +731,28 @@ function Detail({
                   </div>
                 )}
                 {t.note && (
-                  <p
-                    dir="auto"
-                    className={t.status === "FAILED" ? "error" : ""}
-                  >
-                    {t.note}
+                  <p className={t.status === "FAILED" ? "error" : ""}>
+                    <Words text={t.note} />
                   </p>
                 )}
-                {t.summary && <p dir="auto">{t.summary}</p>}
+                {t.summary && (
+                  <p>
+                    <Words text={t.summary} />
+                  </p>
+                )}
                 <details>
                   <summary>Instructions</summary>
-                  <p dir="auto">{t.instructions}</p>
+                  <p>
+                    <Words text={t.instructions} />
+                  </p>
                   {!!t.criteria.length && (
                     <>
                       <h4>It is done when</h4>
-                      <ul dir="auto">
+                      <ul dir={direction(t.criteria.join("\n"))}>
                         {t.criteria.map((c, i) => (
-                          <li key={i}>{c}</li>
+                          <li key={i} dir={direction(c)}>
+                            {c}
+                          </li>
                         ))}
                       </ul>
                     </>

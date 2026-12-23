@@ -1,3 +1,4 @@
+import { Words } from "./Words";
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import {
@@ -562,7 +563,9 @@ function NewRender({
       {found?.state === "failed" && kind === "remotion" && !missing && (
         <div className="render-problem" role="alert">
           <p className="error">Remotion could not list the compositions.</p>
-          <pre className="run-log">{clean(found.error ?? "")}</pre>
+          <pre className="run-log">
+            <Words text={clean(found.error ?? "")} />
+          </pre>
         </div>
       )}
       {error && (
@@ -776,7 +779,11 @@ function Detail({
           stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 20;
         }}
       >
-        {clean(log) || (done ? "This render left no log." : "No output yet.")}
+        <Words
+          text={
+            clean(log) || (done ? "This render left no log." : "No output yet.")
+          }
+        />
       </pre>
     </div>
   );

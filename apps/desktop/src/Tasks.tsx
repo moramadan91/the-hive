@@ -1,3 +1,5 @@
+import { direction } from "@the-hive/ui/words.ts";
+import { Words } from "./Words";
 import { Fragment, useEffect, useRef, useState } from "react";
 import {
   call,
@@ -260,7 +262,9 @@ export function Tasks({
         className={`dot ${active(r.status) ? "busy" : r.status === "COMPLETED" ? "good" : r.status === "FAILED" ? "bad" : ""}`}
       />
       {r.agent_id ? (
-        <b>{r.command.split("\n")[0]}</b>
+        <b dir={direction(r.command.split("\n")[0])}>
+          {r.command.split("\n")[0]}
+        </b>
       ) : (
         <code>{r.command}</code>
       )}
@@ -400,7 +404,7 @@ export function Tasks({
                 <textarea
                   id="task-prompt"
                   className="field"
-                  dir="auto"
+                  dir={direction(prompt)}
                   value={prompt}
                   onChange={(e) => setPrompt(e.target.value)}
                   placeholder="Explain how sign-in works in this project"
@@ -504,11 +508,15 @@ export function Tasks({
               {run.agent_id && (
                 <div className="run-summary">
                   <h3>Task</h3>
-                  <p>{run.command}</p>
+                  <p>
+                    <Words text={run.command} />
+                  </p>
                   {run.summary && (
                     <>
                       <h3>Answer</h3>
-                      <p>{run.summary}</p>
+                      <p>
+                        <Words text={run.summary} />
+                      </p>
                     </>
                   )}
                   {run.failure && (
@@ -611,8 +619,12 @@ export function Tasks({
                     el.scrollHeight - el.scrollTop - el.clientHeight < 24;
                 }}
               >
-                {clean(log) ||
-                  (active(run.status) ? "Waiting for output" : "No output")}
+                <Words
+                  text={
+                    clean(log) ||
+                    (active(run.status) ? "Waiting for output" : "No output")
+                  }
+                />
               </pre>
             </section>
           ) : (

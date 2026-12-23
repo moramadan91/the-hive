@@ -1,3 +1,5 @@
+import { direction } from "@the-hive/ui/words.ts";
+import { Words } from "./Words";
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { call, errorMessage, type Agent, type Render } from "./api";
@@ -157,7 +159,7 @@ export function Images({
                   ref={box}
                   id="image-prompt"
                   className="field"
-                  dir="auto"
+                  dir={direction(prompt)}
                   maxLength={4000}
                   value={prompt}
                   onChange={(e) => setPrompt(e.target.value)}
@@ -425,12 +427,12 @@ function Detail({
       )}
       {trouble(r) && <p className="error">{trouble(r)}</p>}
       {r.status === "FAILED" && r.summary && (
-        <p className="muted" dir="auto">
-          Antigravity said: {r.summary}
+        <p className="muted">
+          Antigravity said: <bdi>{r.summary}</bdi>
         </p>
       )}
-      <p className="image-words" dir="auto">
-        {words(r)}
+      <p className="image-words">
+        <Words text={words(r)} />
       </p>
       {ready && (
         <>

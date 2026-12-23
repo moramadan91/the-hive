@@ -1,3 +1,4 @@
+import { rtlRuns } from "@the-hive/ui/words.ts";
 import { useEffect, useRef, useState } from "react";
 import { Terminal as XTerminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
@@ -5,6 +6,25 @@ import "@xterm/xterm/css/xterm.css";
 import { call, type TerminalInfo, errorMessage } from "./api";
 import { Stage } from "./Stage";
 import type { Project } from "./types";
+
+/** xterm draws every letter in its own cell, from the left. Arabic needs whole
+ * phrases, so join them and give each one exactly the cells it covers. */
+function joinArabic(term: XTerminal) {
+  term.registerCharacterJoiner(rtlRuns);
+  term.onRender(({ start, end }) => {
+    const rows = term.element?.querySelector(".xterm-rows");
+    const cell = (rows?.clientWidth ?? 0) / term.cols;
+    for (let y = start; y <= end; y++)
+      for (const span of rows?.children[y]?.querySelectorAll("span") ?? []) {
+        const text = span.textContent ?? "";
+        if (!rtlRuns(text).length) continue;
+        span.dir = "rtl";
+        span.style.letterSpacing = "0";
+        // Vowel marks sit on their letter and take no cell.
+        span.style.width = `${text.replace(/\p{M}/gu, "").length * cell}px`;
+      }
+  });
+}
 
 export function XtermView({
   terminalId,
@@ -17,6 +37,7 @@ export function XtermView({
   useEffect(() => {
     if (!host.current) return;
     const term = new XTerminal({
+      allowProposedApi: true, // registerCharacterJoiner needs it
       fontFamily: '"JetBrains Mono Variable", monospace',
       fontSize: 12,
       scrollback: 5000,
@@ -28,6 +49,7 @@ export function XtermView({
     const fit = new FitAddon();
     term.loadAddon(fit);
     term.open(host.current);
+    joinArabic(term);
     let live = true,
       offset = 0,
       catching = true;
@@ -127,6 +149,7 @@ export function TerminalPage({
     if (!current || !terminalRef.current) return;
     const terminalId = current.id;
     const term = new XTerminal({
+      allowProposedApi: true, // registerCharacterJoiner needs it
       fontFamily: '"JetBrains Mono Variable", monospace',
       fontSize: 12,
       scrollback: 5000,
@@ -138,6 +161,7 @@ export function TerminalPage({
     const fit = new FitAddon();
     term.loadAddon(fit);
     term.open(terminalRef.current);
+    joinArabic(term);
     xterm.current = term;
     offset.current = 0;
     let reading = true;
