@@ -87,6 +87,43 @@ export type SearchReport = {
 export async function connectSearch(): Promise<SearchStatus> {
   return invoke<SearchStatus>("search_connect");
 }
+export type AdsAccount = {
+  id: string;
+  name: string;
+  currency: string;
+  zone: string;
+  manager: string | null;
+};
+export type AdsNumbers = {
+  cost: number;
+  clicks: number;
+  impressions: number;
+  conversions: number;
+  value: number;
+};
+export type AdsCampaign = AdsNumbers & {
+  id: string;
+  name: string;
+  status: string;
+  kind: string;
+  before: AdsNumbers | null;
+};
+export type AdsSearch = AdsNumbers & { key: string };
+export type AdsReport = {
+  account: AdsAccount;
+  from: string;
+  to: string;
+  days: number;
+  now: AdsNumbers;
+  before: AdsNumbers;
+  by_day: { date: string; cost: number; clicks: number; conversions: number }[];
+  campaigns: AdsCampaign[];
+  searches: AdsSearch[];
+};
+/** Asks the runner for Google's sign-in page and opens it in the browser. */
+export async function connectAds(): Promise<SearchStatus> {
+  return invoke<SearchStatus>("ads_connect");
+}
 export type SkillSource = {
   repo: string;
   commit: string;
@@ -103,6 +140,7 @@ export type Skill = {
   url: boolean;
   check: boolean;
   search: boolean;
+  ads?: boolean;
   /** Null: written by The Hive. */
   source: SkillSource | null;
   added: boolean;

@@ -37,6 +37,25 @@ export default function Privacy() {
         </a>
         , including the Limited Use requirements.
       </p>
+      <h2>Google Ads</h2>
+      <p>
+        You can also connect Google Ads on the SEO page. Google has one
+        permission for Ads, and it includes changes. The Hive uses it only to
+        read the list of your accounts and their results: spending, clicks,
+        conversions, campaigns and search terms. It has no function that changes
+        your ads. These results go straight from Google to your computer and
+        never to our cloud, and stay in memory while the app runs. They are not
+        saved, unless an agent repeats some of them in its answer.
+      </p>
+      <p>
+        If you choose an account when you start an agent, these results go to
+        the provider of that agent for this one task. The rest is as for Search
+        Console: we do not sell this data, use it for advertising or train AI
+        models with it, the key stays on your computer, and Disconnect removes
+        it. Google ends the permission for both services at once, so it does
+        that only when you have disconnected both. The Limited Use requirements
+        apply here too.
+      </p>
       <h2>Your account</h2>
       <p>
         An account is optional on the computer and needed for the phone app. If

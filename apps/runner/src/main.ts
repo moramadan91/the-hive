@@ -41,6 +41,7 @@ import { antigravityPictures } from "./images.ts";
 import { LIBRARY, Renders } from "./renders.ts";
 import { SiteChecks } from "./site-check.ts";
 import { SearchConsole } from "./search-console.ts";
+import { GoogleAds } from "./google-ads.ts";
 import { Skills } from "./skills.ts";
 import { fileURLToPath } from "node:url";
 import { dirname } from "node:path";
@@ -146,6 +147,9 @@ const account = createAccount({
 });
 const search = new SearchConsole({
   store: keychainStore<{ refresh_token: string }>(dataDir, "search-console"),
+});
+const ads = new GoogleAds({
+  store: keychainStore<{ refresh_token: string }>(dataDir, "google-ads"),
 });
 const started = Date.now();
 const agentPath = option("--agent-path");
@@ -308,6 +312,7 @@ async function shutdown(): Promise<void> {
     remote.close();
     account.close();
     search.close();
+    ads.close();
     server.close(() => finish());
     for (const socket of sockets) socket.end();
     setTimeout(() => {
@@ -586,10 +591,19 @@ async function handle(socket: Socket, request: Request): Promise<unknown> {
   if (request.method === "search.status") return search.status();
   if (request.method === "search.connect") return search.connect();
   if (request.method === "search.cancel") return search.cancel();
-  if (request.method === "search.disconnect") return search.disconnect();
+  if (request.method === "search.disconnect")
+    return search.disconnect((await ads.status()).state === "connected");
   if (request.method === "search.sites") return search.sites();
   if (request.method === "search.report")
     return search.report(request.site, request.days);
+  if (request.method === "ads.status") return ads.status();
+  if (request.method === "ads.connect") return ads.connect();
+  if (request.method === "ads.cancel") return ads.cancel();
+  if (request.method === "ads.disconnect")
+    return ads.disconnect((await search.status()).state === "connected");
+  if (request.method === "ads.accounts") return ads.accounts();
+  if (request.method === "ads.report")
+    return ads.report(request.account, request.days);
   if (request.method === "skills.list") return skills.list();
   if (request.method === "skills.read") return skills.read(request.skillId);
   if (request.method === "skills.find") return skills.find(request.link);
@@ -617,6 +631,9 @@ async function handle(socket: Socket, request: Request): Promise<unknown> {
       check: request.checkId ? checks.get(request.checkId) : null,
       search: request.search
         ? await search.report(request.search.site, request.search.days)
+        : null,
+      ads: request.ads
+        ? await ads.report(request.ads.account, request.ads.days)
         : null,
       access: request.access,
     });

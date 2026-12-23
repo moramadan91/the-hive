@@ -10,6 +10,8 @@ import type {
   Render,
   RenderJob,
   SiteCheck,
+  AdsAccount,
+  AdsReport,
   SearchReport,
   SearchStatus,
   Skill,
@@ -353,7 +355,182 @@ function searchReport(site: string, days: number): SearchReport {
     ],
   };
 }
+let adsStatus: SearchStatus = { state: "signed_out", error: null };
+const adsAccounts: AdsAccount[] = [
+  {
+    id: "1234567890",
+    name: "Storefront Egypt",
+    currency: "EGP",
+    zone: "Africa/Cairo",
+    manager: "Nile Media",
+  },
+  {
+    id: "9876543210",
+    name: "Storefront US",
+    currency: "USD",
+    zone: "America/New_York",
+    manager: null,
+  },
+];
+/** Made-up numbers of a made-up shop spending money. */
+function adsReport(accountId: string, days: number): AdsReport {
+  const account =
+    adsAccounts.find((a) => a.id === accountId) ?? adsAccounts[0]!;
+  const at = (n: number) =>
+    new Date(Date.now() - (n + 3) * 86_400_000).toISOString().slice(0, 10);
+  const by_day = Array.from({ length: days }, (_, n) => {
+    const wave = 1 + 0.25 * Math.sin((n / 7) * Math.PI * 2) + n / days / 3;
+    const conversions = Math.round(9 * wave + ((n * 3) % 5));
+    return {
+      date: at(days - 1 - n),
+      cost: Math.round(1800 * wave + ((n * 97) % 300)),
+      clicks: Math.round(140 * wave + ((n * 11) % 40)),
+      conversions: n % 9 === 4 ? conversions + 0.5 : conversions,
+    };
+  });
+  const sum = (k: "cost" | "clicks" | "conversions") =>
+    by_day.reduce((n, d) => n + d[k], 0);
+  const now = {
+    cost: sum("cost"),
+    clicks: sum("clicks"),
+    impressions: sum("clicks") * 34,
+    conversions: sum("conversions"),
+    value: sum("conversions") * 420,
+  };
+  const before = {
+    cost: Math.round(now.cost * 0.88),
+    clicks: Math.round(now.clicks * 0.91),
+    impressions: Math.round(now.impressions * 0.94),
+    conversions: Math.round(now.conversions * 0.82),
+    value: Math.round(now.value * 0.8),
+  };
+  const campaign = (
+    id: string,
+    name: string,
+    status: string,
+    kind: string,
+    cost: number,
+    clicks: number,
+    conversionsOf: number,
+    old: [number, number, number] | null,
+  ) => ({
+    id,
+    name,
+    status,
+    kind,
+    cost,
+    clicks,
+    impressions: clicks * 34,
+    conversions: conversionsOf,
+    value: conversionsOf * 420,
+    before: old && {
+      cost: old[0],
+      clicks: old[1],
+      impressions: old[1] * 34,
+      conversions: old[2],
+      value: old[2] * 420,
+    },
+  });
+  return {
+    account,
+    days,
+    from: at(days - 1),
+    to: at(0),
+    now,
+    before,
+    by_day,
+    campaigns: [
+      campaign(
+        "c1",
+        "أحذية جري - عروض الصيف",
+        "ENABLED",
+        "search",
+        Math.round(now.cost * 0.42),
+        Math.round(now.clicks * 0.4),
+        Math.round(now.conversions * 0.45),
+        [
+          Math.round(now.cost * 0.36),
+          Math.round(now.clicks * 0.34),
+          Math.round(now.conversions * 0.38),
+        ],
+      ),
+      campaign(
+        "c2",
+        "Trail shoes women",
+        "ENABLED",
+        "search",
+        Math.round(now.cost * 0.23),
+        Math.round(now.clicks * 0.25),
+        Math.round(now.conversions * 0.2),
+        [
+          Math.round(now.cost * 0.27),
+          Math.round(now.clicks * 0.28),
+          Math.round(now.conversions * 0.26),
+        ],
+      ),
+      campaign(
+        "c3",
+        "Old summer sale",
+        "PAUSED",
+        "shopping",
+        Math.round(now.cost * 0.08),
+        Math.round(now.clicks * 0.07),
+        0,
+        [Math.round(now.cost * 0.12), Math.round(now.clicks * 0.11), 2],
+      ),
+      campaign(
+        "c4",
+        "New care guide",
+        "ENABLED",
+        "search",
+        Math.round(now.cost * 0.05),
+        Math.round(now.clicks * 0.06),
+        Math.round(now.conversions * 0.04),
+        null,
+      ),
+    ],
+    searches: [
+      {
+        key: "light running shoes",
+        cost: Math.round(now.cost * 0.18),
+        clicks: Math.round(now.clicks * 0.17),
+        impressions: Math.round(now.clicks * 0.17) * 34,
+        conversions: Math.round(now.conversions * 0.19),
+        value: Math.round(now.conversions * 0.19) * 420,
+      },
+      {
+        key: "أحذية جري خفيفة",
+        cost: Math.round(now.cost * 0.11),
+        clicks: Math.round(now.clicks * 0.12),
+        impressions: Math.round(now.clicks * 0.12) * 34,
+        conversions: Math.round(now.conversions * 0.13),
+        value: Math.round(now.conversions * 0.13) * 420,
+      },
+      {
+        key: "cheap summer shoes",
+        cost: Math.round(now.cost * 0.07),
+        clicks: Math.round(now.clicks * 0.09),
+        impressions: Math.round(now.clicks * 0.09) * 34,
+        conversions: 0,
+        value: 0,
+      },
+    ],
+  };
+}
 let skillList: Skill[] = [
+  {
+    id: "ads-results",
+    name: "Read the Google Ads results",
+    category: "Technical",
+    what: "Says where the money goes, which searches bring nothing and what to change, from your own numbers.",
+    ask: "Tell me where money is lost and what to change first",
+    url: false,
+    check: false,
+    search: false,
+    ads: true,
+    source: null,
+    added: false,
+  },
   {
     id: "search-results",
     name: "Read the Search Console results",
@@ -824,6 +1001,8 @@ function drawFrame(width = 960, height = 540) {
 mockIPC(async (cmd, payload) => {
   if (cmd === "search_connect")
     return (searchStatus = { state: "waiting", error: null });
+  if (cmd === "ads_connect")
+    return (adsStatus = { state: "waiting", error: null });
   if (cmd.startsWith("account_")) {
     if (cmd === "account_sign_in" || cmd === "account_google")
       account = {
@@ -1317,6 +1496,16 @@ mockIPC(async (cmd, payload) => {
     return ["https://blog.storefront.example/", "sc-domain:storefront.example"];
   if (method === "search.report")
     return searchReport(String(fields.site), Number(fields.days));
+  if (method === "ads.status") {
+    if (adsStatus.state === "waiting")
+      setTimeout(() => (adsStatus = { state: "connected", error: null }), 1500);
+    return adsStatus;
+  }
+  if (method === "ads.cancel" || method === "ads.disconnect")
+    return (adsStatus = { state: "signed_out", error: null });
+  if (method === "ads.accounts") return structuredClone(adsAccounts);
+  if (method === "ads.report")
+    return adsReport(String(fields.account), Number(fields.days));
   if (method === "skills.list") return structuredClone(skillList);
   if (method === "skills.read")
     return {

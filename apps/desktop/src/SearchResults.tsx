@@ -1,5 +1,5 @@
 import { direction } from "@the-hive/ui/words.ts";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   call,
   connectSearch,
@@ -12,12 +12,12 @@ import {
 import { Stage } from "./Stage";
 
 export type SearchChoice = { site: string; days: number };
-const PERIODS = [7, 28, 90];
-const SHOWN = 100;
-const count = (n: number) => n.toLocaleString("en");
+export const PERIODS = [7, 28, 90];
+export const SHOWN = 100;
+export const count = (n: number) => n.toLocaleString("en");
 const place = (n: number | null) => (n === null ? "None" : n.toFixed(1));
 const rate = (n: number) => `${(n * 100).toFixed(1)}%`;
-const date = (iso: string) =>
+export const date = (iso: string) =>
   new Date(`${iso}T00:00:00Z`).toLocaleString("en-GB", {
     day: "numeric",
     month: "short",
@@ -29,19 +29,62 @@ export const siteName = (site: string) =>
     ? `${site.slice(10)} (whole domain)`
     : site.replace(/\/$/, "");
 /** The change in words a person can check: percent, and from what. */
-function change(now: number, before: number) {
+export function change(
+  now: number,
+  before: number,
+  format: (n: number) => string = count,
+) {
   if (now === before) return "Same as before";
   if (!before) return "None before";
   const percent = Math.round(((now - before) / before) * 100);
-  return `${percent > 0 ? "+" : ""}${count(percent)}% from ${count(before)}`;
+  return `${percent > 0 ? "+" : ""}${count(percent)}% from ${format(before)}`;
 }
-const tone = (now: number, before: number) =>
+export const tone = (now: number, before: number) =>
   now > before ? "up" : now < before ? "down" : "";
 
 export function SearchResults({
   onWork,
 }: {
   onWork: (choice: SearchChoice) => void;
+}) {
+  return (
+    <Connection
+      method="search"
+      connect={connectSearch}
+      heading="See how people find your site"
+      text="Connect Google Search Console to see the searches that bring people, and what rose or fell. The Hive can only read. The numbers come straight to this computer."
+      waitingText="Choose your Google account and allow The Hive to view Search Console. This page continues by itself."
+      unavailableText="This version of The Hive cannot connect to Google Search Console yet."
+    >
+      {({ disconnect, ended }) => (
+        <Connected onWork={onWork} onDisconnect={disconnect} onEnded={ended} />
+      )}
+    </Connection>
+  );
+}
+
+/** The connection to Google that both Google tabs start with. */
+export function Connection({
+  method,
+  connect,
+  heading,
+  text,
+  waitingText,
+  unavailableText,
+  note,
+  children,
+}: {
+  method: string;
+  connect: () => Promise<SearchStatus>;
+  heading: string;
+  text: string;
+  waitingText: string;
+  unavailableText: string;
+  note?: string;
+  children: (actions: {
+    disconnect: () => Promise<void>;
+    ended: () => Promise<void>;
+  }) => ReactNode;
 }) {
   const [status, setStatus] = useState<SearchStatus | null>(null),
     [error, setError] = useState("");
@@ -52,7 +95,7 @@ export function SearchResults({
   useEffect(() => {
     let on = true;
     const load = () =>
-      void call<SearchStatus>("search.status")
+      void call<SearchStatus>(`${method}.status`)
         .then((x) => {
           if (!on) return;
           setStatus(x);
@@ -90,30 +133,30 @@ export function SearchResults({
             {problem}.
           </p>
         )}
-        <Connected
-          onWork={onWork}
-          onDisconnect={() => act(() => call("search.disconnect"))}
-          onEnded={() => act(() => call("search.status"))}
-        />
+        {children({
+          disconnect: () => act(() => call(`${method}.disconnect`)),
+          ended: () => act(() => call(`${method}.status`)),
+        })}
       </>
     );
   return (
     <Stage scene="SEO">
-      <h2>
-        {waiting ? "Finish in your browser" : "See how people find your site"}
-      </h2>
+      <h2>{waiting ? "Finish in your browser" : heading}</h2>
       <p>
         {status.state === "unavailable"
-          ? "This version of The Hive cannot connect to Google Search Console yet."
+          ? unavailableText
           : waiting
-            ? "Choose your Google account and allow The Hive to view Search Console. This page continues by itself."
-            : "Connect Google Search Console to see the searches that bring people, and what rose or fell. The Hive can only read. The numbers come straight to this computer."}
+            ? waitingText
+            : text}
       </p>
+      {note && !waiting && status.state !== "unavailable" && (
+        <p className="muted">{note}</p>
+      )}
       {status.state !== "unavailable" &&
         (waiting ? (
           <button
             className="btn"
-            onClick={() => void act(() => call("search.cancel"))}
+            onClick={() => void act(() => call(`${method}.cancel`))}
           >
             Cancel
           </button>
@@ -123,7 +166,7 @@ export function SearchResults({
             disabled={opening}
             onClick={() => {
               setOpening(true);
-              void act(connectSearch).finally(() => setOpening(false));
+              void act(connect).finally(() => setOpening(false));
             }}
           >
             Connect with Google
@@ -356,7 +399,7 @@ function Report({ report: r }: { report: SearchReport }) {
     </div>
   );
 }
-const Tile = (x: {
+export const Tile = (x: {
   name: string;
   value: string;
   note: string;
@@ -420,20 +463,23 @@ function path(url: string) {
 }
 
 /** One measure over the days. Point at it, or use the arrow keys. */
-function Line({
+export function Line<T extends { date: string }>({
   name,
   days,
   of,
+  format = count,
 }: {
   name: string;
-  days: SearchReport["by_day"];
-  of: "clicks" | "impressions";
+  days: readonly T[];
+  of: keyof T;
+  format?: (n: number) => string;
 }) {
   const [at, setAt] = useState<number | null>(null);
-  const top = Math.max(1, ...days.map((d) => d[of]));
+  const value = (d: T) => Number(d[of]);
+  const top = Math.max(1, ...days.map(value));
   const x = (n: number) => (n / (days.length - 1)) * 100;
   const y = (n: number) => 100 - (n / top) * 100;
-  const points = days.map((d, n) => `${x(n)},${y(d[of])}`).join(" ");
+  const points = days.map((d, n) => `${x(n)},${y(value(d))}`).join(" ");
   const d = at === null ? null : days[at]!;
   return (
     <figure className="pane search-chart">
@@ -441,8 +487,8 @@ function Line({
         <b>{name}</b>
         <span className="muted" aria-live="polite">
           {d
-            ? `${date(d.date)}: ${count(d[of])}`
-            : `Most in a day: ${count(top)}`}
+            ? `${date(d.date)}: ${format(value(d))}`
+            : `Most in a day: ${format(top)}`}
         </span>
       </figcaption>
       <div
@@ -475,7 +521,7 @@ function Line({
             <i className="search-cross" style={{ left: `${x(at!)}%` }} />
             <i
               className="search-point"
-              style={{ left: `${x(at!)}%`, top: `${y(d[of])}%` }}
+              style={{ left: `${x(at!)}%`, top: `${y(value(d))}%` }}
             />
           </>
         )}

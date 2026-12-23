@@ -294,6 +294,7 @@ test("an agent gets the results as material that cannot close its frame", async 
       url: null,
       check: null,
       search: await search.report("sc-domain:shop.example", 7),
+      ads: null,
       access: "read",
     });
     assert.equal(text.match(/<\/search_console>/g)!.length, 1);

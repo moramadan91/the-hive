@@ -54,6 +54,11 @@ export const RenderJob = z.discriminatedUnion("kind", [
   }),
 ]);
 export type RenderJob = z.infer<typeof RenderJob>;
+/** Results of one Google Ads account, for this many days. */
+const adsResults = {
+  account: z.string().regex(/^\d{1,20}$/),
+  days: z.union([z.literal(7), z.literal(28), z.literal(90)]),
+};
 /** Results of one site in Search Console, for this many days. */
 const results = {
   site: z
@@ -212,6 +217,17 @@ const methods = [
     id,
   }),
   z.strictObject({ method: z.literal("search.report"), id, ...results }),
+  z.strictObject({
+    method: z.enum([
+      "ads.status",
+      "ads.connect",
+      "ads.cancel",
+      "ads.disconnect",
+      "ads.accounts",
+    ]),
+    id,
+  }),
+  z.strictObject({ method: z.literal("ads.report"), id, ...adsResults }),
   z.strictObject({ method: z.literal("skills.list"), id }),
   z.strictObject({ method: z.literal("skills.read"), id, skillId: skill }),
   z.strictObject({
@@ -245,6 +261,8 @@ const methods = [
     checkId: uuid.nullable(),
     /** Search Console results that go to the agent. */
     search: z.strictObject(results).nullable(),
+    /** Google Ads results that go to the agent. */
+    ads: z.strictObject(adsResults).nullable().default(null),
     access: z.enum(["read", "edit"]),
     ...choice,
   }),
