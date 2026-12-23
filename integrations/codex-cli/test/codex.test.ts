@@ -52,6 +52,109 @@ test("names the kind of failure", () => {
   assert.equal(reason("stream disconnected before completion"), "network");
   assert.equal(reason("strange"), "other");
 });
+test("reads the plan's limits from the app-server answer", () => {
+  assert.deepEqual(codex.limits!.args, ["app-server"]);
+  assert.equal(codex.limits!.source, "codex app-server");
+  assert.equal(
+    codex.limits!.stdin,
+    '{"id":1,"method":"initialize","params":{"clientInfo":{"name":"the-hive","title":"The Hive","version":"1"}}}\n' +
+      '{"method":"initialized"}\n' +
+      '{"id":2,"method":"account/rateLimits/read"}\n',
+  );
+  const parse = codex.limits!.parse;
+  assert.deepEqual(
+    parse(
+      JSON.stringify({
+        id: 2,
+        result: {
+          rateLimits: {
+            primary: {
+              usedPercent: 100,
+              windowDurationMins: 43200,
+              resetsAt: 1800485509,
+            },
+            secondary: null,
+            planType: "go",
+          },
+        },
+      }),
+    ),
+    {
+      plan: "Go",
+      windows: [
+        {
+          minutes: 43200,
+          label: null,
+          used_percent: 100,
+          resets_at: new Date(1800485509 * 1000).toISOString(),
+        },
+      ],
+    },
+  );
+  assert.deepEqual(
+    parse(
+      JSON.stringify({
+        id: 2,
+        result: {
+          rateLimits: {
+            primary: {
+              usedPercent: 150,
+              windowDurationMins: 300,
+              resetsAt: 10,
+            },
+            secondary: { usedPercent: -5, windowDurationMins: 10080 },
+            planType: "plus",
+          },
+        },
+      }),
+    ),
+    {
+      plan: "Plus",
+      windows: [
+        {
+          minutes: 300,
+          label: null,
+          used_percent: 100,
+          resets_at: new Date(10000).toISOString(),
+        },
+        { minutes: 10080, label: null, used_percent: 0, resets_at: null },
+      ],
+    },
+  );
+});
+test("only the limits answer counts", () => {
+  const parse = codex.limits!.parse;
+  for (const x of [
+    "",
+    "nope",
+    JSON.stringify({ id: 1, result: { rateLimits: {} } }),
+    JSON.stringify({ id: 2, error: { message: "no" } }),
+    JSON.stringify({ id: 2, result: null }),
+    JSON.stringify({ id: 2, result: {} }),
+  ])
+    assert.equal(parse(x), null);
+  // A window whose percent is not a finite number is left out.
+  assert.deepEqual(
+    parse(
+      JSON.stringify({
+        id: 2,
+        result: {
+          rateLimits: {
+            primary: { usedPercent: "full", windowDurationMins: 300 },
+            secondary: { usedPercent: 10, windowDurationMins: 10080 },
+            planType: "go",
+          },
+        },
+      }),
+    ),
+    {
+      plan: "Go",
+      windows: [
+        { minutes: 10080, label: null, used_percent: 10, resets_at: null },
+      ],
+    },
+  );
+});
 test("keeps the sandbox, and the task out of the arguments", () => {
   for (const [access, sandbox] of [
     ["read", "read-only"],

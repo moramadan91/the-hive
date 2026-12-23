@@ -5,9 +5,43 @@ import {
   list,
   parse,
   text,
+  type AgentLimits,
   type AgentLine,
   type CliAdapter,
+  type Fields,
 } from "@the-hive/api-contracts";
+
+const percent = (value: unknown) =>
+  typeof value === "number" && Number.isFinite(value)
+    ? Math.min(100, Math.max(0, value))
+    : null;
+const at = (ms: unknown) =>
+  typeof ms === "number" && Number.isFinite(ms)
+    ? new Date(ms).toISOString()
+    : null;
+function window(
+  value: Fields,
+  label: string | null,
+  minutes: number | null,
+): AgentLimits["windows"] {
+  const used = percent(value.usedPercent);
+  if (used === null) return [];
+  return [
+    { minutes, label, used_percent: used, resets_at: at(value.resetsAtMs) },
+  ];
+}
+function limits(output: string): AgentLimits | null {
+  const allowance = fields(parse(output).allowance);
+  if (!Object.keys(allowance).length) return null;
+  const tier = text(allowance.tier);
+  return {
+    plan: tier || null,
+    windows: [
+      ...window(fields(allowance.window), "Current window", null),
+      ...window(fields(allowance.weekly), null, 10080),
+    ],
+  };
+}
 
 const names = (ids: string[]) =>
   ids.map((id) => ({
@@ -46,6 +80,12 @@ export const muse: CliAdapter = {
     args: ["exec", "--list-models"],
     parse: (stdout) =>
       names(stdout.split(/\r?\n/).filter((x) => /^muse-[a-z0-9.-]+$/.test(x))),
+  },
+  limits: {
+    args: ["usage", "--json"],
+    stdin: "",
+    source: "muse usage",
+    parse: limits,
   },
   promptFile: true,
   signInArgs: ["login"],

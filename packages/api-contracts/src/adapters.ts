@@ -111,6 +111,16 @@ export type AgentRunRequest = {
 export type CliInvocation = { args: string[]; stdin: string };
 export type AgentFailure =
   "signed_out" | "limit_reached" | "overloaded" | "network" | "other";
+/** What a provider's own program says about the plan. Nothing here is estimated. */
+export type AgentLimits = {
+  plan: string | null;
+  windows: {
+    minutes: number | null;
+    label: string | null;
+    used_percent: number;
+    resets_at: string | null;
+  }[];
+};
 export type AgentLine =
   | { type: "message"; text: string }
   | { type: "command"; text: string; exit_code: number | null }
@@ -119,6 +129,7 @@ export type AgentLine =
   | { type: "denied"; name: string }
   | { type: "usage"; input_tokens: number; output_tokens: number }
   | { type: "failed"; reason: AgentFailure; text: string }
+  | { type: "limits"; limits: AgentLimits }
   | { type: "result"; text: string };
 /** efforts: only when they differ from the adapter's own list. */
 export type AgentModel = { id: string; name: string; efforts?: string[] };
@@ -131,6 +142,13 @@ export type CliAdapter = {
   efforts: string[];
   /** Asks the program itself for its models. `models` is the fallback. */
   modelList?: { args: string[]; parse(stdout: string): AgentModel[] };
+  /** Asks the program for the plan's limits, without using any of them. stdin stays open until parse finds the answer. */
+  limits?: {
+    args: string[];
+    stdin: string;
+    source: string;
+    parse(line: string): AgentLimits | null;
+  };
   /** The program reads the prompt from a file, not from stdin. */
   promptFile?: true;
   signInArgs: string[];

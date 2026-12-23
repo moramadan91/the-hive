@@ -15,6 +15,25 @@ function writeBin(dir: string, name: string, script: string): void {
   if (process.platform !== "win32") chmodSync(bin, 0o755);
 }
 
+/**
+ * Answers a test prepared in answers.json: a list for each first line of a
+ * prompt, used one after the other. The last one stays.
+ */
+const scripted = (dir: string, say: string) => `
+const answersFile = ${JSON.stringify(join(dir, "answers.json"))};
+if (fs.existsSync(answersFile)) {
+  const all = JSON.parse(fs.readFileSync(answersFile, "utf8"));
+  const list = all[prompt.split("\\n")[0]];
+  if (list) {
+    const next = list.length > 1 ? list.shift() : list[0];
+    fs.writeFileSync(answersFile, JSON.stringify(all));
+    for (const [name, content] of Object.entries(next.write || {})) fs.writeFileSync(name, content);
+    if (next.hold) { setInterval(() => {}, 1000); await new Promise(() => {}); }
+    ${say}
+  }
+}
+`;
+
 /** Write fake `codex` and `claude` programs into `dir`. */
 export function makeFakes(dir: string): void {
   const record = join(dir, "record.jsonl");
@@ -37,6 +56,11 @@ let prompt = "";
 for await (const c of process.stdin) prompt += c;
 fs.appendFileSync(${JSON.stringify(record)}, JSON.stringify({ argv: a, prompt }) + "\\n");
 const cwd = a[a.indexOf("-C") + 1] || process.cwd();
+${scripted(
+  dir,
+  `console.log(JSON.stringify(next.fail ? { type: "turn.failed", error: { message: next.fail } } : { type: "item.completed", item: { type: "agent_message", text: next.text || "Done." } }));
+    process.exit(next.fail ? 1 : 0);`,
+)}
 const done = () => console.log(JSON.stringify({ type: "turn.completed", usage: { input_tokens: 5, output_tokens: 2 } }));
 if (prompt.includes("slow")) { setInterval(() => {}, 1000); await new Promise(() => {}); }
 if (prompt.includes("fail")) {
@@ -67,6 +91,11 @@ let prompt = "";
 for await (const c of process.stdin) prompt += c;
 fs.appendFileSync(${JSON.stringify(record)}, JSON.stringify({ argv: a, prompt }) + "\\n");
 const result = (text) => console.log(JSON.stringify({ type: "result", subtype: "success", is_error: false, result: text, usage: { input_tokens: 5, output_tokens: 2 } }));
+${scripted(
+  dir,
+  `if (next.fail) { console.log(JSON.stringify({ type: "result", subtype: "error", is_error: true, result: next.fail })); process.exit(1); }
+    result(next.text || "Done."); process.exit(0);`,
+)}
 const mi = a.indexOf("--mcp-config");
 if (mi < 0) { result("Done."); process.exit(0); }
 const configPath = a[mi + 1];

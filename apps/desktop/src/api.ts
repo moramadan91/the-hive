@@ -98,6 +98,70 @@ export type Agent = {
   models: { id: string; name: string; efforts?: string[] }[];
   efforts: string[];
 };
+export type PlanTask = {
+  key: string;
+  title: string;
+  instructions: string;
+  criteria: string[];
+  files: string[];
+  depends_on: string[];
+  access: "read" | "edit";
+  agent_id: string;
+  model: string | null;
+  effort: string | null;
+  status: "WAITING" | "RUNNING" | "REVIEWING" | "DONE" | "FAILED" | "SKIPPED";
+  note: string | null;
+  summary: string | null;
+};
+export type Plan = {
+  id: string;
+  project_id: string;
+  goal: string;
+  status:
+    | "PLANNING"
+    | "WAITING_APPROVAL"
+    | "RUNNING"
+    | "PAUSED"
+    | "READY"
+    | "APPLIED"
+    | "COMPLETED"
+    | "FAILED"
+    | "CANCELLED";
+  lead_agent: string;
+  lead_model: string | null;
+  lead_effort: string | null;
+  review: boolean;
+  fallback: boolean;
+  check_command: string | null;
+  check_exit: number | null;
+  summary: string | null;
+  error: string | null;
+  worktree_id: string | null;
+  tasks: PlanTask[];
+};
+export type Count = {
+  tasks: number;
+  input_tokens: number;
+  output_tokens: number;
+};
+export type UsageCard = {
+  agent_id: string;
+  name: string;
+  limits: {
+    plan: string | null;
+    windows: {
+      minutes: number | null;
+      label: string | null;
+      used_percent: number;
+      resets_at: string | null;
+    }[];
+  } | null;
+  source: string | null;
+  checked_at: string | null;
+  can_read: boolean;
+  error: boolean;
+  counted: { today: Count; week: Count; month: Count };
+};
 export type Settings = {
   retention_days: number | null;
   parallel_runs: number;

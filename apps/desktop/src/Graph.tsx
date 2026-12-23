@@ -114,14 +114,15 @@ function layout(
     },
     ...connected.map((a, i): Node => {
       // Fan out on the left, above the runner.
+      const gap = Math.min(34, 66 / Math.max(1, connected.length - 1));
       const angle =
-        ((connected.length === 1 ? 192 : 180 + i * 34) * Math.PI) / 180;
+        ((connected.length === 1 ? 192 : 176 + i * gap) * Math.PI) / 180;
       return {
         id: `agent:${a.id}`,
         kind: "agent",
         label: a.name,
         x: hub.x + rx * 0.9 * Math.cos(angle),
-        y: hub.y + rx * 0.9 * Math.sin(angle),
+        y: hub.y + Math.max(-ry, rx * 0.9 * Math.sin(angle)),
         r: 22 * k,
         color: i % 2 ? BLUE : PURPLE,
         linked: true,

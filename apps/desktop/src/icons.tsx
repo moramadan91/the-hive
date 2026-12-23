@@ -5,6 +5,7 @@ const paths: Record<string, string> = {
   "Command Center": "M9 2v4m0 6v4M2 9h4m6 0h4M9 6a3 3 0 1 0 0 6 3 3 0 0 0 0-6z",
   Projects:
     "M2.5 5a1.5 1.5 0 0 1 1.5-1.5h3l1.6 2H14A1.5 1.5 0 0 1 15.5 7v6A1.5 1.5 0 0 1 14 14.5H4A1.5 1.5 0 0 1 2.5 13z",
+  Plans: "M4 3.5h3v3H4zM4 11.5h3v3H4zM10 5h5M10 13h5M5.5 6.5v5",
   "Task Queue": "M3 4.5h12M3 9h12M3 13.5h7",
   Terminal: "M3 5l4 4-4 4M9.5 13.5H15",
   "Git and Diff": "M9 2.5 15.5 9 9 15.5 2.5 9zM6.5 9h5m-2.5-2v4",

@@ -1,6 +1,14 @@
 import { mockIPC } from "@tauri-apps/api/mocks";
 import type { Project } from "./types";
-import type { Run, Worktree, TerminalInfo, Agent } from "./api";
+import type {
+  Run,
+  Worktree,
+  TerminalInfo,
+  Agent,
+  Plan,
+  PlanTask,
+  UsageCard,
+} from "./api";
 // The tour on the website starts with an empty window.
 const empty = location.pathname.endsWith("tour.html");
 let projects: Project[] = [
@@ -21,6 +29,133 @@ let projects: Project[] = [
     git: false,
   },
 ];
+const task = (
+  key: string,
+  title: string,
+  agent_id: string,
+  more: Partial<PlanTask> = {},
+): PlanTask => ({
+  key,
+  title,
+  instructions: `${title}. Follow the style of the files around it.`,
+  criteria: ["The tests pass", "Nothing else changes"],
+  files: [`src/${key}.ts`],
+  depends_on: [],
+  access: "edit",
+  agent_id,
+  model: null,
+  effort: null,
+  status: "WAITING",
+  note: null,
+  summary: null,
+  ...more,
+});
+const plan = (id: string, goal: string, more: Partial<Plan>): Plan => ({
+  id,
+  project_id: "hive",
+  goal,
+  status: "WAITING_APPROVAL",
+  lead_agent: "claude",
+  lead_model: null,
+  lead_effort: null,
+  review: true,
+  fallback: true,
+  check_command: null,
+  check_exit: null,
+  summary: null,
+  error: null,
+  worktree_id: null,
+  tasks: [],
+  ...more,
+});
+let plans: Plan[] = [
+  plan("p1", "Add a dark theme to the settings page, with tests", {
+    summary:
+      "The colors move into variables first. Then the page gets a switch, and tests cover both themes.",
+    tasks: [
+      task("colors", "Move the colors into variables", "codex"),
+      task("switch", "Add the theme switch to Settings", "claude", {
+        depends_on: ["colors"],
+      }),
+      task("tests", "Test both themes", "muse", { depends_on: ["switch"] }),
+      task("docs", "List the pages that still use fixed colors", "muse", {
+        access: "read",
+        files: [],
+      }),
+    ],
+  }),
+  plan("p2", "Make search ignore accents", {
+    status: "READY",
+    worktree_id: "w1",
+    check_command: "npm test",
+    check_exit: 0,
+    tasks: [
+      task("search", "Compare names without accents", "claude", {
+        status: "DONE",
+        note: "Codex CLI reached its plan limit. Claude Code took over.",
+        summary: "Search folds accents before it compares. Three tests added.",
+      }),
+    ],
+  }),
+  plan("p3", "Speed up the first load", {
+    status: "PAUSED",
+    worktree_id: "w1",
+    tasks: [
+      task("images", "Load the images later", "codex", {
+        status: "DONE",
+        summary: "Images below the first screen load when they are near.",
+      }),
+      task("fonts", "Ship one font file", "muse", {
+        status: "FAILED",
+        note: "Claude Code still asks for changes: the bold weight is missing.",
+      }),
+    ],
+  }),
+];
+if (empty) plans = [];
+const count = (tasks: number) => ({
+  tasks,
+  input_tokens: tasks * 41830,
+  output_tokens: tasks * 3120,
+});
+const hours = (n: number) => new Date(Date.now() + n * 3600000).toISOString();
+const usageCards = (): UsageCard[] =>
+  agentRows
+    .filter((a) => a.state === "connected")
+    .map((a) => ({
+      agent_id: a.id,
+      name: a.name,
+      limits:
+        a.id === "claude"
+          ? null
+          : {
+              plan: a.id === "codex" ? "plus" : null,
+              windows: [
+                {
+                  minutes: 300,
+                  label: null,
+                  used_percent: a.id === "codex" ? 100 : 12,
+                  resets_at: hours(3),
+                },
+                {
+                  minutes: 10080,
+                  label: null,
+                  used_percent: a.id === "codex" ? 64 : 22,
+                  resets_at: hours(90),
+                },
+              ],
+            },
+      source:
+        a.id === "codex"
+          ? "codex app-server"
+          : a.id === "muse"
+            ? "muse usage"
+            : null,
+      checked_at: a.id === "claude" ? null : hours(0),
+      can_read: a.id !== "claude",
+      error: false,
+      counted: { today: count(3), week: count(17), month: count(52) },
+    }));
 const speech = {
   ready: false,
   downloading: false,
@@ -206,6 +341,7 @@ const agentRows = [
     problem: null,
   },
 ] as Agent[];
+if (!empty) for (const a of agentRows) if (a.installed) a.state = "connected";
 const signed: Record<string, number> = {};
 const tests: Record<string, { at: number; agent: string }> = {};
 let account: Record<string, unknown> = {
@@ -633,6 +769,56 @@ mockIPC(async (cmd, payload) => {
       (globalThis as any).__agentLogs[w.id] = "Reviewed the implementation.\n";
     }
     return r;
+  }
+  if (method === "usage.list") return usageCards();
+  if (method === "plans.list") return plans;
+  if (method === "plans.create") {
+    const made = plan(`p${Date.now()}`, String(fields.goal), {
+      project_id: String(fields.projectId),
+      status: "PLANNING",
+      lead_agent: String(fields.agentId),
+    });
+    plans = [made, ...plans];
+    setTimeout(
+      () =>
+        Object.assign(made, {
+          status: "WAITING_APPROVAL",
+          summary: "One task does this.",
+          tasks: [task("work", made.goal.split("\n")[0], made.lead_agent)],
+        }),
+      3000,
+    );
+    return made;
+  }
+  if (method === "plans.review")
+    return { branch: "main", commit: "0".repeat(40), files: 4 };
+  if (method === "plans.remove") {
+    plans = plans.filter((p) => p.id !== fields.planId);
+    return { removed: true };
+  }
+  if (method.startsWith("plans.")) {
+    const p = plans.find((x) => x.id === fields.planId)!;
+    const one = p.tasks.find((t) => t.key === fields.key);
+    if (method === "plans.approve") {
+      const chosen = fields.tasks as { key: string; agentId: string }[];
+      for (const t of p.tasks) {
+        const c = chosen.find((x) => x.key === t.key);
+        if (c) t.agent_id = c.agentId;
+        t.status = !c ? "SKIPPED" : t.depends_on.length ? "WAITING" : "RUNNING";
+      }
+    }
+    if (one)
+      Object.assign(one, {
+        status: method === "plans.skip" ? "SKIPPED" : "RUNNING",
+        note: null,
+      });
+    p.status =
+      method === "plans.cancel"
+        ? "CANCELLED"
+        : method === "plans.apply"
+          ? "APPLIED"
+          : "RUNNING";
+    return p;
   }
   if (method === "settings.get")
     return {

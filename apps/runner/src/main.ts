@@ -26,7 +26,7 @@ import { Terminals } from "./terminals.ts";
 import { Runs } from "./runs.ts";
 import { Connections } from "./connections.ts";
 import { createRemote } from "./remote.ts";
-import { gitFor, gitView, removeWorktree } from "./workspaces.ts";
+import { changesText, gitFor, gitView, removeWorktree } from "./workspaces.ts";
 import { getSettings, setSettings } from "./settings.ts";
 import { buildEnv } from "@the-hive/terminal";
 import { execFile } from "node:child_process";
@@ -35,6 +35,8 @@ import type { Git } from "./common.ts";
 import { fail } from "./common.ts";
 import { redact } from "@the-hive/security";
 import { RunTokens } from "./mcp.ts";
+import { Plans } from "./plans.ts";
+import { Usage } from "./usage.ts";
 import { fileURLToPath } from "node:url";
 import { dirname } from "node:path";
 import { existsSync } from "node:fs";
@@ -208,13 +210,15 @@ const getGit = async (): Promise<Git | null> => {
   gitCache = { path, promise };
   return promise;
 };
+const worktreeRoot = join(
+  option("--data-dir") ? dataDir : homedir(),
+  option("--data-dir") ? "worktrees" : ".the-hive/worktrees",
+);
+const usage = new Usage({ db, connections, env: buildEnvironment });
 const runs = new Runs({
   db,
   dataDir,
-  worktreeRoot: join(
-    option("--data-dir") ? dataDir : homedir(),
-    option("--data-dir") ? "worktrees" : ".the-hive/worktrees",
-  ),
+  worktreeRoot,
   env: buildEnvironment,
   git: getGit,
   connections,
@@ -222,7 +226,17 @@ const runs = new Runs({
     config: (runId) => runTokens.config(runId, socketPath, serverFile),
     release: (runId) => runTokens.revoke(runId),
   },
+  onLimits: (agentId, limits) => usage.save(agentId, limits),
 });
+const plans = new Plans({
+  db,
+  runs,
+  connections,
+  usage,
+  git: getGit,
+  worktreeRoot,
+});
+plans.recover();
 const remote = createRemote({ db, account, runs, connections });
 let server: Server;
 let shuttingDown = false;
@@ -328,24 +342,7 @@ async function handle(socket: Socket, request: Request): Promise<unknown> {
         { path: string; base_commit: string } | undefined;
       const git = await getGit();
       if (worktree && git) {
-        const status = await git.status(worktree.path, worktree.base_commit);
-        files = status.files;
-        for (const file of status.files) {
-          const part = await git.diff(
-            worktree.path,
-            file.path,
-            worktree.base_commit,
-          );
-          const safe = redact(part.text);
-          if (diff.length + safe.length > 60000) {
-            diff += safe.slice(0, 60000 - diff.length);
-            truncated = true;
-            break;
-          }
-          diff += safe;
-          truncated ||= part.truncated;
-        }
-        truncated ||= status.truncated;
+        ({ files, diff, truncated } = await changesText(git, worktree, 60000));
       }
     }
     return {
@@ -552,6 +549,28 @@ async function handle(socket: Socket, request: Request): Promise<unknown> {
       effort: request.effort,
     });
   }
+  if (request.method === "plans.list") return plans.list();
+  if (request.method === "plans.create") {
+    await connections.checkChoice(
+      request.agentId,
+      request.model,
+      request.effort,
+    );
+    return plans.create(request);
+  }
+  if (request.method === "plans.approve")
+    return plans.approve(request.planId, request.tasks);
+  if (request.method === "plans.retry")
+    return plans.retry(request.planId, request.key);
+  if (request.method === "plans.skip")
+    return plans.skip(request.planId, request.key);
+  if (request.method === "plans.resume") return plans.resume(request.planId);
+  if (request.method === "plans.cancel") return plans.cancel(request.planId);
+  if (request.method === "plans.review") return plans.preview(request.planId);
+  if (request.method === "plans.apply")
+    return plans.apply(request.planId, request.branch, request.commit);
+  if (request.method === "plans.remove") return plans.remove(request.planId);
+  if (request.method === "usage.list") return usage.list(request.refresh);
   if (request.method === "runs.list") return runs.list();
   if (request.method === "runs.log")
     return runs.log(request.runId, request.after);
@@ -618,7 +637,7 @@ async function handle(socket: Socket, request: Request): Promise<unknown> {
       git,
       request.worktreeId,
       request.discard,
-      (id) => runs.hasActive({ worktreeId: id }),
+      (id) => runs.hasActive({ worktreeId: id }) || plans.uses(id),
       (id) => terminals.hasWorktree(id),
     );
   }
@@ -793,6 +812,7 @@ function serve(socket: Socket): void {
         "GIT_FAILED",
         "GIT_TIMEOUT",
         "GIT_NOT_FOUND",
+        "MERGE_CONFLICT",
         "SHUTTING_DOWN",
         "RUN_ACTIVE",
         "RUN_HAS_COPY",

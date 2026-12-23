@@ -68,6 +68,24 @@ const scenes: Record<string, Scene> = {
     ],
     drops: (t) => [[600, 20 + 26 * Math.sin(t * 1.4), 0.24, 1]],
   },
+  // One goal at the symbol, shared out to three workers.
+  Plans: {
+    width: 960,
+    height: 446,
+    parts: [
+      ...symbol(),
+      tube("M440 223H880", 28),
+      tube("M560 223C660 223 640 60 760 60H880", 28, true),
+      tube("M560 223C660 223 640 386 760 386H880", 28, true),
+    ],
+    drops: (t) =>
+      [60, 223, 386].map((y, i) => [
+        890,
+        y,
+        0.24 + 0.09 * Math.pow(wave(t, 1.4, -i * 2.1), 4),
+        (i + 1) % 2,
+      ]),
+  },
   "Task Queue": {
     width: 960,
     height: 446,

@@ -15,7 +15,9 @@ import { Tasks } from "./Tasks";
 import { Changes } from "./Changes";
 import { Agents } from "./Agents";
 import { Devices } from "./Devices";
-import { call, type Agent } from "./api";
+import { Plans, needsYou, planStatus } from "./Plans";
+import { Usage } from "./Usage";
+import { call, type Agent, type Plan } from "./api";
 
 type Theme = "system" | "dark" | "light";
 type LogEvent = { time: string; text: string };
@@ -37,7 +39,10 @@ export function App() {
     [windows, setWindows] = useState(false),
     [area, setArea] = useState("Command Center"),
     [pageProject, setPageProject] = useState<string | undefined>(),
-    [pageTree, setPageTree] = useState<string | undefined>();
+    [pageTree, setPageTree] = useState<string | undefined>(),
+    [goal, setGoal] = useState(""),
+    [goalProject, setGoalProject] = useState(""),
+    [plans, setPlans] = useState<Plan[]>([]);
   const [agents, setAgents] = useState<Agent[]>([]);
   const [projects, setProjects] = useState<Project[]>([]),
     [status, setStatus] = useState<Status>({
@@ -121,10 +126,17 @@ export function App() {
     if (tauri && status.state === "running") void refresh();
   }, [tauri, status.state]);
   useEffect(() => {
-    if (tauri && area === "Command Center")
-      void call<Agent[]>("agents.list", { rescan: false })
-        .then(setAgents)
+    if (!tauri || area !== "Command Center") return;
+    void call<Agent[]>("agents.list", { rescan: false })
+      .then(setAgents)
+      .catch(() => {});
+    const load = () =>
+      void call<Plan[]>("plans.list")
+        .then(setPlans)
         .catch(() => {});
+    load();
+    const timer = window.setInterval(load, 3000);
+    return () => window.clearInterval(timer);
   }, [tauri, area]);
   useEffect(() => {
     if (tauri && status.state === "running")
@@ -364,16 +376,26 @@ export function App() {
                     />
                     <form
                       className="composer"
-                      onSubmit={(e) => e.preventDefault()}
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        navigate("Plans", goalProject || projects[0]?.id);
+                      }}
                     >
                       <div className="composer-row">
                         <input
                           aria-label="Describe the work"
                           placeholder="Describe the work. The lead plans it and shares it out."
-                          disabled
+                          dir="auto"
+                          maxLength={10000}
+                          value={goal}
+                          onChange={(e) => setGoal(e.target.value)}
                         />
                         {count > 0 && (
-                          <select aria-label="Project" disabled>
+                          <select
+                            aria-label="Project"
+                            value={goalProject || projects[0].id}
+                            onChange={(e) => setGoalProject(e.target.value)}
+                          >
                             {projects.map((p) => (
                               <option key={p.id} value={p.id}>
                                 {p.name}
@@ -381,13 +403,13 @@ export function App() {
                             ))}
                           </select>
                         )}
-                        <button className="btn primary" disabled>
+                        <button className="btn primary" disabled={!goal.trim()}>
                           Plan it
                         </button>
                       </div>
                       <p>
-                        Planning comes in the next phase. Until then, give one
-                        agent a task in Task Queue.
+                        Next you pick the lead. Nothing runs until you approve
+                        its plan.
                       </p>
                     </form>
                   </div>
@@ -451,7 +473,22 @@ export function App() {
                     </section>
                     <section className="rail-panel">
                       <h2>Needs you</h2>
-                      <p className="muted">Nothing needs you.</p>
+                      {plans.filter(needsYou).map((p) => (
+                        <button
+                          className="project-link"
+                          key={p.id}
+                          onClick={() => {
+                            setGoal("");
+                            navigate("Plans", undefined, p.id);
+                          }}
+                        >
+                          <span dir="auto">{p.goal.split("\n")[0]}</span>
+                          <small>{planStatus[p.status]}</small>
+                        </button>
+                      ))}
+                      {!plans.some(needsYou) && (
+                        <p className="muted">Nothing needs you.</p>
+                      )}
                     </section>
                     <section className="rail-panel">
                       <h2>Runner</h2>
@@ -513,6 +550,17 @@ export function App() {
                   theme={resolvedTheme}
                   initialProject={pageProject}
                 />
+              ) : area === "Plans" ? (
+                <Plans
+                  projects={projects}
+                  navigate={navigate}
+                  initialProject={pageProject}
+                  initialGoal={goal}
+                  initialPlan={pageTree}
+                  onGoalUsed={() => setGoal("")}
+                />
+              ) : area === "Usage" ? (
+                <Usage navigate={navigate} />
               ) : area === "Task Queue" ? (
                 <Tasks projects={projects} navigate={navigate} />
               ) : area === "Git and Diff" ? (

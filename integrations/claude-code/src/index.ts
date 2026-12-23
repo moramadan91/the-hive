@@ -29,6 +29,49 @@ function block(value: Fields): AgentLine[] {
 
 const withoutXhigh = ["low", "medium", "high", "max"];
 
+function rateLimits(event: Fields): AgentLine[] {
+  if (event.type !== "rate_limit_event") return [];
+  const info = fields(event.rate_limit_info);
+  const finite = (value: unknown) =>
+    typeof value === "number" && Number.isFinite(value) ? value : null;
+  const utilization = finite(info.utilization);
+  let used: number | null = null;
+  if (utilization !== null) {
+    // 0.22 * 100 is 22.000000000000004; keep the percent the program meant.
+    const raw = utilization <= 1 ? utilization * 100 : utilization;
+    used = Number(Math.min(100, Math.max(0, raw)).toFixed(6));
+  } else if (text(info.status) === "rejected") used = 100;
+  if (used === null) return [];
+  const resets = finite(info.resetsAt);
+  const type = text(info.rateLimitType);
+  return [
+    {
+      type: "limits",
+      limits: {
+        plan: null,
+        windows: [
+          {
+            minutes:
+              type === "five_hour"
+                ? 300
+                : type.startsWith("seven_day")
+                  ? 10080
+                  : null,
+            label: null,
+            used_percent: used,
+            resets_at:
+              resets === null
+                ? null
+                : new Date(
+                    resets < 1e12 ? resets * 1000 : resets,
+                  ).toISOString(),
+          },
+        ],
+      },
+    },
+  ];
+}
+
 export const claude: CliAdapter = {
   id: "claude",
   install: {
@@ -91,6 +134,8 @@ export const claude: CliAdapter = {
   }),
   parseLine(line) {
     const event = parse(line);
+    const limits = rateLimits(event);
+    if (limits.length) return limits;
     if (event.type === "assistant")
       return list(fields(event.message).content).flatMap(block);
     if (event.type === "system" && event.subtype === "permission_denied")

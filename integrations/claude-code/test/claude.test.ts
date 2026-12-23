@@ -102,6 +102,100 @@ test("passes the chosen model and effort, and nothing when there is no choice", 
   );
   assert.doesNotMatch(args({ model: null, effort: null }), /--model|--effort/);
 });
+test("reads the limits from a rate limit event", () => {
+  assert.equal(claude.limits, undefined);
+  const limits = (info: unknown) =>
+    line({ type: "rate_limit_event", rate_limit_info: info });
+  // Utilization as a fraction, reset as Unix seconds.
+  assert.deepEqual(
+    limits({
+      status: "allowed",
+      utilization: 0.22,
+      resetsAt: 1800485509,
+      rateLimitType: "five_hour",
+    }),
+    [
+      {
+        type: "limits",
+        limits: {
+          plan: null,
+          windows: [
+            {
+              minutes: 300,
+              label: null,
+              used_percent: 22,
+              resets_at: new Date(1800485509 * 1000).toISOString(),
+            },
+          ],
+        },
+      },
+    ],
+  );
+  // Utilization as a percent, reset as milliseconds.
+  assert.deepEqual(
+    limits({
+      status: "allowed",
+      utilization: 22,
+      resetsAt: 1798042499000,
+      rateLimitType: "seven_day",
+    }),
+    [
+      {
+        type: "limits",
+        limits: {
+          plan: null,
+          windows: [
+            {
+              minutes: 10080,
+              label: null,
+              used_percent: 22,
+              resets_at: new Date(1798042499000).toISOString(),
+            },
+          ],
+        },
+      },
+    ],
+  );
+  const [seven] = limits({
+    status: "allowed",
+    utilization: 1,
+    rateLimitType: "seven_day_opus",
+  });
+  assert.equal(
+    seven?.type === "limits" && seven.limits.windows[0]!.minutes,
+    10080,
+  );
+  assert.equal(
+    seven?.type === "limits" && seven.limits.windows[0]!.used_percent,
+    100,
+  );
+  const [other] = limits({
+    status: "rejected",
+    utilization: 0,
+    rateLimitType: "other",
+  });
+  assert.equal(
+    other?.type === "limits" && other.limits.windows[0]!.minutes,
+    null,
+  );
+});
+test("a rejected event without utilization is at 100 percent", () => {
+  const event = (info: unknown) =>
+    line({ type: "rate_limit_event", rate_limit_info: info });
+  assert.deepEqual(event({ status: "rejected", rateLimitType: "five_hour" }), [
+    {
+      type: "limits",
+      limits: {
+        plan: null,
+        windows: [
+          { minutes: 300, label: null, used_percent: 100, resets_at: null },
+        ],
+      },
+    },
+  ]);
+  assert.deepEqual(event({ status: "allowed" }), []);
+  assert.deepEqual(event({ status: "allowed", utilization: "22" }), []);
+});
 test("a model without credits counts as a reached limit", () => {
   const [x] = line({
     type: "result",
