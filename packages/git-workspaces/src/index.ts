@@ -25,7 +25,12 @@ export type Change = {
     "added" | "modified" | "deleted" | "renamed" | "untracked" | "conflicted";
 };
 type GitError = Error & {
-  code: "GIT_FAILED" | "GIT_TIMEOUT" | "INVALID_PATH" | "WORKTREE_HAS_WORK";
+  code:
+    | "GIT_FAILED"
+    | "GIT_TIMEOUT"
+    | "INVALID_PATH"
+    | "NOT_GIT"
+    | "WORKTREE_HAS_WORK";
 };
 function error(code: GitError["code"], message: string): GitError {
   return Object.assign(new Error(message), { code });
@@ -90,6 +95,11 @@ export function createGit(options: {
       if (x.code === "ERR_CHILD_PROCESS_STDIO_MAXBUFFER") return x.stdout ?? "";
       if (x.killed) throw error("GIT_TIMEOUT", "Git took too long");
       if (allowOne && String(x.code) === "1") return x.stdout ?? "";
+      if (x.stderr?.includes("not a git repository"))
+        throw error(
+          "NOT_GIT",
+          "This folder does not use Git, so there are no changes to show.",
+        );
       throw error("GIT_FAILED", "Git command failed");
     }
   };

@@ -113,3 +113,13 @@ test("repository hooks, fsmonitor, diff external and textconv never execute", as
     await rm(temp, { recursive: true, force: true });
   }
 });
+
+test("a folder without Git gets a clear answer, not a failure", async () => {
+  const temp = await mkdtemp(join(tmpdir(), "hive-no-git-"));
+  try {
+    assert.equal(await git.root(temp), null);
+    await assert.rejects(git.status(temp), { code: "NOT_GIT" });
+  } finally {
+    await rm(temp, { recursive: true, force: true });
+  }
+});
