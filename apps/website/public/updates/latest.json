@@ -1,15 +1,15 @@
 {
-  "version": "0.0.16",
-  "notes": "A new Images page: start from up to 3 pictures or a folder, choose the model, and keep results in a library. Pictures you do not download are deleted after 7 days.",
-  "pub_date": "2026-12-23T20:27:09.116Z",
+  "version": "0.0.17",
+  "notes": "A new SEO page: check a site from your computer, and let your agents fix it or write for it with 22 skills, four of them for Arabic. You can also add a skill from GitHub.",
+  "pub_date": "2026-12-23T21:30:58.967Z",
   "platforms": {
     "darwin-aarch64": {
-      "url": "https://github.com/moramadan91/the-hive/releases/download/v0.0.16/The-Hive-0.0.16-mac-apple-silicon.app.tar.gz",
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRMzBKRk9rZk1pNHE0ejRTQ0QrZXkxV3pwZEwyc2ZwcXhVdUR0c0JiT2hYblR1VnBHYS9hT253ZWRVZnNuVTdZZnJCN0V0MlNvd0FtMzIvTkthTHFpZmtLVkRreEwxaEFrPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MDU2NzAxCWZpbGU6VGhlIEhpdmUuYXBwLnRhci5negl2ZXJzaW9uOjAuMC4xNgpSSW1qdHhxOGlqRnVEdVJkMVEvL094bStMTEZOcUc4Qy9lU2lTemdlSWxEYnVxT1hsdVQwZlB4cWtSdnh5MkVyelN2UzZTTXRvbGdnTE93bzJhbGJBUT09Cg=="
+      "url": "https://github.com/moramadan91/the-hive/releases/download/v0.0.17/The-Hive-0.0.17-mac-apple-silicon.app.tar.gz",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRMzBKRk9rZk1pNHFYZkJSVWhjbUdjcVVVckE3YTNPb05kSis0bkJRWFFXc2ZObk9IVzF6b0dkRzdIaFhtMkFWR29MOU5kZkNwd2dCTUNLcUhqckV2QkxMSXdYR1MyMHdZPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MDYwMDQ2CWZpbGU6VGhlIEhpdmUuYXBwLnRhci5negl2ZXJzaW9uOjAuMC4xNworNjFsUVFXNlJQTzdqUnJzTVR4cGhlZXVkK2NvU2FWNSt1b0cxeEhJc2E3OGFVQWVqYzR5UUI3ZW8rdUhZMFdrTkExL3pBenhweTlGcHg3OXhBRThBZz09Cg=="
     },
     "windows-x86_64": {
-      "url": "https://github.com/moramadan91/the-hive/releases/download/v0.0.16/The-Hive-0.0.16-windows-x64-setup.exe",
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRMzBKRk9rZk1pNHZDRjlHcmdhakY5RUd3ZWR3Q1MxRUZGZnRMeDhUUFJ1RGR5TXlNelBQVzdCdTUwekliRS9mQXQrZCtwOUdaWHVodW5xRml5UjdYMWgvYitzWUtnSFFjPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MDU3NDcyCWZpbGU6VGhlLUhpdmUtMC4wLjE2LXdpbmRvd3MteDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMC4xNgpmdUpHdDY1eEZrbmNqWWQrM3A2dW11V29HZFJ0bjV1RGxQWUpGNFJyVllJMG5CWVR3OWJ5YW1MaExsbm9OSkJnZkUwUTJrZ01HVHZ3cUdpS1FSYVVCUT09Cg=="
+      "url": "https://github.com/moramadan91/the-hive/releases/download/v0.0.17/The-Hive-0.0.17-windows-x64-setup.exe",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRMzBKRk9rZk1pNGpac1JnMzBlREhwQnptRnJFL256TVk3TUo4K0RwQnBIOGpQZ3lpMHlGamtCZmVINVdwUTNSOHJQcDZLdklMVU1BcmpuRDNlOXdRMlMzODdxeEdhaFFvPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MDYxMjk3CWZpbGU6VGhlLUhpdmUtMC4wLjE3LXdpbmRvd3MteDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMC4xNwphdW5Jbk5LdDVwTTl4VlFYVGVUQTcyWG1xSkJjdTFsK2dMajByWnludWxOemRid0RFRkQwWTNCUk9KWGZvT2Z3YnRYYjI3WDQyQzJDSWxmTjE3Q3NDUT09Cg=="
     }
   }
 }
