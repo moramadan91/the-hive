@@ -401,6 +401,11 @@ export function Home() {
                 <li>Giving an agent a task, with its answer and log</li>
                 <li>Choosing the exact model and effort for each task</li>
                 <li>
+                  A lead agent that plans the work and shares it out, after you
+                  approve
+                </li>
+                <li>Plan limits and counted work for each agent</li>
+                <li>
                   Speaking a task instead of typing it, in Arabic or English
                 </li>
                 <li>A Windows version, tried on test machines only</li>
@@ -409,7 +414,6 @@ export function Home() {
             <div className="later">
               <h3>Still being built</h3>
               <ul>
-                <li>One agent that plans the work and shares it out</li>
                 <li>The phone app, to give agents work from anywhere</li>
                 <li>Previews of your running project</li>
                 <li>A first stable release</li>

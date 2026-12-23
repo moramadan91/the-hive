@@ -106,4 +106,6 @@ Known limits:
 - An interrupted or retried task starts in a fresh copy. The old one stays in Git and Diff.
 - If someone switches the project's branch in the instant between the last check and the merge, the merge goes to the new branch.
 
-Not checked yet: Windows, the packaged app, a plan with two different real agents, limits reported by Claude Code in a real task, Antigravity.
+Released as 0.0.10. On Windows the tests, the packaged app and the automatic update passed on GitHub. The macOS job got no machine there, so the Mac tests, the package and its runner were checked on a real Mac instead.
+
+Not checked yet: a plan with two different real agents, limits reported by Claude Code in a real task, Antigravity.
