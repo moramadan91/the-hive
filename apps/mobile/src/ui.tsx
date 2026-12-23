@@ -15,6 +15,8 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import Svg, { Circle, Defs, Path, Pattern, Rect } from "react-native-svg";
+import { blocks } from "./answer.ts";
+import { direction } from "./words.ts";
 
 // The same colors as the desktop app.
 const palettes = {
@@ -50,13 +52,12 @@ const palettes = {
 export const useColors = () =>
   palettes[useColorScheme() === "light" ? "light" : "dark"];
 
+const sides = {
+  rtl: { writingDirection: "rtl", textAlign: "right" },
+  ltr: { writingDirection: "ltr", textAlign: "left" },
+} as const;
 /** Arabic and Hebrew start on the right, whatever the language of the phone. */
-function direction(text: string) {
-  const first = /[A-Za-z\u0590-\u08ff\ufb1d-\ufefc]/.exec(text)?.[0];
-  return first && first > "z"
-    ? ({ writingDirection: "rtl", textAlign: "right" } as const)
-    : ({ writingDirection: "ltr", textAlign: "left" } as const);
-}
+const side = (text: string) => sides[direction(text)];
 
 export function Logo({ size = 40 }: { size?: number }) {
   return (
@@ -180,11 +181,51 @@ export function Words({
       style={[
         big ? s.big : s.text,
         { color: muted ? c.muted : c.text },
-        direction(children),
+        side(children),
       ]}
     >
       {children}
     </Text>
+  );
+}
+/** An agent's answer, with its code, lists and bold words. */
+export function Answer({ children }: { children: string }) {
+  const c = useColors();
+  return (
+    <View>
+      {blocks(children).map((b, i) =>
+        b.kind === "code" ? (
+          <View
+            key={i}
+            style={[s.code, { borderColor: c.line, backgroundColor: c.ground }]}
+          >
+            <Text selectable style={[s.mono, { color: c.text }, sides.ltr]}>
+              {b.text}
+            </Text>
+          </View>
+        ) : (
+          <Text
+            key={i}
+            selectable
+            style={[
+              s.text,
+              { color: c.text },
+              b.heading && s.strong,
+              sides[b.dir],
+            ]}
+          >
+            {b.parts.map((p, n) => (
+              <Text
+                key={n}
+                style={p.look === "code" ? s.mono : p.look && s.strong}
+              >
+                {p.text}
+              </Text>
+            ))}
+          </Text>
+        ),
+      )}
+    </View>
   );
 }
 export function Heading({ children }: { children: string }) {
@@ -282,7 +323,7 @@ export function Field({
             backgroundColor: c.ground,
             minHeight: input.multiline ? 120 : 48,
           },
-          direction(input.value ?? ""),
+          side(input.value ?? ""),
         ]}
       />
     </View>
@@ -363,7 +404,7 @@ export function Row({
     >
       <Text
         numberOfLines={2}
-        style={[s.strong, { color: c.text }, direction(title)]}
+        style={[s.strong, { color: c.text }, side(title)]}
       >
         {title}
       </Text>
@@ -447,6 +488,11 @@ const s = StyleSheet.create({
   heading: { fontSize: 19, fontWeight: "600", marginTop: 8 },
   big: { fontSize: 22, fontWeight: "600", lineHeight: 30 },
   text: { fontSize: 16, lineHeight: 24 },
+  mono: {
+    fontFamily: Platform.select({ ios: "Menlo", default: "monospace" }),
+    fontSize: 14,
+  },
+  code: { padding: 12, marginVertical: 6, borderWidth: 1, borderRadius: 11 },
   strong: { fontSize: 16, fontWeight: "600", flexShrink: 1 },
   small: { fontSize: 14, lineHeight: 20 },
   card: { padding: 16, gap: 14, borderRadius: 14, borderWidth: 1 },

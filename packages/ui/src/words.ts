@@ -1,6 +1,6 @@
 const RTL = /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc]+/g;
 // Code, addresses and file paths do not say which language a line is in.
-const CODE = /`[^`\n]*`|\S*[\w-][/\\.:_]+[\w-]\S*/g;
+const CODE = /```[^]*?(?:```|$)|`[^`\n]*`|\S*[\w-][/\\.:_]+[\w-]\S*/g;
 
 const lean = (text: string) => {
   const words = text.replace(CODE, " ");

@@ -7,6 +7,7 @@ test("Arabic reads from the right, even after an English name", () => {
   assert.equal(direction("ضيف صفحة login جديدة"), "rtl");
   assert.equal(direction("صلّح `const a = await load(b, c, d)`"), "rtl");
   assert.equal(direction("Translate the word مرحبا into English"), "ltr");
+  assert.equal(direction("شغّل ده:\n```\nnpm run dev in a new tab\n```"), "rtl");
   assert.equal(direction("Add a login page"), "ltr");
   assert.equal(direction(""), "ltr");
 });

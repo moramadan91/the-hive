@@ -3,6 +3,7 @@ import { Linking, Switch, Text, View } from "react-native";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import type { Cloud, Computer, Overview, Signed, Task } from "./cloud.ts";
 import {
+  Answer,
   Button,
   Card,
   Choice,
@@ -643,9 +644,7 @@ export function TaskPage({
       <Problem>{request.error}</Problem>
       {result ? (
         <Card>
-          <Text selectable>
-            <Words>{result}</Words>
-          </Text>
+          <Answer>{result}</Answer>
         </Card>
       ) : over && loaded ? (
         <Words muted>
