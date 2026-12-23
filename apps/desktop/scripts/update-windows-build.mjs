@@ -27,12 +27,24 @@ function tauri(args, env = {}) {
 
 tauri(["signer", "generate", "--ci", "-w", key, "-p", password]);
 const pubkey = readFileSync(`${key}.pub`, "utf8").trim();
+// Lets the test press the app's buttons. WebView2 did not take this from its
+// environment variable in CI. All windows share one browser, so all need it.
+// The second argument is Tauri's own default, which this setting replaces.
+const { app } = JSON.parse(
+  readFileSync(join(desktop, "src-tauri/tauri.conf.json"), "utf8"),
+);
+const windows = app.windows.map((window) => ({
+  ...window,
+  additionalBrowserArgs:
+    "--remote-debugging-port=9333 --disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection",
+}));
 for (const version of ["0.90.0", "0.90.1"]) {
   const config = join(out, `tauri-${version}.json`);
   writeFileSync(
     config,
     JSON.stringify({
       version,
+      app: { windows },
       plugins: {
         updater: {
           pubkey,

@@ -64,7 +64,7 @@ async function runnerPid() {
   return token ? (await exchange(token))[1]?.result?.pid : null;
 }
 // The app's own buttons call these commands, so the test does the same through
-// the debugging port that WebView2 opens for the variable set below.
+// the debugging port that update-windows-build.mjs opens.
 async function invoke(command) {
   const pages = await (await fetch("http://127.0.0.1:9333/json")).json();
   const page = pages.find(
@@ -152,13 +152,7 @@ try {
     server.once("error", bad).listen(17893, "127.0.0.1", ok),
   );
 
-  const app = spawn(exe, [], {
-    stdio: "ignore",
-    env: {
-      ...process.env,
-      WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: "--remote-debugging-port=9333",
-    },
-  });
+  const app = spawn(exe, [], { stdio: "ignore" });
   const { pid } = await until("first start", async () => {
     const pid = await runnerPid();
     return { ok: Boolean(pid), pid };
@@ -194,6 +188,16 @@ try {
 } catch (error) {
   console.error(`Windows update test: ${error.message}`);
   process.exitCode = 1;
+  const list = spawnSync(
+    "powershell",
+    [
+      "-NoProfile",
+      "-Command",
+      "Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'hive|webview2|setup' } | ForEach-Object { \"$($_.ProcessId) $($_.Name) $($_.CommandLine)\" }",
+    ],
+    { encoding: "utf8" },
+  );
+  console.error(list.stdout);
 } finally {
   // The updated app was started by the installer, so it has no known pid.
   spawnSync("taskkill", ["/F", "/T", "/IM", "the-hive-desktop.exe"]);
