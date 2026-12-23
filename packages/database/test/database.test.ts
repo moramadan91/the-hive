@@ -33,6 +33,7 @@ test("migrations create the current tables and validate checksums", () => {
         "plan_tasks",
         "plans",
         "projects",
+        "renders",
         "runs",
         "schema_migrations",
         "seen_requests",

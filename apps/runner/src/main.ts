@@ -37,6 +37,7 @@ import { redact } from "@the-hive/security";
 import { RunTokens } from "./mcp.ts";
 import { Plans } from "./plans.ts";
 import { Usage } from "./usage.ts";
+import { Renders } from "./renders.ts";
 import { fileURLToPath } from "node:url";
 import { dirname } from "node:path";
 import { existsSync } from "node:fs";
@@ -237,7 +238,21 @@ const plans = new Plans({
   worktreeRoot,
 });
 plans.recover();
-const remote = createRemote({ db, account, runs, connections });
+const renders = new Renders({
+  db,
+  dataDir,
+  outputRoot: option("--data-dir")
+    ? join(dataDir, "output")
+    : join(
+        homedir(),
+        process.platform === "darwin" ? "Movies" : "Videos",
+        "The Hive",
+      ),
+  runs,
+  path: () => userPath,
+  env: buildEnvironment,
+});
+const remote = createRemote({ db, account, runs, renders, connections });
 let server: Server;
 let shuttingDown = false;
 let ready = false;
@@ -273,6 +288,7 @@ async function shutdown(): Promise<void> {
       Promise.allSettled([
         runs.shutdown(),
         connections.shutdown(),
+        renders.shutdown(),
         terminals.closeAll(),
       ]),
       new Promise<void>((resolveTurn) => setTimeout(resolveTurn, 6400)),
@@ -571,6 +587,22 @@ async function handle(socket: Socket, request: Request): Promise<unknown> {
     return plans.apply(request.planId, request.branch, request.commit);
   if (request.method === "plans.remove") return plans.remove(request.planId);
   if (request.method === "usage.list") return usage.list(request.refresh);
+  if (request.method === "renders.list") return renders.list();
+  if (request.method === "renders.tools")
+    return renders.tools(request.projectId);
+  if (request.method === "renders.compositions")
+    return renders.compositions(request.projectId, request.refresh);
+  if (request.method === "renders.start")
+    return renders.start(request.projectId, request.job);
+  if (request.method === "renders.again")
+    return renders.again(request.renderId);
+  if (request.method === "renders.cancel")
+    return renders.cancel(request.renderId);
+  if (request.method === "renders.remove")
+    return renders.remove(request.renderId);
+  if (request.method === "renders.picture")
+    return renders.picture(request.renderId);
+  if (request.method === "renders.file") return renders.file(request.renderId);
   if (request.method === "runs.list") return runs.list();
   if (request.method === "runs.log")
     return runs.log(request.runId, request.after);
@@ -919,6 +951,7 @@ function listen(): void {
       if (process.platform !== "win32") chmodSync(tokenPath, 0o600);
       ready = true;
       console.log("ready");
+      renders.recover();
       void runs.recover().catch(() => console.error("Run recovery failed"));
     } catch {
       console.error("Unable to write runner token");

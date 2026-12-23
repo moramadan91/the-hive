@@ -7,8 +7,11 @@ import type {
   Agent,
   Plan,
   PlanTask,
+  Render,
+  RenderJob,
   UsageCard,
 } from "./api";
+import { markBlue, markPurple, markViewBox } from "./brand/mark";
 // The tour on the website starts with an empty window.
 const empty = location.pathname.endsWith("tour.html");
 let projects: Project[] = [
@@ -371,6 +374,86 @@ let remote = {
   },
 };
 
+const renderBase = {
+  id: "",
+  project_id: projects[0]?.id ?? "",
+  status: "RUNNING",
+  reason: null,
+  exit_code: null,
+  created_at: new Date(Date.now() - 95_000).toISOString(),
+  started_at: new Date(Date.now() - 95_000).toISOString(),
+  ended_at: null,
+  progress: 0,
+  problem: null,
+  file: null,
+  bytes: null,
+  width: null,
+  height: null,
+  duration_ms: null,
+  checked: false,
+  title: "",
+  job: { kind: "remotion", composition: "Launch", format: "mp4" },
+} satisfies Render as Render;
+let lookedAt = 0;
+let renders: Render[] = empty
+  ? []
+  : [
+      { ...renderBase, id: "r3", title: "Render Launch", progress: 41 },
+      {
+        ...renderBase,
+        id: "r2",
+        title: "Render cube.blend",
+        job: {
+          kind: "blender",
+          file: "/Users/sara/Shop/cube.blend",
+          frame: null,
+        },
+        status: "COMPLETED",
+        exit_code: 0,
+        started_at: new Date(Date.now() - 900_000).toISOString(),
+        ended_at: new Date(Date.now() - 512_000).toISOString(),
+        progress: 100,
+        file: "cube.mp4",
+        bytes: 18_400_000,
+        width: 1920,
+        height: 1080,
+        duration_ms: 12_000,
+        checked: true,
+      },
+      {
+        ...renderBase,
+        id: "r1",
+        title: "Render film.mp4",
+        job: {
+          kind: "command",
+          command: "node render.mjs",
+          output: "out/film.mp4",
+        },
+        status: "FAILED",
+        problem: "no_output",
+        exit_code: 0,
+        started_at: new Date(Date.now() - 1_900_000).toISOString(),
+        ended_at: new Date(Date.now() - 1_860_000).toISOString(),
+      },
+    ];
+/** Stands for a frame of the video. */
+function drawFrame() {
+  const canvas = document.createElement("canvas");
+  [canvas.width, canvas.height] = [960, 540];
+  const c = canvas.getContext("2d")!;
+  c.fillStyle = "#e9ebf5";
+  c.fillRect(0, 0, 960, 540);
+  const [x, y, w, h] = markViewBox.split(" ").map(Number);
+  const scale = 260 / h!;
+  c.translate(480 - (x! + w! / 2) * scale, 270 - (y! + h! / 2) * scale);
+  c.scale(scale, scale);
+  c.fillStyle = "#75BCE8";
+  c.fill(new Path2D(markBlue));
+  c.fillStyle = "#7868C6";
+  c.fill(new Path2D(markPurple));
+  return canvas.toDataURL("image/jpeg", 0.9).split(",")[1];
+}
+
 mockIPC(async (cmd, payload) => {
   if (cmd.startsWith("account_")) {
     if (cmd === "account_sign_in" || cmd === "account_google")
@@ -416,6 +499,11 @@ mockIPC(async (cmd, payload) => {
     return void Object.assign(speech, { ready: false, received: 0 });
   if (cmd === "speech_text") return "ضيف صفحة login جديدة وشغل الاختبارات";
   if (cmd === "open_privacy" || cmd === "open_install") return;
+  if (cmd === "pick_file")
+    return (payload as { kind: string }).kind === "blend"
+      ? "/Users/sara/Shop/cube.blend"
+      : "/Users/sara/Shop/launch.mov";
+  if (cmd === "open_render") return;
   if (cmd === "pick_folder") return "/Users/sara/New Project";
   if (cmd === "runner_status")
     return {
@@ -426,7 +514,7 @@ mockIPC(async (cmd, payload) => {
   if (cmd === "update_status")
     return {
       state: "idle",
-      current: "0.0.10",
+      current: "0.0.11",
       version: null,
       progress: null,
       checked_at: Date.now(),
@@ -437,7 +525,7 @@ mockIPC(async (cmd, payload) => {
   if (cmd === "update_set_auto")
     return {
       state: "idle",
-      current: "0.0.10",
+      current: "0.0.11",
       version: null,
       progress: null,
       checked_at: Date.now(),
@@ -612,7 +700,15 @@ mockIPC(async (cmd, payload) => {
         size: agentText.length,
       };
     }
-    const text = run ? logOf(run) : "";
+    const render = renders.find((x) => x.id === fields.runId);
+    const text = run
+      ? logOf(run)
+      : !render || render.job.kind === "command"
+        ? "Loading the scene\nDone in 38 s\n"
+        : Array.from(
+            { length: Math.max(1, Math.round(render.progress / 10)) },
+            (_, n) => `Rendered ${(n + 1) * 90}/900\n`,
+          ).join("");
     return {
       data: text.slice(Number(fields.after) || 0),
       next: text.length,
@@ -771,6 +867,73 @@ mockIPC(async (cmd, payload) => {
     return r;
   }
   if (method === "usage.list") return usageCards();
+  if (method === "renders.list") {
+    const now = renders.find((r) => r.status === "RUNNING");
+    if (now) {
+      now.progress = Math.min(99, now.progress + 1);
+      if (now.progress === 99) now.progress = 40;
+    }
+    return structuredClone(renders);
+  }
+  if (method === "renders.tools")
+    return { ffmpeg: true, blender: true, remotion: true };
+  if (method === "renders.compositions") {
+    if (fields.refresh) lookedAt = Date.now();
+    return Date.now() - lookedAt < 1500
+      ? { state: "loading", list: [], error: null }
+      : {
+          state: "ready",
+          error: null,
+          list: [
+            {
+              id: "Launch",
+              width: 1920,
+              height: 1080,
+              fps: 30,
+              frames: 900,
+              still: false,
+            },
+            {
+              id: "Poster",
+              width: 1080,
+              height: 1350,
+              fps: null,
+              frames: null,
+              still: true,
+            },
+          ],
+        };
+  }
+  if (method === "renders.start" || method === "renders.again") {
+    const old = renders.find((r) => r.id === fields.renderId);
+    const job = (fields.job as RenderJob) ?? old!.job;
+    const made: Render = {
+      ...renderBase,
+      id: crypto.randomUUID(),
+      project_id: String(fields.projectId ?? old!.project_id),
+      title: `Render ${job.kind === "remotion" ? job.composition : job.kind === "command" ? job.output : job.file.split("/").at(-1)}`,
+      job,
+      status: renders.some((r) => r.status === "RUNNING")
+        ? "QUEUED"
+        : "RUNNING",
+      started_at: new Date().toISOString(),
+      created_at: new Date().toISOString(),
+    };
+    renders = [made, ...renders];
+    return made;
+  }
+  if (method === "renders.cancel") {
+    const r = renders.find((x) => x.id === fields.renderId)!;
+    return Object.assign(r, {
+      status: "CANCELLED",
+      ended_at: new Date().toISOString(),
+    });
+  }
+  if (method === "renders.remove") {
+    renders = renders.filter((r) => r.id !== fields.renderId);
+    return { removed: true };
+  }
+  if (method === "renders.picture") return { jpeg: drawFrame() };
   if (method === "plans.list") return plans;
   if (method === "plans.create") {
     const made = plan(`p${Date.now()}`, String(fields.goal), {

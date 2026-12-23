@@ -35,6 +35,54 @@ export type Run = {
   effort: string | null;
   remote_device_id: string | null;
 };
+export type RenderJob =
+  | {
+      kind: "remotion";
+      composition: string;
+      format: "mp4" | "mov" | "gif" | "png";
+    }
+  | { kind: "blender"; file: string; frame: number | null }
+  | { kind: "convert"; file: string; to: "share" | "small" | "gif" | "sound" }
+  | { kind: "command"; command: string; output: string };
+export type Render = Pick<
+  Run,
+  | "id"
+  | "project_id"
+  | "status"
+  | "reason"
+  | "exit_code"
+  | "created_at"
+  | "started_at"
+  | "ended_at"
+> & {
+  title: string;
+  job: RenderJob;
+  progress: number;
+  problem: "missing_program" | "no_output" | "bad_output" | null;
+  file: string | null;
+  bytes: number | null;
+  width: number | null;
+  height: number | null;
+  duration_ms: number | null;
+  checked: boolean;
+};
+export type RenderTools = {
+  ffmpeg: boolean;
+  blender: boolean;
+  remotion: boolean;
+};
+export type Compositions = {
+  state: "loading" | "ready" | "failed";
+  list: {
+    id: string;
+    width: number;
+    height: number;
+    fps: number | null;
+    frames: number | null;
+    still: boolean;
+  }[];
+  error: string | null;
+};
 export type RemoteStatus = {
   signed_in: boolean;
   device: string | null;

@@ -4,6 +4,35 @@ const id = z.string().min(1).max(200);
 const uuid = z.string().uuid();
 const size = z.number().int().min(1).max(500);
 const projectTree = { projectId: uuid, worktreeId: uuid.nullable() };
+/** Only files that a player or a picture viewer opens. */
+export const MEDIA = /\.(mp4|mov|webm|mkv|gif|png|jpe?g|webp|m4a|mp3|wav)$/i;
+const noNull = (x: string) => !x.includes("\0");
+const file = z.string().min(1).max(4096).refine(noNull);
+export const RenderJob = z.discriminatedUnion("kind", [
+  z.strictObject({
+    kind: z.literal("remotion"),
+    composition: z.string().regex(/^[A-Za-z0-9][\w-]{0,199}$/),
+    format: z.enum(["mp4", "mov", "gif", "png"]),
+  }),
+  z.strictObject({
+    kind: z.literal("blender"),
+    file: file.regex(/\.blend$/i),
+    /** null: the whole animation. */
+    frame: z.number().int().min(0).max(1_048_574).nullable(),
+  }),
+  z.strictObject({
+    kind: z.literal("convert"),
+    file,
+    to: z.enum(["share", "small", "gif", "sound"]),
+  }),
+  z.strictObject({
+    kind: z.literal("command"),
+    command: z.string().trim().min(1).max(8000).refine(noNull),
+    /** Inside the project. */
+    output: file.regex(MEDIA),
+  }),
+]);
+export type RenderJob = z.infer<typeof RenderJob>;
 const choice = {
   model: z.string().max(80).nullable().default(null),
   effort: z.string().max(20).nullable().default(null),
@@ -183,6 +212,31 @@ const methods = [
     commit: z.string().regex(/^[0-9a-f]{40,64}$/),
   }),
   z.strictObject({ method: z.literal("usage.list"), id, refresh: z.boolean() }),
+  z.strictObject({ method: z.literal("renders.list"), id }),
+  z.strictObject({ method: z.literal("renders.tools"), id, projectId: uuid }),
+  z.strictObject({
+    method: z.literal("renders.compositions"),
+    id,
+    projectId: uuid,
+    refresh: z.boolean(),
+  }),
+  z.strictObject({
+    method: z.literal("renders.start"),
+    id,
+    projectId: uuid,
+    job: RenderJob,
+  }),
+  z.strictObject({
+    method: z.enum([
+      "renders.again",
+      "renders.cancel",
+      "renders.remove",
+      "renders.picture",
+      "renders.file",
+    ]),
+    id,
+    renderId: uuid,
+  }),
   z.strictObject({ method: z.literal("settings.get"), id }),
   z.strictObject({ method: z.literal("remote.status"), id }),
   z.strictObject({ method: z.literal("remote.pair_start"), id }),

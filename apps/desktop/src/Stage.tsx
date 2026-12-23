@@ -103,6 +103,19 @@ const scenes: Record<string, Scene> = {
         i % 2,
       ]),
   },
+  // The symbol is on the film, and a drop runs along its progress.
+  Renders: {
+    width: 860,
+    height: 600,
+    parts: [
+      tube(frame(0, 0, 860, 470, 80), 30),
+      tube("M150 10V460", 17),
+      tube("M710 10V460", 17),
+      ...symbol(312, 133, 0.72),
+      tube("M20 572H840", 24, true),
+    ],
+    drops: (t) => [[60 + 740 * ((t * 0.12) % 1), 572, 0.25, 0]],
+  },
   "Git and Diff": {
     width: 700,
     height: 446,

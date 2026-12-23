@@ -79,6 +79,37 @@ export type PlanLink = {
   role: PlanRole;
   onEnd(row: RunRow, text: string): void;
 };
+/** One program of a render. */
+export type Step = {
+  executable: string;
+  args: string[];
+  windowsVerbatimArguments?: boolean;
+  /** Its answers are for The Hive, not for the log. */
+  quietStdout?: boolean;
+  onOutput?(text: string): void;
+};
+/** Work made of programs that The Hive starts itself. One at a time. */
+export type Tool = {
+  /** The run is saved, but has not started. */
+  created(id: string): void;
+  /** `step` gives the exit code. A stop or a limit ends the whole tool. */
+  run(
+    id: string,
+    step: (step: Step) => Promise<number | null>,
+    /** Throws when the person stopped the tool. */
+    goOn: () => void,
+  ): Promise<{ ok: boolean; exit_code: number | null; summary: string }>;
+};
+/** How the person's own shell runs a command. */
+export function shellStep(command: string): Step {
+  return process.platform === "win32"
+    ? {
+        executable: process.env.ComSpec ?? "cmd.exe",
+        args: ["/d", "/s", "/c", `"${command}"`],
+        windowsVerbatimArguments: true,
+      }
+    : { executable: userShell(), args: ["-lc", command] };
+}
 type DbRun = Omit<
   RunRow,
   "log_truncated" | "command_redacted" | "may_delegate"
@@ -114,6 +145,7 @@ type Job = {
   cwd?: string;
   pendingChildren?: number;
   plan?: PlanLink;
+  tool?: Tool;
   answer?: string;
 };
 function isoNow() {
@@ -142,6 +174,7 @@ export class Runs {
   private readonly queue: string[] = [];
   private readonly startedThisSession = new Set<string>();
   private active = 0;
+  private toolActive = false;
   private stopping = false;
   private readonly logQueues = new Map<string, Promise<void>>();
   private readonly logReady = new Set<string>();
@@ -194,7 +227,9 @@ export class Runs {
   }
   list(): RunRow[] {
     const rows = this.db
-      .prepare("SELECT * FROM runs ORDER BY created_at DESC,id DESC LIMIT 200")
+      .prepare(
+        "SELECT * FROM runs WHERE id NOT IN (SELECT run_id FROM renders) ORDER BY created_at DESC,id DESC LIMIT 200",
+      )
       .all() as DbRun[];
     const out: RunRow[] = [];
     let size = 2;
@@ -237,6 +272,7 @@ export class Runs {
       id?: string;
       remoteDevice?: string;
       plan?: PlanLink;
+      tool?: Tool;
     } = {},
   ): Promise<RunRow> {
     if (this.stopping) throw fail("SHUTTING_DOWN", "Runner is shutting down");
@@ -303,6 +339,7 @@ export class Runs {
         JSON.stringify({ run_id: id, project_id: projectId }),
       );
     this.startedThisSession.add(id);
+    fields.tool?.created(id);
     const job: Job = {
       id,
       original: command,
@@ -323,6 +360,7 @@ export class Runs {
       ...(fields.direct ? { direct: true } : {}),
       ...(fields.cwd ? { cwd: fields.cwd } : {}),
       ...(fields.plan ? { plan: fields.plan } : {}),
+      ...(fields.tool ? { tool: fields.tool } : {}),
     };
     job.done = new Promise<void>((resolve) => {
       job.resolveDone = resolve;
@@ -373,6 +411,17 @@ export class Runs {
       ...(input.baseCommit ? { baseCommit: input.baseCommit } : {}),
       ...(input.plan ? { plan: input.plan } : {}),
     });
+  }
+  /** A render. Counted as a change, since it leaves a file. */
+  startTool(input: {
+    projectId: string;
+    title: string;
+    tool: Tool;
+    id?: string;
+    remoteDevice?: string;
+  }) {
+    const { projectId, title, ...fields } = input;
+    return this.create(projectId, title, false, { ...fields, access: "edit" });
   }
   /** The command a person gave a plan, run in the plan's copy. */
   check(input: {
@@ -457,11 +506,20 @@ export class Runs {
   }
   private async pump() {
     if (this.stopping) return;
-    let max = getSettings(this.db).parallel_runs;
-    while (!this.stopping && this.active < max && this.queue.length) {
-      const id = this.queue.shift()!,
-        job = this.jobs.get(id);
+    const max = getSettings(this.db).parallel_runs;
+    for (const id of [...this.queue]) {
+      const job = this.jobs.get(id);
+      if (job?.tool ? this.toolActive : this.active >= max) continue;
+      this.queue.splice(this.queue.indexOf(id), 1);
       if (!job || job.cancelled) continue;
+      if (job.tool) {
+        this.toolActive = true;
+        void this.executeTool(job, job.tool).finally(() => {
+          this.toolActive = false;
+          void this.pump();
+        });
+        continue;
+      }
       this.active++;
       void this.execute(job)
         .catch(() => {})
@@ -767,6 +825,64 @@ export class Runs {
         );
     } finally {
       await dispose();
+    }
+  }
+  private async executeTool(job: Job, tool: Tool) {
+    let limit: string | null = null;
+    const goOn = () => {
+      if (job.cancelled || this.stopping) throw fail("STOPPED", "Stopped");
+    };
+    try {
+      const { cwd } = this.required(job.id);
+      this.ensureLog(job.id);
+      const env = { ...(await this.env()), HIVE_RUN_ID: job.id };
+      // A stop during that wait has already ended the run.
+      goOn();
+      this.db
+        .prepare("UPDATE runs SET status='RUNNING',started_at=? WHERE id=?")
+        .run(isoNow(), job.id);
+      const work = async (step: Step) => {
+        goOn();
+        const redactor = createRedactor();
+        const proc = startProcess({
+          executable: step.executable,
+          args: step.args,
+          windowsVerbatimArguments: step.windowsVerbatimArguments ?? false,
+          cwd,
+          env,
+          // A long film may take all day, but a silent program is stuck.
+          timeLimitMs: 24 * 3600_000,
+          silenceLimitMs: 3600_000,
+          onOutput: (text, stream) => {
+            step.onOutput?.(text);
+            if (!step.quietStdout || stream === "stderr")
+              void this.append(job.id, redactor.push(text));
+          },
+        });
+        job.proc = proc;
+        this.db
+          .prepare("UPDATE runs SET pid=?,pid_started=? WHERE id=?")
+          .run(proc.pid, await proc.started, job.id);
+        const outcome = await proc.done;
+        await this.append(job.id, redactor.end());
+        if (outcome.reason !== "exited") {
+          limit = outcome.reason;
+          throw fail("STOPPED", "Stopped");
+        }
+        return outcome.exit_code;
+      };
+      const result = await tool.run(job.id, work, goOn);
+      goOn();
+      this.db
+        .prepare("UPDATE runs SET summary=? WHERE id=?")
+        .run(redact(result.summary), job.id);
+      this.end(job, result.ok ? "COMPLETED" : "FAILED", null, result.exit_code);
+    } catch {
+      job.proc?.cancel();
+      if (this.stopping) this.end(job, "BLOCKED", "device_restarted", null);
+      else if (job.cancelled)
+        this.end(job, "CANCELLED", "user_cancelled", null);
+      else this.end(job, "FAILED", limit ?? "spawn_failed", null);
     }
   }
   async cancel(id: string): Promise<RunRow> {
