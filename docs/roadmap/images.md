@@ -1,6 +1,6 @@
 # Images page
 
-Status: built and tested on a Mac. Not released. Planned for 0.0.12.
+Status: **released** in 0.0.12.
 
 The person describes a picture, Antigravity makes it with the person's own Google account, and The Hive saves it in the project. A picture can also start from a file or from an earlier result, with words that say what to change.
 
@@ -25,10 +25,11 @@ Migration `0008.sql` lets `renders` hold the kind `image` and the problems `sign
 
 - 245 Node tests and 18 Rust tests pass.
 - Two real pictures through the real runner: one from words in 39 seconds, and a change of it in 58 seconds.
+- A trial build of the packaged Mac app made a real picture and showed it on the page.
 - The page was looked at in Chrome with sample data: dark, light, empty, failed, and in a narrow window.
 
 Not tested:
 
-- The page in the packaged app, with its file picker and real pictures on screen.
+- The file picker, "Open" and "Show in folder" in the packaged app.
 - A real picture on Windows.
 - A real answer from Antigravity when the limit is used up. The test uses a stand-in.
