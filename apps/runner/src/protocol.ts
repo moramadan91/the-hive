@@ -31,6 +31,16 @@ export const RenderJob = z.discriminatedUnion("kind", [
     /** Inside the project. */
     output: file.regex(MEDIA),
   }),
+  z.strictObject({
+    kind: z.literal("image"),
+    prompt: z.string().trim().min(1).max(4000).refine(noNull),
+    /** The picture to start from: a file, or the result of an earlier one. */
+    picture: file
+      .regex(/\.(png|jpe?g|webp)$/i)
+      .nullable()
+      .default(null),
+    of: uuid.nullable().default(null),
+  }),
 ]);
 export type RenderJob = z.infer<typeof RenderJob>;
 const choice = {
@@ -212,7 +222,11 @@ const methods = [
     commit: z.string().regex(/^[0-9a-f]{40,64}$/),
   }),
   z.strictObject({ method: z.literal("usage.list"), id, refresh: z.boolean() }),
-  z.strictObject({ method: z.literal("renders.list"), id }),
+  z.strictObject({
+    method: z.literal("renders.list"),
+    id,
+    images: z.boolean().default(false),
+  }),
   z.strictObject({ method: z.literal("renders.tools"), id, projectId: uuid }),
   z.strictObject({
     method: z.literal("renders.compositions"),

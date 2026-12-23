@@ -9,6 +9,7 @@ const paths: Record<string, string> = {
   "Task Queue": "M3 4.5h12M3 9h12M3 13.5h7",
   Renders:
     "M2.5 4h13v10h-13zM5.5 4v10m7-10v10M2.5 7.3h3M2.5 10.7h3m7-3.4h3m-3 3.4h3",
+  Images: "M2.5 3.5h13v11h-13zM2.5 12l3.7-3.7 3.3 3.2 2-2 4 3.8M11.5 6.6v.1",
   Terminal: "M3 5l4 4-4 4M9.5 13.5H15",
   "Git and Diff": "M9 2.5 15.5 9 9 15.5 2.5 9zM6.5 9h5m-2.5-2v4",
   Preview: "M2.5 3.5h13v11h-13zM2.5 6.8h13",

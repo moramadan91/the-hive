@@ -30,7 +30,7 @@ const formats = {
   gif: "GIF",
   png: "PNG, one picture",
 };
-const over = (r: Render) => !!r.ended_at;
+export const over = (r: Render) => !!r.ended_at;
 export function renderStatus(r: Render) {
   if (r.status === "QUEUED") return "Waiting";
   if (r.status === "COMPLETED")
@@ -74,13 +74,13 @@ const time = (ms: number) => {
   const s = Math.round(ms / 1000);
   return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60} s`;
 };
-const size = (bytes: number) =>
+export const size = (bytes: number) =>
   bytes < 1e6
     ? `${Math.max(1, Math.round(bytes / 1e3))} KB`
     : bytes < 1e9
       ? `${(bytes / 1e6).toFixed(1)} MB`
       : `${(bytes / 1e9).toFixed(2)} GB`;
-const took = (r: Render, now: number) =>
+export const took = (r: Render, now: number) =>
   r.started_at
     ? time(
         Math.max(
@@ -574,12 +574,14 @@ function NewRender({
   );
 }
 
-function FileField({
+export function FileField({
   label,
+  empty = "Choose a file",
   path,
   onPick,
 }: {
   label: string;
+  empty?: string;
   path: string;
   onPick: () => void;
 }) {
@@ -587,7 +589,7 @@ function FileField({
     <div className="file-field">
       <span>{label}</span>
       <button type="button" className="btn" title={path} onClick={onPick}>
-        <bdi>{path ? nameOf(path) : "Choose a file"}</bdi>
+        <bdi>{path ? nameOf(path) : empty}</bdi>
       </button>
     </div>
   );
