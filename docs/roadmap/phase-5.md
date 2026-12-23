@@ -83,3 +83,27 @@ An agent whose window is at 100 percent and has not reset is not offered to the 
 - Automatic model ranking (blueprint 22). The lead proposes an agent, the person decides.
 - Approving a plan from the phone. The desktop asks for now.
 - A closing summary written by the lead. Each task already has its own, and another run costs limit.
+
+## Result, 2026-12-23
+
+Built: the plan engine, the Plans and Usage screens, the goal box and "Needs you" in Command Center, and preview data for all of them.
+
+Checked:
+
+- 234 Node tests and 16 Rust tests pass on macOS. Eight of them run whole plans with scripted agents: order, review with a correction, takeover at a limit, conflicts, restart, refused approvals.
+- One real plan with Muse Code as lead, worker and reviewer: two tasks, two reviews, `node --test` passed, and the files reached the project only after the approval. It took 77 seconds and 5 agent runs. Muse reported 564,326 tokens in, so even a small plan uses a real part of a limit.
+- Limits read for real from Codex and Muse Code.
+- The screens in Chrome, dark and light, with an Arabic goal.
+
+Found on the way and fixed:
+
+- Deleting a copy checked the wrong id, so a copy in use could be deleted.
+- A database error right after an agent started could delete the agent's copy.
+- With three or more agents, one was drawn outside Command Center.
+
+Known limits:
+
+- An interrupted or retried task starts in a fresh copy. The old one stays in Git and Diff.
+- If someone switches the project's branch in the instant between the last check and the merge, the merge goes to the new branch.
+
+Not checked yet: Windows, the packaged app, a plan with two different real agents, limits reported by Claude Code in a real task, Antigravity.

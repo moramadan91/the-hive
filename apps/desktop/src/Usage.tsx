@@ -71,7 +71,7 @@ export function Usage({ navigate }: { navigate: (area: string) => void }) {
             <header>
               <h2>{card.name}</h2>
               {card.limits?.plan && (
-                <span className="muted">{card.limits.plan} plan</span>
+                <span className="muted">Plan: {card.limits.plan}</span>
               )}
             </header>
             {card.limits?.windows.map((w, i) => {
