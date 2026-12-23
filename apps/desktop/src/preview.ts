@@ -115,7 +115,32 @@ let plans: Plan[] = [
     ],
   }),
 ];
+const [darkTheme] = plans;
 if (empty) plans = [];
+const startedAt = new WeakMap<PlanTask, number>();
+/** In the tour an approved plan runs to its end, one task after the other. */
+function advance(p: Plan) {
+  for (const t of p.tasks) {
+    if (t.status !== "RUNNING") continue;
+    if (!startedAt.has(t)) startedAt.set(t, Date.now());
+    if (Date.now() - startedAt.get(t)! < 1900) continue;
+    t.status = "DONE";
+  }
+  const done = (key: string) =>
+    p.tasks.find((t) => t.key === key)?.status === "DONE";
+  for (const t of p.tasks)
+    if (t.status === "WAITING" && t.depends_on.every(done))
+      t.status = "RUNNING";
+  if (p.tasks.every((t) => t.status === "DONE")) {
+    trees.unshift({ ...trees[0]!, id: `w${p.id}`, project_id: p.project_id });
+    Object.assign(p, {
+      status: "READY",
+      worktree_id: `w${p.id}`,
+      check_command: "npm test",
+      check_exit: 0,
+    });
+  }
+}
 const count = (tasks: number) => ({
   tasks,
   input_tokens: tasks * 41830,
@@ -290,7 +315,7 @@ const changes = [
   { path: "README.md", old_path: null, change: "untracked" },
 ];
 const diff =
-  "diff --git a/src/App.tsx b/src/App.tsx\n@@ -1,3 +1,4 @@\n import React from 'react';\n+import { ProjectPanel } from './ProjectPanel';\n-const title = 'Old';\n+const title = 'The Hive';\n";
+  "diff --git a/src/App.tsx b/src/App.tsx\n@@ -1,3 +1,4 @@\n import React from 'react';\n+import { useTheme } from './theme';\n-const text = '#20212b';\n+const text = useTheme().text;\n";
 Object.assign(globalThis, { isTauri: true });
 const out = { email: null, name: null, device: null, error: null };
 const agentRows = [
@@ -344,13 +369,12 @@ const agentRows = [
     problem: null,
   },
 ] as Agent[];
-if (!empty)
-  for (const a of agentRows)
-    Object.assign(a, {
-      installed: true,
-      state: "connected",
-      install_command: null,
-    });
+for (const a of agentRows)
+  Object.assign(a, {
+    installed: true,
+    state: "connected",
+    install_command: null,
+  });
 const signed: Record<string, number> = {};
 const tests: Record<string, { at: number; agent: string }> = {};
 let account: Record<string, unknown> = {
@@ -989,7 +1013,10 @@ mockIPC(async (cmd, payload) => {
     return { removed: true };
   }
   if (method === "renders.picture") return { jpeg: drawFrame() };
-  if (method === "plans.list") return plans;
+  if (method === "plans.list") {
+    if (empty) plans.filter((p) => p.status === "RUNNING").forEach(advance);
+    return plans;
+  }
   if (method === "plans.create") {
     const made = plan(`p${Date.now()}`, String(fields.goal), {
       project_id: String(fields.projectId),
@@ -1001,10 +1028,12 @@ mockIPC(async (cmd, payload) => {
       () =>
         Object.assign(made, {
           status: "WAITING_APPROVAL",
-          summary: "One task does this.",
-          tasks: [task("work", made.goal.split("\n")[0], made.lead_agent)],
+          summary: empty ? darkTheme!.summary : "One task does this.",
+          tasks: empty
+            ? structuredClone(darkTheme!.tasks)
+            : [task("work", made.goal.split("\n")[0], made.lead_agent)],
         }),
-      3000,
+      empty ? 1800 : 3000,
     );
     return made;
   }

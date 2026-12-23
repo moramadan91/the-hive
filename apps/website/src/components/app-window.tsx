@@ -99,7 +99,7 @@ export function AppWindow() {
       <figcaption className={styles.caption}>
         <span>
           <b>{step || "The real app on sample data"}</b>
-          No agent is connected yet
+          Sample projects, plans and usage numbers
         </span>
         <button
           className="quiet"

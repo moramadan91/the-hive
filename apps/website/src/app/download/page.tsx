@@ -19,15 +19,14 @@ export default function Download() {
           <h3>First time you open it</h3>
           <ol>
             <li>Open the file and drag The Hive to Applications.</li>
-            <li>Open The Hive. macOS says it cannot check the app.</li>
             <li>
-              Go to System Settings, then Privacy &amp; Security, and choose
-              Open Anyway.
+              Open The Hive. macOS asks once if you want to open an app from the
+              internet. Choose Open.
             </li>
           </ol>
           <p>
-            The app is signed by its developer, but Apple has not notarized this
-            preview.
+            The app is signed by its developer, and Apple has checked it for
+            malicious software.
           </p>
         </section>
         <section>

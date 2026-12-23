@@ -19,6 +19,10 @@ configured="$(node -e 'console.log(JSON.parse(require("node:fs").readFileSync(pr
 [[ "$configured" == "$version" ]] || { echo "tauri.conf.json version is $configured, expected $version" >&2; exit 1; }
 [[ -f "$key_file" ]] || { echo "Updater key not found: $key_file" >&2; exit 1; }
 export APPLE_SIGNING_IDENTITY="$identity"
+# With these three, tauri build sends the app to Apple's notary and staples the ticket.
+export APPLE_API_KEY="${APPLE_API_KEY:?APPLE_API_KEY is required}"
+export APPLE_API_ISSUER="${APPLE_API_ISSUER:?APPLE_API_ISSUER is required}"
+export APPLE_API_KEY_PATH="${APPLE_API_KEY_PATH:-$HOME/.appstoreconnect/private_keys/AuthKey_$APPLE_API_KEY.p8}"
 node "$desktop/scripts/prepare-runner.mjs" --node "$2"
 mkdir -p "$output_dir"
 output_dir="$(cd "$output_dir" && pwd)"
@@ -35,6 +39,10 @@ base="$output_dir/The-Hive-$version-mac-apple-silicon"
 cp "$bundle/macos/The Hive.app.tar.gz" "$base.app.tar.gz"
 cp "$bundle/macos/The Hive.app.tar.gz.sig" "$output_dir/mac.sig"
 cp "$bundle/dmg/The Hive_${version}_aarch64.dmg" "$base.dmg"
+
+# Tauri notarizes the app inside, not the disk image around it.
+xcrun notarytool submit "$base.dmg" --key "$APPLE_API_KEY_PATH" --key-id "$APPLE_API_KEY" --issuer "$APPLE_API_ISSUER" --wait --timeout 1h
+xcrun stapler staple "$base.dmg"
 
 node "$desktop/scripts/verify-update.mjs" "$base.app.tar.gz" "$output_dir/mac.sig"
 tar -xOzf "$base.app.tar.gz" "The Hive.app/Contents/Info.plist" > "$output_dir/update.plist"
@@ -55,6 +63,8 @@ ditto "$mount/The Hive.app" "$output_dir/The Hive.app"
 hdiutil detach "$mount" -quiet
 mounted=0
 codesign --verify --deep --strict "$output_dir/The Hive.app"
+xcrun stapler validate "$output_dir/The Hive.app"
+spctl --assess --type execute "$output_dir/The Hive.app"
 actual="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$output_dir/The Hive.app/Contents/Info.plist")"
 [[ "$actual" == "$version" ]] || { echo "packaged app version is $actual, expected $version" >&2; exit 1; }
 "$output_dir/The Hive.app/Contents/Resources/resources/runner/node" "$output_dir/The Hive.app/Contents/Resources/resources/runner/main.mjs" --self-test
