@@ -66,7 +66,7 @@ export function AdsResults({
       text="Connect Google Ads to see where the money goes, what comes back, and which searches bring nothing. The Hive only reads, although Google's page names more rights, because Google has no read-only permission for Ads. The numbers come straight to this computer."
       waitingText="Choose your Google account and allow The Hive to use Google Ads. This page continues by itself."
       unavailableText="This version of The Hive cannot connect to Google Ads yet."
-      note="Google asks for a passkey here. If you make a new one, Google may let you use it only after some days."
+      note="This part is new. Google has not checked it yet, so it shows a warning first, and only the first 100 people can connect. Google also asks for a passkey. A new passkey may work only after some days."
     >
       {({ disconnect, ended }) => (
         <Connected onWork={onWork} onDisconnect={disconnect} onEnded={ended} />
