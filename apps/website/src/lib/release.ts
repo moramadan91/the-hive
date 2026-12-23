@@ -1,5 +1,5 @@
 const REPO = "https://github.com/moramadan91/the-hive";
-export const VERSION = "0.0.12";
+export const VERSION = "0.0.13";
 export const SUPPORT_EMAIL = "by.momo91@gmail.com";
 const files = `${REPO}/releases/download/v${VERSION}`;
 
@@ -7,11 +7,11 @@ export const downloads = {
   mac: {
     href: `${files}/The-Hive-${VERSION}-mac-apple-silicon.dmg`,
     size: "51 MB",
-    sha256: "8db1211a72dcebc1ea3e7600e222acfa1c78cf20532b28f76ef9f0ca40585012",
+    sha256: "66a2be25ada4b24b3897ed3c4084de8d07e23d9a382d154ee0471ab715a6d58a",
   },
   windows: {
     href: `${files}/The-Hive-${VERSION}-windows-x64-setup.exe`,
     size: "32 MB",
-    sha256: "3dcf2a80c77330b7a438fa712baa2f8c58303d61b0b0abd43c55c9d1bc27eb72",
+    sha256: "2fb03e52cef9295cb422a99fe5e5b68274adea328f7b232d9a01eb45d0b7480e",
   },
 };
