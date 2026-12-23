@@ -4,6 +4,8 @@ const id = z.string().min(1).max(200);
 const uuid = z.string().uuid();
 const size = z.number().int().min(1).max(500);
 const projectTree = { projectId: uuid, worktreeId: uuid.nullable() };
+/** What Antigravity's own picture tool takes at once. */
+export const MAX_PICTURES = 3;
 /** Only files that a player or a picture viewer opens. */
 export const MEDIA = /\.(mp4|mov|webm|mkv|gif|png|jpe?g|webp|m4a|mp3|wav)$/i;
 const noNull = (x: string) => !x.includes("\0");
@@ -34,12 +36,20 @@ export const RenderJob = z.discriminatedUnion("kind", [
   z.strictObject({
     kind: z.literal("image"),
     prompt: z.string().trim().min(1).max(4000).refine(noNull),
-    /** The picture to start from: a file, or the result of an earlier one. */
-    picture: file
-      .regex(/\.(png|jpe?g|webp)$/i)
+    /** The Antigravity model that reads the words. Null: its smallest one. */
+    model: z
+      .string()
+      .regex(/^\w[\w.-]{0,79}$/)
       .nullable()
       .default(null),
+    pictures: z
+      .array(file.regex(/\.(png|jpe?g|webp)$/i))
+      .max(MAX_PICTURES)
+      .default([]),
+    /** An earlier result, which comes before the pictures. */
     of: uuid.nullable().default(null),
+    /** Change the first picture and keep the rest of it the same. */
+    change: z.boolean().default(false),
   }),
 ]);
 export type RenderJob = z.infer<typeof RenderJob>;
@@ -237,7 +247,8 @@ const methods = [
   z.strictObject({
     method: z.literal("renders.start"),
     id,
-    projectId: uuid,
+    /** Pictures belong to no project. */
+    projectId: uuid.nullable(),
     job: RenderJob,
   }),
   z.strictObject({
@@ -250,6 +261,12 @@ const methods = [
     ]),
     id,
     renderId: uuid,
+  }),
+  z.strictObject({
+    method: z.literal("renders.download"),
+    id,
+    renderId: uuid,
+    folder: file,
   }),
   z.strictObject({ method: z.literal("settings.get"), id }),
   z.strictObject({ method: z.literal("remote.status"), id }),

@@ -358,11 +358,11 @@ const agentRows = [
   {
     id: "agy",
     name: "Antigravity",
-    installed: false,
-    path: null,
-    version: null,
+    installed: true,
+    path: "/Users/sara/.local/bin/agy",
+    version: "1.6.3",
     supported: true,
-    state: "not_installed",
+    state: "connected",
     install_command:
       "curl -fsSL https://antigravity.google/cli/install.sh | bash",
     connected_at: null,
@@ -421,6 +421,8 @@ const renderBase = {
   height: null,
   duration_ms: null,
   checked: false,
+  saved: false,
+  expires_at: null,
   summary: null,
   title: "",
   job: { kind: "remotion", composition: "Launch", format: "mp4" },
@@ -473,7 +475,14 @@ let renders: Render[] = empty
       ].map((prompt, n) => ({
         ...renderBase,
         id: `i${n}`,
-        job: { kind: "image" as const, prompt, picture: null, of: null },
+        job: {
+          kind: "image" as const,
+          prompt,
+          model: null,
+          pictures: [],
+          of: null,
+          change: false,
+        },
         status: n === 2 ? ("FAILED" as const) : ("COMPLETED" as const),
         problem: n === 2 ? ("limit" as const) : null,
         summary: n === 2 ? "429 RESOURCE_EXHAUSTED" : null,
@@ -483,6 +492,8 @@ let renders: Render[] = empty
         width: n ? 1248 : 832,
         height: n ? 832 : 1248,
         checked: n !== 2,
+        saved: n === 1,
+        expires_at: n === 0 ? hours(6 * 24 - 2) : null,
       })),
     ];
 /** Stands for a frame of the video. */
@@ -554,9 +565,28 @@ mockIPC(async (cmd, payload) => {
   if (cmd === "pick_file")
     return (payload as { kind: string }).kind === "blend"
       ? "/Users/sara/Shop/cube.blend"
-      : (payload as { kind: string }).kind === "picture"
-        ? "/Users/sara/Shop/cup.jpg"
-        : "/Users/sara/Shop/launch.mov";
+      : "/Users/sara/Shop/launch.mov";
+  if (cmd === "pick_pictures")
+    return ["/Users/sara/Pictures/logo.png", "/Users/sara/Pictures/cup.jpg"];
+  if (cmd === "folder_pictures")
+    return {
+      name: (payload as { project: string | null }).project
+        ? "Shop"
+        : "Summer campaign",
+      pictures: Array.from(
+        { length: 14 },
+        (_, n) => `/Users/sara/Pictures/photo ${n + 1}.jpg`,
+      ),
+      more: false,
+    };
+  if (cmd === "read_reference")
+    return Uint8Array.from(atob(drawFrame(480, 480)!), (x) => x.charCodeAt(0))
+      .buffer;
+  if (cmd === "download_picture")
+    return Object.assign(
+      renders.find((r) => r.id === (payload as { id: string }).id)!,
+      { saved: true, expires_at: null },
+    );
   if (cmd === "open_render") return;
   if (cmd === "read_picture") {
     const made = renders.find((r) => r.id === (payload as { id: string }).id);
@@ -575,7 +605,7 @@ mockIPC(async (cmd, payload) => {
   if (cmd === "update_status")
     return {
       state: "idle",
-      current: "0.0.15",
+      current: "0.0.16",
       version: null,
       progress: null,
       checked_at: Date.now(),
@@ -586,7 +616,7 @@ mockIPC(async (cmd, payload) => {
   if (cmd === "update_set_auto")
     return {
       state: "idle",
-      current: "0.0.15",
+      current: "0.0.16",
       version: null,
       progress: null,
       checked_at: Date.now(),
@@ -819,7 +849,12 @@ mockIPC(async (cmd, payload) => {
               id: `claude-${name.toLowerCase().replace(/[ .]/g, "-")}`,
               name,
             }))
-          : [],
+          : a.id === "agy"
+            ? ["Gemini Helium (High)", "Gemini Helium (Low)"].map((name) => ({
+                id: name.toLowerCase().replace(/[ ()]+/g, "-"),
+                name,
+              }))
+            : [],
       efforts:
         a.id === "claude" ? ["low", "medium", "high", "xhigh", "max"] : [],
     }));
@@ -975,7 +1010,7 @@ mockIPC(async (cmd, payload) => {
     const made: Render = {
       ...renderBase,
       id: crypto.randomUUID(),
-      project_id: String(fields.projectId ?? old!.project_id),
+      project_id: String(fields.projectId ?? old?.project_id),
       title: `Render ${job.kind === "remotion" ? job.composition : job.kind === "command" ? job.output : job.kind === "image" ? job.prompt : job.file.split("/").at(-1)}`,
       job,
       status:
@@ -997,6 +1032,7 @@ mockIPC(async (cmd, payload) => {
             height: 864,
             checked: true,
             ended_at: new Date().toISOString(),
+            expires_at: hours(7 * 24),
           });
       }, 4000);
     return made;

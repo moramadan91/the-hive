@@ -13,6 +13,7 @@ import {
 } from "node:fs";
 import {
   basename,
+  dirname,
   extname,
   isAbsolute,
   join,
@@ -34,7 +35,7 @@ import {
   pictureInfo,
   smallModel,
 } from "./images.ts";
-import { MEDIA, RenderJob } from "./protocol.ts";
+import { MAX_PICTURES, MEDIA, RenderJob } from "./protocol.ts";
 import { shellStep, type RunRow, type Runs, type Step } from "./runs.ts";
 
 const windows = process.platform === "win32";
@@ -52,6 +53,7 @@ type DbRender = {
   height: number | null;
   duration_ms: number | null;
   checked: number;
+  saved_path: string | null;
 };
 export type Render = Pick<
   RunRow,
@@ -77,6 +79,10 @@ export type Render = Pick<
   height: number | null;
   duration_ms: number | null;
   checked: boolean;
+  /** Pictures only: a copy is in the person's own folder. */
+  saved: boolean;
+  /** Pictures only: when it goes away, unless it is downloaded. */
+  expires_at: string | null;
 };
 export type Composition = {
   id: string;
@@ -152,6 +158,9 @@ const title = (job: RenderJob) =>
         : job.kind === "image"
           ? `Picture: ${safeName(job.prompt)}`
           : `Render ${basename(job.output)}`;
+/** Stands for the picture library where a run needs a project. Never listed. */
+export const LIBRARY = "00000000-0000-4000-8000-000000000001";
+const KEPT_MS = 7 * 86_400_000;
 const clock = (ms: number) => {
   const s = Math.round(ms / 1000);
   return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60} s`;
@@ -206,6 +215,7 @@ export class Renders {
   private readonly runs: Runs;
   private readonly connections: Pick<Connections, "isConnected">;
   private readonly pictures: string;
+  private readonly library: string;
   private readonly path: () => Promise<string>;
   private readonly env: () => Promise<Record<string, string>>;
   private readonly found = new Map<string, Compositions>();
@@ -229,6 +239,17 @@ export class Renders {
     this.pictures = options.pictures;
     this.path = options.path;
     this.env = options.env;
+    this.library = join(options.dataDir, "pictures");
+    mkdirSync(this.library, { recursive: true });
+    this.db
+      .prepare(
+        "INSERT INTO projects(id,name,root_path) VALUES(?,'Pictures',?) ON CONFLICT(id) DO UPDATE SET root_path=excluded.root_path",
+      )
+      .run(LIBRARY, this.library);
+  }
+  /** Earlier versions put pictures in the project. Those files are not ours to delete. */
+  private inLibrary(row: DbRender) {
+    return !!row.output_path && dirname(row.output_path) === this.library;
   }
   private row(id: string) {
     const row = this.db
@@ -265,6 +286,11 @@ export class Renders {
       height: row.height,
       duration_ms: row.duration_ms,
       checked: !!row.checked,
+      saved: !!row.saved_path,
+      expires_at:
+        run.ended_at && !row.saved_path && this.inLibrary(row)
+          ? new Date(Date.parse(run.ended_at) + KEPT_MS).toISOString()
+          : null,
     };
   }
   private get(id: string) {
@@ -280,9 +306,9 @@ export class Renders {
     return (
       this.db
         .prepare(
-          "SELECT renders.* FROM renders JOIN runs ON runs.id=run_id WHERE (kind='image')=? ORDER BY created_at DESC,run_id DESC LIMIT 100",
+          "SELECT renders.* FROM renders JOIN runs ON runs.id=run_id WHERE (kind='image')=? ORDER BY created_at DESC,run_id DESC LIMIT ?",
         )
-        .all(images ? 1 : 0) as DbRender[]
+        .all(images ? 1 : 0, images ? 500 : 100) as DbRender[]
     )
       .map((row) => this.view(this.runs.get(row.run_id)!, row))
       .filter((x) => (size += JSON.stringify(x).length) < 800_000);
@@ -378,10 +404,12 @@ export class Renders {
   }
 
   async start(
-    projectId: string,
+    projectId: string | null,
     job: RenderJob,
     remote: { id?: string; remoteDevice?: string } = {},
   ): Promise<Render> {
+    if (job.kind === "image") projectId = LIBRARY;
+    if (!projectId) throw fail("NOT_FOUND", "Project not found");
     const { root_path } = this.project(projectId);
     if (job.kind === "blender" || job.kind === "convert") {
       if (!isAbsolute(job.file) || !statSafe(job.file)?.isFile())
@@ -390,12 +418,20 @@ export class Renders {
     if (job.kind === "image") {
       if (!this.connections.isConnected("agy"))
         throw fail("NOT_CONNECTED", "Antigravity is not connected");
-      if (job.of) job = { ...job, picture: this.file(job.of).path, of: null };
-      if (
-        job.picture &&
-        (!isAbsolute(job.picture) || !statSafe(job.picture)?.isFile())
-      )
-        throw fail("INVALID_PATH", "The picture to start from is gone");
+      if (job.of)
+        job = {
+          ...job,
+          pictures: [this.file(job.of).path, ...job.pictures],
+          of: null,
+        };
+      if (job.pictures.length > MAX_PICTURES)
+        throw fail(
+          "INVALID_REQUEST",
+          `Antigravity takes ${MAX_PICTURES} pictures at most`,
+        );
+      for (const x of job.pictures)
+        if (!isAbsolute(x) || !statSafe(x)?.isFile())
+          throw fail("INVALID_PATH", `This picture is gone: ${basename(x)}`);
     }
     if (job.kind === "command") inside(root_path, job.output);
     if (job.kind === "remotion" && !this.remotion(root_path))
@@ -444,10 +480,11 @@ export class Renders {
     await this.runs.cancel(id);
     return this.get(id);
   }
-  /** Forgets the render. The finished file stays. */
+  /** Forgets the render. A finished file stays, except a picture of the library. */
   remove(id: string) {
-    this.row(id);
+    const row = this.row(id);
     const result = this.runs.remove(id);
+    if (this.inLibrary(row)) rmSync(row.output_path!, { force: true });
     rmSync(this.pictureFile(id), { force: true });
     return result;
   }
@@ -465,9 +502,48 @@ export class Renders {
     const path = this.row(id).output_path;
     if (!path || !MEDIA.test(path) || !statSafe(path)?.isFile())
       throw fail("NOT_FOUND", "The file was moved or deleted");
-    return { path };
+    const saved = this.row(id).saved_path;
+    return { path, saved: saved && existsSync(saved) ? saved : null };
+  }
+  /** Copies the picture as it is to a folder of the person, and keeps it. */
+  download(id: string, folder: string) {
+    const { path } = this.file(id);
+    if (!isAbsolute(folder) || !statSafe(folder)?.isDirectory())
+      throw fail("INVALID_PATH", "This folder does not exist");
+    const extension = extname(path);
+    const copy = freeName(
+      folder,
+      basename(path, extension),
+      extension.slice(1),
+    );
+    copyFileSync(path, copy, constants.COPYFILE_EXCL);
+    this.db
+      .prepare("UPDATE renders SET saved_path=? WHERE run_id=?")
+      .run(copy, id);
+    return this.get(id);
+  }
+  /** Deletes the pictures nobody downloaded in time, and files without an entry. */
+  sweep() {
+    const old = this.db
+      .prepare(
+        "SELECT renders.* FROM renders JOIN runs ON runs.id=run_id WHERE kind='image' AND saved_path IS NULL AND ended_at<=?",
+      )
+      .all(new Date(Date.now() - KEPT_MS).toISOString()) as DbRender[];
+    for (const row of old) if (this.inLibrary(row)) this.remove(row.run_id);
+    const known = new Set(
+      (
+        this.db
+          .prepare("SELECT output_path FROM renders WHERE kind='image'")
+          .all() as { output_path: string | null }[]
+      ).map((x) => x.output_path),
+    );
+    for (const x of readdirSync(this.library, { withFileTypes: true })) {
+      const path = join(this.library, x.name);
+      if (x.isFile() && !known.has(path)) rmSync(path, { force: true });
+    }
   }
   recover() {
+    this.sweep();
     rmSync(join(this.dataDir, "frames"), { recursive: true, force: true });
     const folder = join(this.dataDir, "renders");
     if (!existsSync(folder)) return;
@@ -602,14 +678,17 @@ export class Renders {
       if (!agent) return missing("Antigravity");
       // An empty folder: the agent sees nothing of the project.
       mkdirSync(frames, { recursive: true });
-      const start = job.picture && `picture${extname(job.picture)}`;
-      if (start) copyFileSync(job.picture!, join(frames, start));
+      const given = job.pictures.map((from, n) => {
+        const name = `picture${n + 1}${extname(from)}`;
+        copyFileSync(from, join(frames, name));
+        return name;
+      });
       const call = antigravity.buildInvocation({
-        prompt: imagePrompt(job.prompt, start),
+        prompt: imagePrompt(job.prompt, given, job.change),
         access: "read",
         cwd: frames,
         mcp_config: null,
-        model: smallModel(await this.ask(agent, ["models"])),
+        model: job.model ?? smallModel(await this.ask(agent, ["models"])),
       });
       let conversation = "";
       let said = "";
@@ -648,17 +727,9 @@ export class Renders {
       const info = pictureInfo(readFileSync(picture));
       if (!info) return lost("bad_output", "The picture is broken.");
       goOn();
-      const root = realpathSync.native(project.root_path);
-      mkdirSync(join(root, "images"), { recursive: true });
-      // The folder may be there already as "Images".
-      const folder = realpathSync.native(join(root, "images"));
-      if (!folder.startsWith(root + sep))
-        return lost(
-          "no_output",
-          "The images folder of the project is a link to another place.",
-        );
+      mkdirSync(this.library, { recursive: true });
       output = freeName(
-        folder,
+        this.library,
         safeName(
           job.prompt.length > 50
             ? job.prompt.slice(0, 50).replace(/[\s\p{P}]+\S*$/u, "")
@@ -676,7 +747,7 @@ export class Renders {
       return {
         ok: true,
         exit_code: 0,
-        summary: `Saved on the computer as ${basename(output)}, ${info.width} x ${info.height}`,
+        summary: `${basename(output)}, ${info.width} x ${info.height}`,
       };
     } else if (job.kind === "remotion") {
       const remotion = this.remotion(project.root_path);

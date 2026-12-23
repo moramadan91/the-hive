@@ -26,6 +26,7 @@ const paths: Record<string, string> = {
   Sun: "M9 2v2m0 10v2M2 9h2m10 0h2M4 4l1.5 1.5m7 7L14 14m0-10-1.5 1.5m-7 7L4 14m8-5a3 3 0 1 1-6 0 3 3 0 0 1 6 0z",
   Moon: "M14.5 11A6 6 0 0 1 7 3.5 6.5 6.5 0 1 0 14.5 11z",
   Plus: "M9 3v12M3 9h12",
+  Close: "m5 5 8 8m0-8-8 8",
   Chevron: "m6 7 3 3 3-3",
   Pause: "M6 4v10m6-10v10",
   Play: "m6 4 8 5-8 5z",

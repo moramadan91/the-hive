@@ -87,10 +87,69 @@ async fn pick_file(app: tauri::AppHandle, kind: String) -> Result<Option<String>
     let (name, extensions): (&str, &[&str]) = match kind.as_str() {
         "blend" => ("Blender", &["blend"]),
         "media" => ("Video and sound", &["mp4", "mov", "m4v", "webm", "mkv", "avi", "mpg", "mpeg", "gif", "mp3", "wav", "m4a", "aac", "flac", "ogg"]),
-        "picture" => ("Picture", &["png", "jpg", "jpeg", "webp"]),
         _ => return Err("Invalid file kind".into()),
     };
     Ok(app.dialog().file().add_filter(name, extensions).blocking_pick_file().map(|p| p.to_string()))
+}
+/// The pictures the person showed The Hive since it opened. The page may read these and no others.
+#[derive(Default)] struct Shown(Mutex<std::collections::HashSet<PathBuf>>);
+#[derive(serde::Serialize)] struct Folder { name: String, pictures: Vec<String>, more: bool }
+const MAX_PICTURE: u64 = 50_000_000;
+fn is_reference(path: &std::path::Path) -> bool { path.extension().and_then(|x| x.to_str()).is_some_and(|x| ["png", "jpg", "jpeg", "webp"].contains(&x.to_ascii_lowercase().as_str())) }
+/// The newest pictures of a folder. Skips links, hidden folders and folders that programs fill.
+fn find_pictures(root: &std::path::Path, limit: usize) -> (Vec<PathBuf>, bool) {
+    let (mut found, mut folders, mut left) = (Vec::new(), vec![(root.to_path_buf(), 0)], 20_000);
+    while let Some((folder, depth)) = folders.pop() {
+        let Ok(entries) = fs::read_dir(folder) else { continue };
+        for entry in entries.flatten() {
+            if left == 0 { break; }
+            left -= 1;
+            let Ok(kind) = entry.file_type() else { continue };
+            let path = entry.path();
+            let name = entry.file_name().to_string_lossy().into_owned();
+            if name.starts_with('.') { continue; }
+            if kind.is_dir() { if depth < 6 && !["node_modules", "target", "dist", "build", "Library", "AppData"].contains(&name.as_str()) { folders.push((path, depth + 1)); } }
+            else if kind.is_file() && is_reference(&path) { if let Ok(m) = entry.metadata() { if m.len() <= MAX_PICTURE { found.push((m.modified().ok(), path)); } } }
+        }
+    }
+    found.sort_by(|a, b| b.cmp(a));
+    let more = left == 0 || found.len() > limit;
+    (found.into_iter().take(limit).map(|x| x.1).collect(), more)
+}
+fn remember(shown: &Shown, paths: &[PathBuf]) -> Vec<String> { if let Ok(mut s) = shown.0.lock() { s.extend(paths.iter().cloned()); } paths.iter().map(|p| p.display().to_string()).collect() }
+/// Several pictures at once. Empty: the person closed the window.
+#[tauri::command]
+async fn pick_pictures(app: tauri::AppHandle) -> Vec<String> {
+    use tauri_plugin_dialog::DialogExt;
+    let picked = app.dialog().file().add_filter("Pictures", &["png", "jpg", "jpeg", "webp"]).blocking_pick_files().unwrap_or_default();
+    let paths: Vec<PathBuf> = picked.into_iter().filter_map(|p| p.into_path().ok()).filter(|p| is_reference(p)).collect();
+    remember(&app.state::<Shown>(), &paths)
+}
+/// The pictures of a project, or of a folder the person picks. None: they closed the window.
+#[tauri::command]
+async fn folder_pictures(app: tauri::AppHandle, project: Option<String>) -> Result<Option<Folder>, String> {
+    use tauri_plugin_dialog::DialogExt;
+    tauri::async_runtime::spawn_blocking(move || {
+        let root = match project {
+            Some(id) => PathBuf::from(projects_list()?.into_iter().find(|p| p.id == id).ok_or("Project not found")?.root_path),
+            None => match app.dialog().file().blocking_pick_folder().and_then(|p| p.into_path().ok()) { Some(p) => p, None => return Ok(None) },
+        };
+        let (paths, more) = find_pictures(&root, 200);
+        let name = root.file_name().map_or_else(|| root.display().to_string(), |n| n.to_string_lossy().into_owned());
+        Ok(Some(Folder { name, pictures: remember(&app.state::<Shown>(), &paths), more }))
+    }).await.map_err(|e| e.to_string())?
+}
+#[tauri::command]
+async fn read_reference(shown: tauri::State<'_, Shown>, path: String) -> Result<tauri::ipc::Response, String> {
+    let path = PathBuf::from(path);
+    if !shown.0.lock().is_ok_and(|s| s.contains(&path)) || fs::metadata(&path).map_or(true, |m| m.len() > MAX_PICTURE) { return Err("This picture cannot be shown".into()); }
+    tauri::async_runtime::spawn_blocking(move || fs::read(path)).await.map_err(|e| e.to_string())?.map(tauri::ipc::Response::new).map_err(|_| "This picture cannot be read".into())
+}
+/// Saves the picture as it is in the Downloads folder.
+#[tauri::command]
+async fn download_picture(app: tauri::AppHandle, id: String) -> Result<Value, String> {
+    let folder = app.path().download_dir().map_err(|_| "The Downloads folder was not found".to_string())?;
+    tauri::async_runtime::spawn_blocking(move || request("renders.download", json!({ "renderId": id, "folder": folder }))).await.map_err(|e| e.to_string())?
 }
 /// Only files that a player or a picture viewer opens, never a program.
 fn is_media(path: &std::path::Path) -> bool {
@@ -100,7 +159,8 @@ fn is_media(path: &std::path::Path) -> bool {
 #[tauri::command]
 async fn open_render(id: String, show: bool) -> Result<(), String> {
     let reply = tauri::async_runtime::spawn_blocking(move || request("renders.file", json!({ "renderId": id }))).await.map_err(|e| e.to_string())??;
-    let path = reply.get("path").and_then(Value::as_str).unwrap_or_default();
+    // A downloaded picture is shown where the person has it, not in the folder of The Hive.
+    let path = reply.get("saved").filter(|_| show).and_then(Value::as_str).or_else(|| reply.get("path").and_then(Value::as_str)).unwrap_or_default();
     if !is_media(std::path::Path::new(path)) { return Err("This file cannot be opened from here".into()); }
     if show { show_file(path) } else { open_url(path) }
 }
@@ -113,7 +173,7 @@ async fn read_picture(id: String) -> Result<tauri::ipc::Response, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let reply = request("renders.file", json!({ "renderId": id }))?;
         let path = std::path::Path::new(reply.get("path").and_then(Value::as_str).unwrap_or_default());
-        if !is_picture(path) || fs::metadata(path).map_or(true, |m| m.len() > 50_000_000) { return Err("This picture cannot be shown".to_string()); }
+        if !is_picture(path) || fs::metadata(path).map_or(true, |m| m.len() > MAX_PICTURE) { return Err("This picture cannot be shown".to_string()); }
         fs::read(path).map(tauri::ipc::Response::new).map_err(|_| "This picture cannot be read".to_string())
     }).await.map_err(|e| e.to_string())?
 }
@@ -206,6 +266,7 @@ fn main() {
  tauri::Builder::default().plugin(tauri_plugin_single_instance::init(|app,_,_| show(app))).plugin(tauri_plugin_updater::Builder::new().build()).plugin(tauri_plugin_dialog::init()).setup(|app| {
   updater::setup(app)?;
   app.manage(speech::Speech::default());
+  app.manage(Shown::default());
   let state = Arc::new(Mutex::new(Runner { child: None, stdin: None, owned: false, launching: false, status: Status { state:"starting".into(), version:"—".into(), data_location:data_dir().display().to_string() }, restart_times:Vec::new() })); app.manage(state.clone()); launch(state.clone(), app.handle().clone(), false); let splash=app.handle().clone(); thread::spawn(move||{thread::sleep(Duration::from_secs(6));let callback=splash.clone();let _=splash.run_on_main_thread(move||{splash_done(callback);});});
   let monitor = state; let handle = app.handle().clone(); thread::spawn(move || loop { thread::sleep(Duration::from_millis(500)); if QUITTING.load(Ordering::SeqCst) { continue; }
     let dead = { let mut r = monitor.lock().unwrap(); r.child.as_mut().map(|c| c.try_wait().ok().flatten().is_some()).unwrap_or(false) };
@@ -220,6 +281,15 @@ fn main() {
   }
   let open = MenuItem::with_id(app,"open","Open",true,None::<&str>)?; let quit = MenuItem::with_id(app,"quit","Quit",true,None::<&str>)?; let menu = Menu::with_items(app,&[&open,&quit])?;
   TrayIconBuilder::new().menu(&menu).on_menu_event(|app,event| match event.id().as_ref() { "open" => show(app), "site" => { let _ = open_url("https://thehive-app.vercel.app/"); }, "support" => { let _ = open_url("https://thehive-app.vercel.app/support"); }, "quit" => { stop_once(app); app.exit(0); }, _ => {} }).on_tray_icon_event(|tray,event| if let TrayIconEvent::Click{button:MouseButton::Left,button_state:MouseButtonState::Up,..}=event { show(tray.app_handle()); }).build(app)?; Ok(())
- }).on_window_event(|window,event| if window.label()=="main" { if let tauri::WindowEvent::CloseRequested{api,..}=event { api.prevent_close(); let _ = window.hide(); } }).invoke_handler(tauri::generate_handler![runner_status,projects_list,projects_add,projects_remove,runner_request,pick_folder,pick_file,open_render,read_picture,disk_access,open_privacy,speech::speech_status,speech::speech_download,speech::speech_stop,speech::speech_remove,speech::speech_text,account_status,account_sign_in,account_google,account_cancel,account_sign_out,open_site,open_install,splash_show,splash_reveal,splash_done,updater::update_status,updater::update_check,updater::update_install,updater::update_set_auto]).build(tauri::generate_context!()).expect("The Hive desktop failed").run(|app,event| match event { tauri::RunEvent::Exit => { updater::install_on_exit(app); stop_once(app); }, #[cfg(target_os="macos")] tauri::RunEvent::Reopen { .. } => show(app), _ => {} });
+ }).on_window_event(|window,event| if window.label()=="main" { if let tauri::WindowEvent::CloseRequested{api,..}=event { api.prevent_close(); let _ = window.hide(); } }).invoke_handler(tauri::generate_handler![runner_status,projects_list,projects_add,projects_remove,runner_request,pick_folder,pick_file,pick_pictures,folder_pictures,read_reference,download_picture,open_render,read_picture,disk_access,open_privacy,speech::speech_status,speech::speech_download,speech::speech_stop,speech::speech_remove,speech::speech_text,account_status,account_sign_in,account_google,account_cancel,account_sign_out,open_site,open_install,splash_show,splash_reveal,splash_done,updater::update_status,updater::update_check,updater::update_install,updater::update_set_auto]).build(tauri::generate_context!()).expect("The Hive desktop failed").run(|app,event| match event { tauri::RunEvent::Exit => { updater::install_on_exit(app); stop_once(app); }, #[cfg(target_os="macos")] tauri::RunEvent::Reopen { .. } => show(app), _ => {} });
 }
-#[cfg(test)] mod tests { use super::*; #[cfg(unix)] #[test] fn only_media_opens() { for x in ["/a/b.mp4","/a/B.PNG"] { assert!(is_media(std::path::Path::new(x))); } for x in ["b.mp4","/a/b.app","/a/b.command","/a/mp4","","https://x.dev/a.mp4"] { assert!(!is_media(std::path::Path::new(x))); } } #[cfg(unix)] #[test] fn only_pictures_are_read() { assert!(is_picture(std::path::Path::new("/a/B.JPG"))); for x in ["/a/b.mp4","b.png","/a/b.txt",""] { assert!(!is_picture(std::path::Path::new(x))); } } #[test] fn only_a_refusal_means_no_disk_access() { use std::io::{Error, ErrorKind}; assert_eq!(access_from(Ok(())), Some(true)); assert_eq!(access_from(Err(Error::from(ErrorKind::PermissionDenied))), Some(false)); #[cfg(unix)] assert_eq!(access_from(Err(Error::from_raw_os_error(1))), Some(false)); assert_eq!(access_from(Err(Error::from(ErrorKind::NotFound))), None); } #[test] fn verbatim_prefix_is_removed() { assert_eq!(strip_verbatim_prefix(r"\\?\C:\Users\The Hive"), r"C:\Users\The Hive"); assert_eq!(strip_verbatim_prefix("/tmp/hive"), "/tmp/hive"); } #[test] fn hello_has_exact_strict_contract_keys() { let h = hello("secret"); assert_eq!(h.as_object().unwrap().keys().map(String::as_str).collect::<Vec<_>>(), vec!["hello","id","method","token"]); assert_eq!(h["hello"].as_object().unwrap().keys().map(String::as_str).collect::<Vec<_>>(), vec!["app_version","max_protocol","min_protocol","surface"]); assert_eq!(h["hello"]["surface"],"desktop"); } #[test] fn reply_requires_matching_id_and_result() { assert!(checked_reply(r#"{"id":"x","result":{}}"#, "x").is_ok()); assert!(checked_reply(r#"{"id":"y","result":{}}"#, "x").is_err()); assert!(checked_reply(r#"{"id":"x","error":{}}"#, "x").is_err()); } #[test] fn only_known_agents_have_an_install_page() { for id in ["claude","codex","muse","agy","ffmpeg","blender","remotion","remotion_license"] { assert!(install_page(id).unwrap().starts_with("https://")); } assert!(install_page("https://example.com").is_none()); } #[test] fn restart_limit_is_three_in_sixty_seconds() { let now=Instant::now(); let mut t=Vec::new(); assert!(restart_allowed(&mut t,now)); assert!(restart_allowed(&mut t,now+Duration::from_secs(1))); assert!(restart_allowed(&mut t,now+Duration::from_secs(2))); assert!(!restart_allowed(&mut t,now+Duration::from_secs(3))); assert!(restart_allowed(&mut t,now+Duration::from_secs(62))); } #[test] fn frame_reader_is_bounded() { let mut r=BufReader::new(&b"{}\n"[..]); assert_eq!(read_frame(&mut r).unwrap(),"{}\n"); let b=vec![b'x';MAX_FRAME+1]; assert!(read_frame(&mut BufReader::new(b.as_slice())).is_err()); } #[test] fn runner_allow_list_is_explicit(){assert!(RUNNER_METHODS.contains(&"terminal.read"));assert!(RUNNER_METHODS.contains(&"settings.set"));assert!(RUNNER_METHODS.contains(&"agents.connect"));assert!(RUNNER_METHODS.contains(&"tasks.start"));assert!(RUNNER_METHODS.contains(&"remote.status"));assert!(RUNNER_METHODS.contains(&"plans.apply"));assert!(RUNNER_METHODS.contains(&"usage.list"));assert!(!RUNNER_METHODS.contains(&"mcp.delegate"));assert!(!RUNNER_METHODS.contains(&"projects.add"));assert!(!RUNNER_METHODS.contains(&"terminal.open_url"));} #[test] fn caller_cannot_override_method_or_id(){let req=request_message("terminal.read","unique".into(),&json!({"method":"projects.remove","id":"fixed","terminalId":"t"}));assert_eq!(req["method"],"terminal.read");assert_eq!(req["id"],"unique");assert_eq!(req["terminalId"],"t");} }
+#[cfg(test)] mod tests { use super::*; #[cfg(unix)] #[test] fn only_media_opens() { for x in ["/a/b.mp4","/a/B.PNG"] { assert!(is_media(std::path::Path::new(x))); } for x in ["b.mp4","/a/b.app","/a/b.command","/a/mp4","","https://x.dev/a.mp4"] { assert!(!is_media(std::path::Path::new(x))); } } #[cfg(unix)] #[test] fn only_pictures_are_read() { assert!(is_picture(std::path::Path::new("/a/B.JPG"))); for x in ["/a/b.mp4","b.png","/a/b.txt",""] { assert!(!is_picture(std::path::Path::new(x))); } } #[cfg(unix)] #[test] fn folder_pictures_are_newest_first_and_skip_the_rest() {
+    let root = std::env::temp_dir().join(format!("hive-pictures-{}", std::process::id()));
+    for f in ["public/a.png", "b.JPG", "node_modules/x/c.png", ".git/d.png", "notes.txt"] { let p = root.join(f); fs::create_dir_all(p.parent().unwrap()).unwrap(); fs::write(&p, "x").unwrap(); fs::File::open(&p).unwrap().set_modified(std::time::UNIX_EPOCH + Duration::from_secs(if f == "b.JPG" { 9 } else { 5 })).unwrap(); }
+    std::os::unix::fs::symlink("/etc", root.join("link")).unwrap();
+    let names = |limit| { let (p, more) = find_pictures(&root, limit); (p.iter().map(|p| p.strip_prefix(&root).unwrap().display().to_string()).collect::<Vec<_>>(), more) };
+    let (all, first) = (names(9), names(1));
+    fs::remove_dir_all(&root).unwrap();
+    assert_eq!(all, (vec!["b.JPG".to_string(), "public/a.png".to_string()], false));
+    assert_eq!(first, (vec!["b.JPG".to_string()], true));
+} #[test] fn only_a_refusal_means_no_disk_access() { use std::io::{Error, ErrorKind}; assert_eq!(access_from(Ok(())), Some(true)); assert_eq!(access_from(Err(Error::from(ErrorKind::PermissionDenied))), Some(false)); #[cfg(unix)] assert_eq!(access_from(Err(Error::from_raw_os_error(1))), Some(false)); assert_eq!(access_from(Err(Error::from(ErrorKind::NotFound))), None); } #[test] fn verbatim_prefix_is_removed() { assert_eq!(strip_verbatim_prefix(r"\\?\C:\Users\The Hive"), r"C:\Users\The Hive"); assert_eq!(strip_verbatim_prefix("/tmp/hive"), "/tmp/hive"); } #[test] fn hello_has_exact_strict_contract_keys() { let h = hello("secret"); assert_eq!(h.as_object().unwrap().keys().map(String::as_str).collect::<Vec<_>>(), vec!["hello","id","method","token"]); assert_eq!(h["hello"].as_object().unwrap().keys().map(String::as_str).collect::<Vec<_>>(), vec!["app_version","max_protocol","min_protocol","surface"]); assert_eq!(h["hello"]["surface"],"desktop"); } #[test] fn reply_requires_matching_id_and_result() { assert!(checked_reply(r#"{"id":"x","result":{}}"#, "x").is_ok()); assert!(checked_reply(r#"{"id":"y","result":{}}"#, "x").is_err()); assert!(checked_reply(r#"{"id":"x","error":{}}"#, "x").is_err()); } #[test] fn only_known_agents_have_an_install_page() { for id in ["claude","codex","muse","agy","ffmpeg","blender","remotion","remotion_license"] { assert!(install_page(id).unwrap().starts_with("https://")); } assert!(install_page("https://example.com").is_none()); } #[test] fn restart_limit_is_three_in_sixty_seconds() { let now=Instant::now(); let mut t=Vec::new(); assert!(restart_allowed(&mut t,now)); assert!(restart_allowed(&mut t,now+Duration::from_secs(1))); assert!(restart_allowed(&mut t,now+Duration::from_secs(2))); assert!(!restart_allowed(&mut t,now+Duration::from_secs(3))); assert!(restart_allowed(&mut t,now+Duration::from_secs(62))); } #[test] fn frame_reader_is_bounded() { let mut r=BufReader::new(&b"{}\n"[..]); assert_eq!(read_frame(&mut r).unwrap(),"{}\n"); let b=vec![b'x';MAX_FRAME+1]; assert!(read_frame(&mut BufReader::new(b.as_slice())).is_err()); } #[test] fn runner_allow_list_is_explicit(){assert!(RUNNER_METHODS.contains(&"terminal.read"));assert!(RUNNER_METHODS.contains(&"settings.set"));assert!(RUNNER_METHODS.contains(&"agents.connect"));assert!(RUNNER_METHODS.contains(&"tasks.start"));assert!(RUNNER_METHODS.contains(&"remote.status"));assert!(RUNNER_METHODS.contains(&"plans.apply"));assert!(RUNNER_METHODS.contains(&"usage.list"));assert!(!RUNNER_METHODS.contains(&"mcp.delegate"));assert!(!RUNNER_METHODS.contains(&"projects.add"));assert!(!RUNNER_METHODS.contains(&"terminal.open_url"));} #[test] fn caller_cannot_override_method_or_id(){let req=request_message("terminal.read","unique".into(),&json!({"method":"projects.remove","id":"fixed","terminalId":"t"}));assert_eq!(req["method"],"terminal.read");assert_eq!(req["id"],"unique");assert_eq!(req["terminalId"],"t");} }

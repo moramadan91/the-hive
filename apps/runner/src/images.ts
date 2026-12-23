@@ -8,11 +8,17 @@ export const antigravityPictures = () =>
   join(homedir(), ".gemini", "antigravity-cli", "brain");
 
 /** The task for the agent. The person's words come last, as they are. */
-export const imagePrompt = (words: string, picture: string | null) =>
+export const imagePrompt = (
+  words: string,
+  pictures: string[],
+  change: boolean,
+) =>
   [
     "Use your built-in image generation tool exactly once to make one picture, then stop.",
-    picture &&
-      `Start from the picture ${picture} in the current folder. Change only what is asked and keep the rest the same.`,
+    pictures.length &&
+      `Pass these files of the current folder to the tool: ${pictures.join(", ")}. Use them the way the words below ask.`,
+    change &&
+      `Start from ${pictures[0]}. Change only what is asked and keep the rest of it the same.`,
     "Do not copy or move the result, write files, run commands or use the web.",
     "If the tool is missing or fails, stop and reply with its exact error.",
     `\nThe picture:\n${words}`,
