@@ -38,6 +38,8 @@ test("migrations create the current tables and validate checksums", () => {
         "schema_migrations",
         "seen_requests",
         "settings",
+        "site_checks",
+        "skills",
         "worktrees",
       ],
     );

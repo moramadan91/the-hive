@@ -39,6 +39,8 @@ import { Plans } from "./plans.ts";
 import { Usage } from "./usage.ts";
 import { antigravityPictures } from "./images.ts";
 import { LIBRARY, Renders } from "./renders.ts";
+import { SiteChecks } from "./site-check.ts";
+import { Skills } from "./skills.ts";
 import { fileURLToPath } from "node:url";
 import { dirname } from "node:path";
 import { existsSync } from "node:fs";
@@ -255,6 +257,8 @@ const renders = new Renders({
   path: () => userPath,
   env: buildEnvironment,
 });
+const checks = new SiteChecks(db);
+const skills = new Skills(db);
 const remote = createRemote({ db, account, runs, renders, connections });
 let server: Server;
 let shuttingDown = false;
@@ -287,6 +291,7 @@ async function shutdown(): Promise<void> {
   if (shutdownPromise) return shutdownPromise;
   shuttingDown = true;
   shutdownPromise = (async () => {
+    checks.shutdown();
     await Promise.race([
       Promise.allSettled([
         runs.shutdown(),
@@ -567,6 +572,54 @@ async function handle(socket: Socket, request: Request): Promise<unknown> {
       model: request.model,
       effort: request.effort,
     });
+  }
+  if (request.method === "checks.list") return checks.list();
+  if (request.method === "checks.start") return checks.start(request.url);
+  if (request.method === "checks.get") return checks.get(request.checkId);
+  if (request.method === "checks.cancel") return checks.cancel(request.checkId);
+  if (request.method === "checks.remove") return checks.remove(request.checkId);
+  if (request.method === "skills.list") return skills.list();
+  if (request.method === "skills.read") return skills.read(request.skillId);
+  if (request.method === "skills.find") return skills.find(request.link);
+  if (request.method === "skills.preview")
+    return skills.preview({
+      repo: request.repo,
+      commit: request.commit,
+      path: request.path,
+      license: request.license,
+    });
+  if (request.method === "skills.add") return skills.add(request.token);
+  if (request.method === "skills.remove") return skills.remove(request.skillId);
+  if (request.method === "skills.start") {
+    if (!request.projectId && request.access === "edit")
+      throw fail("INVALID_REQUEST", "Choose a project to change files in");
+    await connections.checkChoice(
+      request.agentId,
+      request.model,
+      request.effort,
+    );
+    const { name, text } = await skills.prompt({
+      skillId: request.skillId,
+      request: request.request,
+      url: request.url,
+      check: request.checkId ? checks.get(request.checkId) : null,
+      access: request.access,
+    });
+    return runs.startAgent({
+      projectId: request.projectId ?? LIBRARY,
+      agentId: request.agentId,
+      prompt: request.request,
+      access: request.access,
+      mayDelegate: false,
+      model: request.model,
+      effort: request.effort,
+      skill: { name, prompt: text },
+    });
+  }
+  if (request.method === "skills.result") {
+    const run = runs.get(request.runId);
+    if (!run?.skill_name) throw fail("NOT_FOUND", "Run not found");
+    return run;
   }
   if (request.method === "plans.list") return plans.list();
   if (request.method === "plans.create") {
@@ -855,6 +908,10 @@ function serve(socket: Socket): void {
         "RUN_HAS_COPY",
         "TERMINAL_FAILED",
         "REPLY_TOO_LARGE",
+        "SITE",
+        "NETWORK",
+        "BUSY",
+        "TOO_LARGE",
       ].includes(e.code ?? "");
       const response = {
         id: request.id,

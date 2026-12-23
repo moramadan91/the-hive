@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "The Hive",
-  "version": "0.0.16",
+  "version": "0.0.17",
   "identifier": "dev.thehive.desktop",
   "build": {
     "beforeBuildCommand": "npm run build",
@@ -64,7 +64,7 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ],
-    "resources": ["resources/runner", "resources/migrations"],
+    "resources": ["resources/runner", "resources/migrations", "resources/skills"],
     "macOS": {
       "minimumSystemVersion": "13.0",
       "hardenedRuntime": true,

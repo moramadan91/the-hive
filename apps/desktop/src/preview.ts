@@ -9,6 +9,8 @@ import type {
   PlanTask,
   Render,
   RenderJob,
+  SiteCheck,
+  Skill,
   UsageCard,
 } from "./api";
 import { markBlue, markPurple, markViewBox } from "./brand/mark";
@@ -219,6 +221,7 @@ let runs: Run[] = [
     model: null,
     effort: null,
     remote_device_id: null,
+    skill_name: null,
   },
   {
     id: "r2",
@@ -246,6 +249,7 @@ let runs: Run[] = [
     model: null,
     effort: null,
     remote_device_id: null,
+    skill_name: null,
   },
   {
     id: "r3",
@@ -273,9 +277,217 @@ let runs: Run[] = [
     model: null,
     effort: null,
     remote_device_id: null,
+    skill_name: null,
   },
 ];
 if (empty) runs = [];
+// Some of the library, see apps/runner/skills.
+let skillList: Skill[] = [
+  {
+    id: "fix-check",
+    name: "Fix the problems of a site check",
+    category: "Technical",
+    what: "Finds where each problem comes from and fixes it, or writes the exact change.",
+    ask: "Fix the problems this check found",
+    url: false,
+    check: true,
+    source: null,
+    added: false,
+  },
+  {
+    id: "seo-audit",
+    name: "Full SEO review",
+    category: "Technical",
+    what: "Goes over a site and lists what to do first, with reasons.",
+    ask: "Review this site and tell me what to fix first",
+    url: true,
+    source: {
+      repo: "coreyhaines31/marketingskills",
+      commit: "52e78c716af775e50b80f72025413872aa0b09b5",
+      path: "skills/seo-audit/SKILL.md",
+      author: "Corey Haines",
+      license: "MIT",
+    },
+    check: true,
+    added: false,
+  },
+  {
+    id: "schema",
+    name: "Structured data",
+    category: "Technical",
+    what: "Writes the JSON-LD that tells search engines what a page is about.",
+    ask: "Write the structured data for this page",
+    url: true,
+    source: {
+      repo: "coreyhaines31/marketingskills",
+      commit: "52e78c716af775e50b80f72025413872aa0b09b5",
+      path: "skills/schema/SKILL.md",
+      author: "Corey Haines",
+      license: "MIT",
+    },
+    check: false,
+    added: false,
+  },
+  {
+    id: "content-strategy",
+    name: "Content plan",
+    category: "Plan",
+    what: "Picks subjects worth writing about and puts them in order.",
+    ask: "Plan three months of articles for ",
+    url: true,
+    source: {
+      repo: "coreyhaines31/marketingskills",
+      commit: "52e78c716af775e50b80f72025413872aa0b09b5",
+      path: "skills/content-strategy/SKILL.md",
+      author: "Corey Haines",
+      license: "MIT",
+    },
+    check: true,
+    added: false,
+  },
+  {
+    id: "article-outline",
+    name: "Outline of an article",
+    category: "Plan",
+    what: "Titles, sections and the facts to collect before writing.",
+    ask: "Outline an article about ",
+    url: false,
+    check: false,
+    source: null,
+    added: false,
+  },
+  {
+    id: "arabic-article",
+    name: "Arabic article",
+    category: "Arabic",
+    what: "A full article in clear Arabic, with title, description and address.",
+    ask: "اكتب مقالًا عن ",
+    url: false,
+    check: false,
+    source: null,
+    added: false,
+  },
+  {
+    id: "arabic-titles",
+    name: "Arabic titles and descriptions",
+    category: "Arabic",
+    what: "Page titles and descriptions at the right length, based on the page.",
+    ask: "اكتب عنوانًا ووصفًا لهذه الصفحة",
+    url: true,
+    check: false,
+    source: null,
+    added: false,
+  },
+  {
+    id: "business-profile",
+    name: "Google Business posts and replies",
+    category: "Local",
+    what: "Posts, replies to reviews, and the description of the business.",
+    ask: "Write a reply to this review: ",
+    url: false,
+    check: false,
+    source: null,
+    added: false,
+  },
+  {
+    id: "ai-seo",
+    name: "Visible in AI answers",
+    category: "AI answers",
+    what: "What helps ChatGPT, Gemini and others to find and quote a page.",
+    ask: "How can AI tools quote this page more often?",
+    url: true,
+    source: {
+      repo: "coreyhaines31/marketingskills",
+      commit: "52e78c716af775e50b80f72025413872aa0b09b5",
+      path: "skills/ai-seo/SKILL.md",
+      author: "Corey Haines",
+      license: "MIT",
+    },
+    check: false,
+    added: false,
+  },
+];
+const ago = (minutes: number) =>
+  new Date(Date.now() - minutes * 60000).toISOString();
+const checkResult: NonNullable<SiteCheck["report"]> = {
+  pages: Array.from({ length: 14 }, (_, n) => ({
+    url: `https://storefront.example/${n || ""}`,
+    status: 200,
+  })),
+  more: false,
+  problems: [
+    {
+      id: "broken",
+      level: "high",
+      title: "Links that lead nowhere",
+      why: "Visitors reach an error page, and a search engine stops there.",
+      fix: "Correct the link, or send the old address to the page that took its place.",
+      pages: [
+        {
+          url: "https://storefront.example/summer",
+          detail: "Error 404. Linked from https://storefront.example/",
+        },
+      ],
+      count: 1,
+    },
+    {
+      id: "description",
+      level: "medium",
+      title: "Pages without a description",
+      why: "Google can use this text under the title. Without it, Google picks some words from the page.",
+      fix: "Write one or two sentences for each page that say what a visitor finds there.",
+      pages: [
+        { url: "https://storefront.example/shoes", detail: "" },
+        { url: "https://storefront.example/عروض", detail: "عروض نهاية العام" },
+        { url: "https://storefront.example/contact", detail: "" },
+      ],
+      count: 3,
+    },
+    {
+      id: "sitemap",
+      level: "medium",
+      title: "No sitemap",
+      why: "A sitemap tells search engines which pages the site has.",
+      fix: "Add a sitemap.xml with the pages that people should find.",
+      pages: [{ url: "https://storefront.example/", detail: "" }],
+      count: 1,
+    },
+    {
+      id: "alt",
+      level: "low",
+      title: "Pictures without alternative text",
+      why: "People who cannot see a picture, and Google Images, depend on this text.",
+      fix: "Describe each picture that says something. Leave the text empty for decoration.",
+      pages: [
+        { url: "https://storefront.example/shoes", detail: "6 pictures" },
+      ],
+      count: 1,
+    },
+  ],
+};
+const siteCheck = (id: string, url: string, minutes: number): SiteCheck => ({
+  id,
+  url,
+  status: "COMPLETED",
+  error: null,
+  created_at: ago(minutes),
+  ended_at: ago(minutes),
+  pages_seen: checkResult.pages.length,
+  report: checkResult,
+});
+let checks: SiteCheck[] = empty
+  ? []
+  : [
+      siteCheck("c1", "https://storefront.example/", 12),
+      {
+        ...siteCheck("c2", "https://old-shop.example/", 1500),
+        status: "FAILED",
+        error: "Could not connect to this site",
+        pages_seen: 0,
+        report: null,
+      },
+    ];
+const seoAnswers: Record<string, string> = {};
 let terms: TerminalInfo[] = [];
 const terminalOutput: Record<string, string> = {};
 const typed: Record<string, string> = {};
@@ -605,7 +817,7 @@ mockIPC(async (cmd, payload) => {
   if (cmd === "update_status")
     return {
       state: "idle",
-      current: "0.0.16",
+      current: "0.0.17",
       version: null,
       progress: null,
       checked_at: Date.now(),
@@ -616,7 +828,7 @@ mockIPC(async (cmd, payload) => {
   if (cmd === "update_set_auto")
     return {
       state: "idle",
-      current: "0.0.16",
+      current: "0.0.17",
       version: null,
       progress: null,
       checked_at: Date.now(),
@@ -776,6 +988,7 @@ mockIPC(async (cmd, payload) => {
       model: null,
       effort: null,
       remote_device_id: null,
+      skill_name: null,
     };
     runs.unshift(r);
     return r;
@@ -942,6 +1155,7 @@ mockIPC(async (cmd, payload) => {
       model: (fields.model as string) ?? null,
       effort: (fields.effort as string) ?? null,
       remote_device_id: null,
+      skill_name: null,
     };
     runs.unshift(r);
     const text = `I’ll inspect the project and work through: ${r.command.split("\n")[0]}\n[tool] Read project files\nThe task is complete.\n`;
@@ -961,6 +1175,139 @@ mockIPC(async (cmd, payload) => {
       (globalThis as any).__agentLogs[w.id] = "Reviewed the implementation.\n";
     }
     return r;
+  }
+  if (method === "checks.list") {
+    for (const c of checks)
+      if (c.status === "RUNNING") {
+        c.pages_seen = Math.min(14, c.pages_seen + 5);
+        if (c.pages_seen === 14)
+          Object.assign(c, { status: "COMPLETED", report: checkResult });
+      }
+    return checks.map((c) => ({ ...c, report: null }));
+  }
+  if (method === "checks.get")
+    return structuredClone(checks.find((c) => c.id === fields.checkId));
+  if (method === "checks.start") {
+    const typed = String(fields.url);
+    checks.unshift({
+      ...siteCheck(
+        `c${Date.now()}`,
+        typed.includes("://") ? typed : `https://${typed}/`,
+        0,
+      ),
+      status: "RUNNING",
+      pages_seen: 0,
+      report: null,
+    });
+    return structuredClone(checks[0]);
+  }
+  if (method === "checks.cancel") {
+    checks.find((c) => c.id === fields.checkId)!.status = "CANCELLED";
+    return { ok: true };
+  }
+  if (method === "checks.remove") {
+    checks = checks.filter((c) => c.id !== fields.checkId);
+    return { ok: true };
+  }
+  if (method === "skills.list") return structuredClone(skillList);
+  if (method === "skills.read")
+    return {
+      text: "Read the page and say what a visitor learns in ten seconds.",
+      license: null,
+    };
+  if (method === "skills.find")
+    return {
+      repo: "someone/seo-notes",
+      commit: "0123456789abcdef0123456789abcdef01234567",
+      license: null,
+      more: false,
+      skills: [
+        { path: "skills/page-check/SKILL.md", name: "Page check" },
+        { path: "skills/headlines/SKILL.md", name: "Headlines" },
+      ],
+    };
+  if (method === "skills.preview")
+    return {
+      token: "t1",
+      name: "Page check",
+      what: "Checks one page the way a visitor reads it.",
+      text: "# Page check\n\nRead the page and say what a visitor learns in ten seconds.\nThen run scripts/score.py.",
+      source: {
+        repo: fields.repo,
+        commit: fields.commit,
+        path: fields.path,
+        author: "someone",
+        license: null,
+      },
+      notes: [
+        "The author gave no license that GitHub knows. Use it for yourself, and do not pass it on.",
+        "It mentions programs. The Hive takes only the text, so those parts will not run.",
+      ],
+    };
+  if (method === "skills.add") {
+    const added: Skill = {
+      id: "added-1",
+      name: "Page check",
+      category: "Added by you",
+      what: "Checks one page the way a visitor reads it.",
+      ask: "",
+      url: true,
+      check: true,
+      source: {
+        repo: "someone/seo-notes",
+        commit: "0123456789abcdef0123456789abcdef01234567",
+        path: "skills/page-check/SKILL.md",
+        author: "someone",
+        license: null,
+      },
+      added: true,
+    };
+    skillList = [added, ...skillList.filter((x) => x.id !== added.id)];
+    return added;
+  }
+  if (method === "skills.remove") {
+    skillList = skillList.filter((x) => x.id !== fields.skillId);
+    return { ok: true };
+  }
+  if (method === "skills.start") {
+    const id = `seo-${Date.now()}`;
+    const r: Run = {
+      id,
+      project_id: String(fields.projectId),
+      worktree_id: fields.access === "edit" ? `w${id}` : null,
+      command: String(fields.request),
+      command_redacted: false,
+      cwd: "/Users/sara/storefront",
+      status: "RUNNING",
+      reason: null,
+      exit_code: null,
+      created_at: new Date().toISOString(),
+      started_at: new Date().toISOString(),
+      ended_at: null,
+      log_size: 0,
+      log_truncated: false,
+      agent_id: String(fields.agentId),
+      access: fields.access as "read" | "edit",
+      parent_run_id: null,
+      summary: null,
+      failure: null,
+      input_tokens: 3100,
+      output_tokens: 900,
+      may_delegate: false,
+      model: null,
+      effort: null,
+      remote_device_id: null,
+      skill_name: skillList.find((x) => x.id === fields.skillId)!.name,
+    };
+    seoAnswers[id] = /[\u0600-\u06ff]/.test(r.command)
+      ? "العنوان المقترح\nحذاء جري خفيف للطرق الطويلة\n\nوصف الصفحة\nأحذية جري خفيفة بنعل مرن، مع مقاسات من 36 إلى 46 وتبديل مجاني خلال 14 يومًا.\n\nملاحظة: لم أجد سعر الشحن في الصفحة، فتركته خارج النص."
+      : "Change first\n\n1. On the home page, link to /sale. The address /summer is gone.\n2. Give /shoes, /offers and /contact a description of their own.\n3. Add a sitemap.xml with the 14 pages.\n\nLeft for you\nThe six pictures on /shoes need a text from someone who knows the products.";
+    runs.unshift(r);
+    return structuredClone(r);
+  }
+  if (method === "skills.result") {
+    const r = runs.find((x) => x.id === fields.runId)!;
+    return { ...r, summary: seoAnswers[r.id] ?? r.summary };
   }
   if (method === "usage.list") return usageCards();
   if (method === "renders.list") {

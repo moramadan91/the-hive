@@ -71,6 +71,8 @@ export type RunRow = {
   remote_device_id: string | null;
   plan_id: string | null;
   plan_role: PlanRole | null;
+  /** The SEO skill it worked with. */
+  skill_name: string | null;
 };
 type PlanRole = "plan" | "work" | "review" | "check";
 /** A run that belongs to a plan tells it how it ended, with the whole answer. */
@@ -151,7 +153,11 @@ type Job = {
   plan?: PlanLink;
   tool?: Tool;
   answer?: string;
+  /** What the agent gets instead of the words shown to the person. */
+  prompt?: string;
 };
+/** Enough for a list. An answer to an SEO skill is kept whole, see get(). */
+const SUMMARY = 4000;
 function isoNow() {
   return new Date().toISOString();
 }
@@ -243,6 +249,7 @@ export class Runs {
         log_truncated: !!r.log_truncated,
         command_redacted: r.command.includes("[redacted]"),
         may_delegate: !!r.may_delegate,
+        summary: r.summary?.slice(0, SUMMARY) ?? null,
       };
       const n = JSON.stringify(row).length + (out.length ? 1 : 0);
       if (size + n > 800000) break;
@@ -277,6 +284,7 @@ export class Runs {
       remoteDevice?: string;
       plan?: PlanLink;
       tool?: Tool;
+      skill?: { name: string; prompt: string };
     } = {},
   ): Promise<RunRow> {
     if (this.stopping) throw fail("SHUTTING_DOWN", "Runner is shutting down");
@@ -315,7 +323,7 @@ export class Runs {
       commandSafe = redact(command);
     this.db
       .prepare(
-        "INSERT INTO runs(id,project_id,command,cwd,status,agent_id,access,parent_run_id,may_delegate,model,effort,remote_device_id,plan_id,plan_role) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        "INSERT INTO runs(id,project_id,command,cwd,status,agent_id,access,parent_run_id,may_delegate,model,effort,remote_device_id,plan_id,plan_role,skill_name) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
       )
       .run(
         id,
@@ -332,6 +340,7 @@ export class Runs {
         fields.remoteDevice ?? null,
         fields.plan?.id ?? null,
         fields.plan?.role ?? null,
+        fields.skill?.name ?? null,
       );
     this.db
       .prepare(
@@ -365,6 +374,7 @@ export class Runs {
       ...(fields.cwd ? { cwd: fields.cwd } : {}),
       ...(fields.plan ? { plan: fields.plan } : {}),
       ...(fields.tool ? { tool: fields.tool } : {}),
+      ...(fields.skill ? { prompt: fields.skill.prompt } : {}),
     };
     job.done = new Promise<void>((resolve) => {
       job.resolveDone = resolve;
@@ -395,6 +405,7 @@ export class Runs {
     repoRoot?: string;
     baseCommit?: string;
     plan?: PlanLink;
+    skill?: { name: string; prompt: string };
   }): Promise<RunRow> {
     if (!this.connections?.isConnected(input.agentId))
       throw fail("NOT_CONNECTED", "Agent is not connected");
@@ -414,6 +425,7 @@ export class Runs {
       ...(input.repoRoot ? { repoRoot: input.repoRoot } : {}),
       ...(input.baseCommit ? { baseCommit: input.baseCommit } : {}),
       ...(input.plan ? { plan: input.plan } : {}),
+      ...(input.skill ? { skill: input.skill } : {}),
     });
   }
   /** A render. Counted as a change, since it leaves a file. */
@@ -685,7 +697,7 @@ export class Runs {
       const invocation =
         agent &&
         (await prepareInvocation(agent.adapter, {
-          prompt: command,
+          prompt: job.prompt ?? command,
           access: job.access!,
           cwd,
           mcp_config: mcpConfig,
@@ -775,7 +787,7 @@ export class Runs {
             "UPDATE runs SET summary=?,failure=?,input_tokens=?,output_tokens=? WHERE id=?",
           )
           .run(
-            redact(lastMessage).slice(0, 4000),
+            redact(lastMessage).slice(0, job.prompt ? 100_000 : SUMMARY),
             failure ?? null,
             inputTokens,
             outputTokens,

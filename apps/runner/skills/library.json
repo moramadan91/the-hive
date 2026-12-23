@@ -1,0 +1,312 @@
+[
+  {
+    "id": "fix-check",
+    "name": "Fix the problems of a site check",
+    "category": "Technical",
+    "what": "Finds where each problem comes from and fixes it, or writes the exact change.",
+    "ask": "Fix the problems this check found",
+    "url": false,
+    "check": true
+  },
+  {
+    "id": "seo-audit",
+    "name": "Full SEO review",
+    "category": "Technical",
+    "what": "Goes over a site and lists what to do first, with reasons.",
+    "ask": "Review this site and tell me what to fix first",
+    "url": true,
+    "source": {
+      "repo": "coreyhaines31/marketingskills",
+      "commit": "52e78c716af775e50b80f72025413872aa0b09b5",
+      "path": "skills/seo-audit/SKILL.md",
+      "author": "Corey Haines",
+      "license": "MIT",
+      "licenseFile": "licenses/marketingskills.txt"
+    },
+    "check": true
+  },
+  {
+    "id": "schema",
+    "name": "Structured data",
+    "category": "Technical",
+    "what": "Writes the JSON-LD that tells search engines what a page is about.",
+    "ask": "Write the structured data for this page",
+    "url": true,
+    "source": {
+      "repo": "coreyhaines31/marketingskills",
+      "commit": "52e78c716af775e50b80f72025413872aa0b09b5",
+      "path": "skills/schema/SKILL.md",
+      "author": "Corey Haines",
+      "license": "MIT",
+      "licenseFile": "licenses/marketingskills.txt"
+    },
+    "check": false
+  },
+  {
+    "id": "site-architecture",
+    "name": "Pages and menus of a site",
+    "category": "Technical",
+    "what": "Plans pages, addresses, menus and links between pages.",
+    "ask": "Plan the pages and the menu for my site: ",
+    "url": true,
+    "source": {
+      "repo": "coreyhaines31/marketingskills",
+      "commit": "52e78c716af775e50b80f72025413872aa0b09b5",
+      "path": "skills/site-architecture/SKILL.md",
+      "author": "Corey Haines",
+      "license": "MIT",
+      "licenseFile": "licenses/marketingskills.txt"
+    },
+    "check": true
+  },
+  {
+    "id": "seo-hreflang",
+    "name": "Several languages or countries",
+    "category": "Technical",
+    "what": "Checks and writes the tags that link the versions of a page.",
+    "ask": "Write the language tags for my Arabic and English pages: ",
+    "url": true,
+    "source": {
+      "repo": "AgriciDaniel/claude-seo",
+      "commit": "f599db7b1f4dbc3208ae0991792fc4b52181290a",
+      "path": "skills/seo-hreflang/SKILL.md",
+      "author": "AgriciDaniel",
+      "license": "MIT",
+      "licenseFile": "licenses/claude-seo.txt"
+    },
+    "check": false
+  },
+  {
+    "id": "content-strategy",
+    "name": "Content plan",
+    "category": "Plan",
+    "what": "Picks subjects worth writing about and puts them in order.",
+    "ask": "Plan three months of articles for ",
+    "url": true,
+    "source": {
+      "repo": "coreyhaines31/marketingskills",
+      "commit": "52e78c716af775e50b80f72025413872aa0b09b5",
+      "path": "skills/content-strategy/SKILL.md",
+      "author": "Corey Haines",
+      "license": "MIT",
+      "licenseFile": "licenses/marketingskills.txt"
+    },
+    "check": true
+  },
+  {
+    "id": "seo-content-brief",
+    "name": "Brief for a writer",
+    "category": "Plan",
+    "what": "Tells a writer what a page must cover, section by section.",
+    "ask": "Write a brief for a page about ",
+    "url": true,
+    "source": {
+      "repo": "AgriciDaniel/claude-seo",
+      "commit": "f599db7b1f4dbc3208ae0991792fc4b52181290a",
+      "path": "skills/seo-content-brief/SKILL.md",
+      "author": "puneetindersingh",
+      "license": "MIT",
+      "licenseFile": "licenses/seo-content-brief.txt"
+    },
+    "check": false
+  },
+  {
+    "id": "article-outline",
+    "name": "Outline of an article",
+    "category": "Plan",
+    "what": "Titles, sections and the facts to collect before writing.",
+    "ask": "Outline an article about ",
+    "url": false,
+    "check": false
+  },
+  {
+    "id": "programmatic-seo",
+    "name": "Many pages from one template",
+    "category": "Plan",
+    "what": "Judges if pages for every city or product are worth it, and plans them safely.",
+    "ask": "Should I make a page for every city I serve? My business: ",
+    "url": true,
+    "source": {
+      "repo": "coreyhaines31/marketingskills",
+      "commit": "52e78c716af775e50b80f72025413872aa0b09b5",
+      "path": "skills/programmatic-seo/SKILL.md",
+      "author": "Corey Haines",
+      "license": "MIT",
+      "licenseFile": "licenses/marketingskills.txt"
+    },
+    "check": false
+  },
+  {
+    "id": "product-marketing",
+    "name": "Profile of a client",
+    "category": "Plan",
+    "what": "Collects the audience, offer, rivals and tone of a business in one document.",
+    "ask": "Write a profile of this business",
+    "url": true,
+    "source": {
+      "repo": "coreyhaines31/marketingskills",
+      "commit": "52e78c716af775e50b80f72025413872aa0b09b5",
+      "path": "skills/product-marketing/SKILL.md",
+      "author": "Corey Haines",
+      "license": "MIT",
+      "licenseFile": "licenses/marketingskills.txt"
+    },
+    "check": false
+  },
+  {
+    "id": "copywriting",
+    "name": "Write a page",
+    "category": "Write",
+    "what": "Writes the text of a home, service or product page.",
+    "ask": "Write the text of a page for ",
+    "url": true,
+    "source": {
+      "repo": "coreyhaines31/marketingskills",
+      "commit": "52e78c716af775e50b80f72025413872aa0b09b5",
+      "path": "skills/copywriting/SKILL.md",
+      "author": "Corey Haines",
+      "license": "MIT",
+      "licenseFile": "licenses/marketingskills.txt"
+    },
+    "check": false
+  },
+  {
+    "id": "copy-editing",
+    "name": "Improve a text",
+    "category": "Write",
+    "what": "Edits a text in several passes and keeps its voice.",
+    "ask": "Improve this text: ",
+    "url": true,
+    "source": {
+      "repo": "coreyhaines31/marketingskills",
+      "commit": "52e78c716af775e50b80f72025413872aa0b09b5",
+      "path": "skills/copy-editing/SKILL.md",
+      "author": "Corey Haines",
+      "license": "MIT",
+      "licenseFile": "licenses/marketingskills.txt"
+    },
+    "check": false
+  },
+  {
+    "id": "refresh-article",
+    "name": "Bring an old article up to date",
+    "category": "Write",
+    "what": "Finds what is old, missing or repeated, and rewrites those parts.",
+    "ask": "Bring this article up to date",
+    "url": true,
+    "check": false
+  },
+  {
+    "id": "competitors",
+    "name": "Compare with rivals",
+    "category": "Write",
+    "what": "Plans and writes honest comparison pages.",
+    "ask": "Write a page that compares us with ",
+    "url": true,
+    "source": {
+      "repo": "coreyhaines31/marketingskills",
+      "commit": "52e78c716af775e50b80f72025413872aa0b09b5",
+      "path": "skills/competitors/SKILL.md",
+      "author": "Corey Haines",
+      "license": "MIT",
+      "licenseFile": "licenses/marketingskills.txt"
+    },
+    "check": false
+  },
+  {
+    "id": "cro",
+    "name": "More customers from a page",
+    "category": "Write",
+    "what": "Finds what stops visitors from calling, booking or buying.",
+    "ask": "Why do visitors of this page not book?",
+    "url": true,
+    "source": {
+      "repo": "coreyhaines31/marketingskills",
+      "commit": "52e78c716af775e50b80f72025413872aa0b09b5",
+      "path": "skills/cro/SKILL.md",
+      "author": "Corey Haines",
+      "license": "MIT",
+      "licenseFile": "licenses/marketingskills.txt"
+    },
+    "check": false
+  },
+  {
+    "id": "arabic-article",
+    "name": "Arabic article",
+    "category": "Arabic",
+    "what": "A full article in clear Arabic, with title, description and address.",
+    "ask": "اكتب مقالًا عن ",
+    "url": false,
+    "check": false
+  },
+  {
+    "id": "arabic-titles",
+    "name": "Arabic titles and descriptions",
+    "category": "Arabic",
+    "what": "Page titles and descriptions at the right length, based on the page.",
+    "ask": "اكتب عنوانًا ووصفًا لهذه الصفحة",
+    "url": true,
+    "check": false
+  },
+  {
+    "id": "arabic-keywords",
+    "name": "Arabic keywords by country",
+    "category": "Arabic",
+    "what": "The words people may use in standard Arabic, in dialect and in Latin letters.",
+    "ask": "اجمع كلمات البحث في مصر عن ",
+    "url": false,
+    "check": false
+  },
+  {
+    "id": "arabic-review",
+    "name": "Arabic page review",
+    "category": "Arabic",
+    "what": "Language, direction and clarity, with the new text ready to copy.",
+    "ask": "راجع هذه الصفحة",
+    "url": true,
+    "check": false
+  },
+  {
+    "id": "seo-local",
+    "name": "Local business",
+    "category": "Local",
+    "what": "Reviews what helps a shop, clinic or office show up on the map.",
+    "ask": "Review the local SEO of this business",
+    "url": true,
+    "source": {
+      "repo": "AgriciDaniel/claude-seo",
+      "commit": "f599db7b1f4dbc3208ae0991792fc4b52181290a",
+      "path": "skills/seo-local/SKILL.md",
+      "author": "AgriciDaniel",
+      "license": "MIT",
+      "licenseFile": "licenses/claude-seo.txt"
+    },
+    "check": false
+  },
+  {
+    "id": "business-profile",
+    "name": "Google Business posts and replies",
+    "category": "Local",
+    "what": "Posts, replies to reviews, and the description of the business.",
+    "ask": "Write a reply to this review: ",
+    "url": false,
+    "check": false
+  },
+  {
+    "id": "ai-seo",
+    "name": "Visible in AI answers",
+    "category": "AI answers",
+    "what": "What helps ChatGPT, Gemini and others to find and quote a page.",
+    "ask": "How can AI tools quote this page more often?",
+    "url": true,
+    "source": {
+      "repo": "coreyhaines31/marketingskills",
+      "commit": "52e78c716af775e50b80f72025413872aa0b09b5",
+      "path": "skills/ai-seo/SKILL.md",
+      "author": "Corey Haines",
+      "license": "MIT",
+      "licenseFile": "licenses/marketingskills.txt"
+    },
+    "check": false
+  }
+]

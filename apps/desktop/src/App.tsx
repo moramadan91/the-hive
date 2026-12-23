@@ -17,6 +17,7 @@ import { Changes } from "./Changes";
 import { Agents } from "./Agents";
 import { Devices } from "./Devices";
 import { Images } from "./Images";
+import { Seo } from "./Seo";
 import { Renders } from "./Renders";
 import { Plans, needsYou, planStatus } from "./Plans";
 import { Usage } from "./Usage";
@@ -572,6 +573,8 @@ export function App() {
                 <Renders projects={projects} navigate={navigate} />
               ) : area === "Images" ? (
                 <Images projects={projects} navigate={navigate} />
+              ) : area === "SEO" ? (
+                <Seo projects={projects} navigate={navigate} />
               ) : area === "Git and Diff" ? (
                 <Changes
                   projects={projects}
