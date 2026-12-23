@@ -64,7 +64,11 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ],
-    "resources": ["resources/runner", "resources/migrations", "resources/skills"],
+    "resources": [
+      "resources/runner",
+      "resources/migrations",
+      "resources/skills"
+    ],
     "macOS": {
       "minimumSystemVersion": "13.0",
       "hardenedRuntime": true,
