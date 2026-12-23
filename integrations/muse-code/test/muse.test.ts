@@ -67,6 +67,44 @@ test("reads only, unless the task may edit, and never runs commands", () => {
   }
   assert.equal(edit.args[edit.args.indexOf("--model") + 1], "muse-ember-1.1");
 });
+test("reads the plan's limits, on one line or many", () => {
+  assert.deepEqual(muse.limits!.args, ["usage", "--json"]);
+  assert.equal(muse.limits!.stdin, "");
+  assert.equal(muse.limits!.source, "muse usage");
+  const answer = {
+    schemaVersion: 1,
+    allowance: {
+      tier: "Muse Code Everyday Usage",
+      window: { usedPercent: 0, resetsAtMs: 1798042499000 },
+      weekly: { usedPercent: 22, resetsAtMs: 1798416000000 },
+      asOfMs: 1798030386741,
+    },
+  };
+  const expected = {
+    plan: "Muse Code Everyday Usage",
+    windows: [
+      {
+        minutes: null,
+        label: "Current window",
+        used_percent: 0,
+        resets_at: new Date(1798042499000).toISOString(),
+      },
+      {
+        minutes: 10080,
+        label: null,
+        used_percent: 22,
+        resets_at: new Date(1798416000000).toISOString(),
+      },
+    ],
+  };
+  assert.deepEqual(muse.limits!.parse(JSON.stringify(answer)), expected);
+  assert.deepEqual(
+    muse.limits!.parse(JSON.stringify(answer, null, 2)),
+    expected,
+  );
+  for (const x of ["", "nope", "{}", '{"allowance":null}'])
+    assert.equal(muse.limits!.parse(x), null);
+});
 test("takes the model names from the program", () => {
   assert.deepEqual(muse.modelList!.parse("muse: note\nmuse-ember-1.1\n"), [
     { id: "muse-ember-1.1", name: "Muse Ember 1.1" },

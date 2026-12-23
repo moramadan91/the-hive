@@ -11,6 +11,7 @@ export const groups = {
   Work: [
     "Command Center",
     "Projects",
+    "Plans",
     "Task Queue",
     "Terminal",
     "Git and Diff",
@@ -20,6 +21,7 @@ export const groups = {
   System: ["Integrations", "Devices and Remote Access", "Settings"],
 };
 export const descriptions: Record<string, string> = {
+  Plans: "Give a goal to a lead agent and approve its plan.",
   "Task Queue": "Run and review local commands.",
   Terminal: "Open a shell in a project folder.",
   "Git and Diff": "Review project changes and worktrees.",
@@ -27,7 +29,7 @@ export const descriptions: Record<string, string> = {
   "Agent Manager": "Connect and manage the agent programs on this computer.",
   "AI Providers and Model Router":
     "Manage the agents connected to this computer.",
-  Usage: "This area will show usage records when it is built.",
+  Usage: "See plan limits and counted work for each agent.",
   Integrations: "This area will manage integrations when it is built.",
   "Devices and Remote Access": "Manage paired phones and remote access.",
 };

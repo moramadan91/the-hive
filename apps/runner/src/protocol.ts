@@ -4,6 +4,10 @@ const id = z.string().min(1).max(200);
 const uuid = z.string().uuid();
 const size = z.number().int().min(1).max(500);
 const projectTree = { projectId: uuid, worktreeId: uuid.nullable() };
+const choice = {
+  model: z.string().max(80).nullable().default(null),
+  effort: z.string().max(20).nullable().default(null),
+};
 const methods = [
   z.strictObject({
     method: z.literal("hello"),
@@ -126,9 +130,59 @@ const methods = [
     prompt: z.string().min(1).max(20000),
     access: z.enum(["read", "edit"]),
     mayDelegate: z.boolean(),
-    model: z.string().max(80).nullable().default(null),
-    effort: z.string().max(20).nullable().default(null),
+    ...choice,
   }),
+  z.strictObject({ method: z.literal("plans.list"), id }),
+  z.strictObject({
+    method: z.literal("plans.create"),
+    id,
+    projectId: uuid,
+    goal: z.string().trim().min(1).max(10000),
+    agentId: id,
+    ...choice,
+    review: z.boolean(),
+    fallback: z.boolean(),
+    checkCommand: z
+      .string()
+      .trim()
+      .min(1)
+      .max(8000)
+      .refine((x) => !x.includes("\0"))
+      .nullable(),
+  }),
+  z.strictObject({
+    method: z.literal("plans.approve"),
+    id,
+    planId: uuid,
+    tasks: z
+      .array(z.strictObject({ key: id, agentId: id, ...choice }))
+      .min(1)
+      .max(50),
+  }),
+  z.strictObject({
+    method: z.enum(["plans.retry", "plans.skip"]),
+    id,
+    planId: uuid,
+    key: id,
+  }),
+  z.strictObject({
+    method: z.enum([
+      "plans.resume",
+      "plans.cancel",
+      "plans.review",
+      "plans.remove",
+    ]),
+    id,
+    planId: uuid,
+  }),
+  z.strictObject({
+    method: z.literal("plans.apply"),
+    id,
+    planId: uuid,
+    branch: z.string().min(1).max(500),
+    commit: z.string().regex(/^[0-9a-f]{40,64}$/),
+  }),
+  z.strictObject({ method: z.literal("usage.list"), id, refresh: z.boolean() }),
   z.strictObject({ method: z.literal("settings.get"), id }),
   z.strictObject({ method: z.literal("remote.status"), id }),
   z.strictObject({ method: z.literal("remote.pair_start"), id }),

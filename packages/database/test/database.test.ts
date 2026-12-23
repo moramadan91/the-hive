@@ -26,9 +26,12 @@ test("migrations create the current tables and validate checksums", () => {
       ).map((x) => x.name),
       [
         "agent_connections",
+        "agent_limits",
         "audit_events",
         "outbox",
         "paired_devices",
+        "plan_tasks",
+        "plans",
         "projects",
         "runs",
         "schema_migrations",

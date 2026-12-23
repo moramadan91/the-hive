@@ -6,6 +6,7 @@ import {
   type Run,
   type RemoteStatus,
 } from "./api";
+import { AgentPicker, efforts, offered } from "./AgentPicker";
 import { Mic } from "./Mic";
 import { Stage } from "./Stage";
 import type { Project } from "./types";
@@ -27,16 +28,6 @@ export const failures: Record<string, string> = {
   overloaded: "The provider is busy. Try again later.",
   network: "No connection to the provider.",
   other: "The agent stopped with an error. See the log.",
-};
-const efforts: Record<string, string> = {
-  none: "None",
-  minimal: "Minimal",
-  low: "Low",
-  medium: "Medium",
-  high: "High",
-  xhigh: "Extra high",
-  max: "Max",
-  ultra: "Ultra",
 };
 /** The last choice for each agent, kept on this computer. */
 type Choice = { model: string; effort: string };
@@ -84,18 +75,12 @@ export function Tasks({
     [now, setNow] = useState(Date.now());
   const p = projects.find((x) => x.id === project),
     connected = agents.filter((a) => a.state === "connected"),
-    agent = connected.find((a) => a.id === agentId),
     // A saved choice that the agent no longer offers falls back to its own.
-    model = agent?.models.some((m) => m.id === choices[agentId]?.model)
-      ? choices[agentId].model
-      : "",
-    modelEfforts =
-      agent?.models.find((m) => m.id === model)?.efforts ??
-      agent?.efforts ??
-      [],
-    effort = modelEfforts.includes(choices[agentId]?.effort)
-      ? choices[agentId].effort
-      : "",
+    { model, effort } = offered(connected, {
+      agentId,
+      model: choices[agentId]?.model ?? "",
+      effort: choices[agentId]?.effort ?? "",
+    }),
     // Only Claude Code can hand work on, and only to another connected agent.
     canDelegate = agentId === "claude" && connected.length > 1;
   const fail = (action: string, e: unknown) =>
@@ -199,8 +184,11 @@ export function Tasks({
     if (!projects.some((x) => x.id === project))
       setProject(projects[0]?.id || "");
   }, [projects, project]);
-  function choose(next: Partial<Choice>) {
-    const all = { ...choices, [agentId]: { model, effort, ...next } };
+  function choose(next: Choice) {
+    const all = {
+      ...choices,
+      [agentId]: { model: next.model, effort: next.effort },
+    };
     setChoices(all);
     try {
       localStorage.setItem("the-hive.models", JSON.stringify(all));
@@ -398,51 +386,14 @@ export function Tasks({
           </div>
         ) : (
           <>
-            <label>
-              Agent
-              <select
-                value={agentId}
-                onChange={(e) => setAgentId(e.target.value)}
-              >
-                {connected.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {!!agent?.models.length && (
-              <label>
-                Model
-                <select
-                  value={model}
-                  onChange={(e) => choose({ model: e.target.value })}
-                >
-                  <option value="">Default</option>
-                  {agent.models.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
-            {!!modelEfforts.length && (
-              <label>
-                Effort
-                <select
-                  value={effort}
-                  onChange={(e) => choose({ effort: e.target.value })}
-                >
-                  <option value="">Default</option>
-                  {modelEfforts.map((x) => (
-                    <option key={x} value={x}>
-                      {efforts[x] ?? x}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
+            <AgentPicker
+              agents={connected}
+              value={{ agentId, model, effort }}
+              onChange={(next) => {
+                if (next.agentId === agentId) choose(next);
+                else setAgentId(next.agentId);
+              }}
+            />
             <div className="task-text">
               <label htmlFor="task-prompt">Task</label>
               <div className="task-box">

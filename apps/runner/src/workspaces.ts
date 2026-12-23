@@ -1,6 +1,7 @@
 import { createGit } from "@the-hive/git-workspaces";
 import type { DatabaseSync } from "node:sqlite";
 import { enqueue, transaction } from "@the-hive/database";
+import { redact } from "@the-hive/security";
 export function gitFor(executable: string, env: Record<string, string>) {
   return createGit({ executable, env });
 }
@@ -60,7 +61,7 @@ export async function removeWorktree(
     | undefined;
   if (!w)
     throw Object.assign(new Error("Worktree not found"), { code: "NOT_FOUND" });
-  if (active(w.run_id) || terminal(id))
+  if (active(id) || terminal(id))
     throw Object.assign(new Error("Worktree is in use"), {
       code: "WORKTREE_IN_USE",
     });
@@ -79,4 +80,29 @@ export async function removeWorktree(
     enqueue(db, "worktree_removed", { worktree_id: id, discard });
   });
   return { removed: true as const };
+}
+/** What a copy changed, as text for another agent. */
+export async function changesText(
+  git: ReturnType<typeof gitFor>,
+  copy: { path: string; base_commit: string },
+  limit: number,
+) {
+  const { files, truncated: many } = await git.status(
+    copy.path,
+    copy.base_commit,
+  );
+  let diff = "";
+  let truncated = many;
+  for (const file of files) {
+    const part = await git.diff(copy.path, file.path, copy.base_commit);
+    const safe = redact(part.text);
+    truncated ||= part.truncated;
+    if (diff.length + safe.length > limit) {
+      diff += safe.slice(0, limit - diff.length);
+      truncated = true;
+      break;
+    }
+    diff += safe;
+  }
+  return { files, diff, truncated };
 }

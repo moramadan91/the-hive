@@ -29,6 +29,7 @@ type GitError = Error & {
     | "GIT_FAILED"
     | "GIT_TIMEOUT"
     | "INVALID_PATH"
+    | "MERGE_CONFLICT"
     | "NOT_GIT"
     | "WORKTREE_HAS_WORK";
 };
@@ -459,6 +460,99 @@ export function createGit(options: {
       );
     await run(repo, ["branch", "-D", "--", branchName]);
   };
+  const commitAll = async (
+    cwd: string,
+    message: string,
+  ): Promise<string | null> => {
+    const top = (await root(cwd)) ?? cwd;
+    await run(top, ["add", "-A"], ADD_TIMEOUT);
+    try {
+      await run(top, ["diff", "--cached", "--quiet"]);
+      return null;
+    } catch (cause) {
+      if ((cause as GitError).code !== "GIT_FAILED") throw cause;
+    }
+    await run(
+      top,
+      [
+        "-c",
+        "user.name=The Hive",
+        "-c",
+        "user.email=the-hive@localhost",
+        "-c",
+        "commit.gpgsign=false",
+        "commit",
+        "-m",
+        message,
+      ],
+      ADD_TIMEOUT,
+    );
+    return head(top);
+  };
+  const merge = async (
+    cwd: string,
+    branchName: string,
+    message: string,
+  ): Promise<string> => {
+    const mergeOpen = async () => {
+      try {
+        await run(cwd, ["rev-parse", "--verify", "--quiet", "MERGE_HEAD"]);
+        return true;
+      } catch {
+        return false;
+      }
+    };
+    if (await mergeOpen())
+      throw error("GIT_FAILED", "A merge is already open in this folder");
+    const configValue = async (key: string) => {
+      try {
+        return (await run(cwd, ["config", key])).trim();
+      } catch {
+        return "";
+      }
+    };
+    const identity =
+      (await configValue("user.email")) && (await configValue("user.name"))
+        ? []
+        : ["-c", "user.name=The Hive", "-c", "user.email=the-hive@localhost"];
+    try {
+      await run(
+        cwd,
+        [
+          "-c",
+          "commit.gpgsign=false",
+          ...identity,
+          "merge",
+          "--no-edit",
+          "-m",
+          message,
+          `refs/heads/${branchName}`,
+        ],
+        ADD_TIMEOUT,
+      );
+    } catch (cause) {
+      const open = await mergeOpen();
+      if (open)
+        try {
+          await run(cwd, ["merge", "--abort"]);
+        } catch {
+          /* nothing to abort */
+        }
+      if ((cause as GitError).code === "GIT_TIMEOUT") throw cause;
+      if (open)
+        throw error(
+          "MERGE_CONFLICT",
+          "The changes do not fit together. Nothing was merged.",
+        );
+      throw error(
+        "MERGE_CONFLICT",
+        "Git refused the merge, for example because files there have changes that are not committed. Nothing was merged.",
+      );
+    }
+    const current = await head(cwd);
+    if (!current) throw error("GIT_FAILED", "Git command failed");
+    return current;
+  };
   return {
     root,
     branch,
@@ -468,6 +562,8 @@ export function createGit(options: {
     addWorktree,
     worktreeState,
     removeWorktree,
+    commitAll,
+    merge,
   };
 }
 function limitDiff(text: string) {

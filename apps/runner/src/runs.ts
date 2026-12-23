@@ -30,9 +30,10 @@ import {
   prepareInvocation,
   type Connections,
 } from "./connections.ts";
-import type { AgentFailure } from "@the-hive/api-contracts";
+import type { AgentFailure, AgentLimits } from "@the-hive/api-contracts";
 
 const CAP = 10 * 1024 * 1024;
+const OPEN_PLANS = "SELECT id FROM plans WHERE ended_at IS NULL";
 const LIMIT_LINE = "\n[The Hive: log limit reached]\n";
 type Status =
   | "QUEUED"
@@ -68,6 +69,15 @@ export type RunRow = {
   model: string | null;
   effort: string | null;
   remote_device_id: string | null;
+  plan_id: string | null;
+  plan_role: PlanRole | null;
+};
+type PlanRole = "plan" | "work" | "review" | "check";
+/** A run that belongs to a plan tells it how it ended, with the whole answer. */
+export type PlanLink = {
+  id: string;
+  role: PlanRole;
+  onEnd(row: RunRow, text: string): void;
 };
 type DbRun = Omit<
   RunRow,
@@ -103,6 +113,8 @@ type Job = {
   resolveDone: () => void;
   cwd?: string;
   pendingChildren?: number;
+  plan?: PlanLink;
+  answer?: string;
 };
 function isoNow() {
   return new Date().toISOString();
@@ -124,6 +136,8 @@ export class Runs {
     | undefined;
   private readonly delegation:
     { config(runId: string): string; release(runId: string): void } | undefined;
+  private readonly onLimits:
+    ((agentId: string, limits: AgentLimits) => void) | undefined;
   private readonly jobs = new Map<string, Job>();
   private readonly queue: string[] = [];
   private readonly startedThisSession = new Set<string>();
@@ -145,6 +159,7 @@ export class Runs {
       config(runId: string): string;
       release(runId: string): void;
     };
+    onLimits?: (agentId: string, limits: AgentLimits) => void;
   }) {
     this.db = options.db;
     this.dataDir = options.dataDir;
@@ -153,6 +168,7 @@ export class Runs {
     this.git = options.git;
     this.connections = options.connections;
     this.delegation = options.delegation;
+    this.onLimits = options.onLimits;
   }
   private dbRow(id: string): DbRun | undefined {
     return this.db.prepare("SELECT * FROM runs WHERE id=?").get(id) as
@@ -220,6 +236,7 @@ export class Runs {
       cwd?: string;
       id?: string;
       remoteDevice?: string;
+      plan?: PlanLink;
     } = {},
   ): Promise<RunRow> {
     if (this.stopping) throw fail("SHUTTING_DOWN", "Runner is shutting down");
@@ -258,7 +275,7 @@ export class Runs {
       commandSafe = redact(command);
     this.db
       .prepare(
-        "INSERT INTO runs(id,project_id,command,cwd,status,agent_id,access,parent_run_id,may_delegate,model,effort,remote_device_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+        "INSERT INTO runs(id,project_id,command,cwd,status,agent_id,access,parent_run_id,may_delegate,model,effort,remote_device_id,plan_id,plan_role) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
       )
       .run(
         id,
@@ -273,6 +290,8 @@ export class Runs {
         fields.model ?? null,
         fields.effort ?? null,
         fields.remoteDevice ?? null,
+        fields.plan?.id ?? null,
+        fields.plan?.role ?? null,
       );
     this.db
       .prepare(
@@ -303,6 +322,7 @@ export class Runs {
       ...(fields.parent ? { parent: fields.parent } : {}),
       ...(fields.direct ? { direct: true } : {}),
       ...(fields.cwd ? { cwd: fields.cwd } : {}),
+      ...(fields.plan ? { plan: fields.plan } : {}),
     };
     job.done = new Promise<void>((resolve) => {
       job.resolveDone = resolve;
@@ -328,12 +348,18 @@ export class Runs {
     /** A phone's task: its id is saved before it starts. */
     id?: string;
     remoteDevice?: string;
+    /** A place that exists already. Edits there need no copy of their own. */
+    cwd?: string;
+    repoRoot?: string;
+    baseCommit?: string;
+    plan?: PlanLink;
   }): Promise<RunRow> {
     if (!this.connections?.isConnected(input.agentId))
       throw fail("NOT_CONNECTED", "Agent is not connected");
     if (input.mayDelegate && input.agentId !== "claude")
       throw fail("INVALID_REQUEST", "Only Claude Code can delegate");
-    return this.create(input.projectId, input.prompt, input.access === "edit", {
+    const isolated = input.access === "edit" && !input.cwd;
+    return this.create(input.projectId, input.prompt, isolated, {
       agentId: input.agentId,
       access: input.access,
       mayDelegate: input.mayDelegate,
@@ -342,7 +368,22 @@ export class Runs {
       ...(input.id ? { id: input.id } : {}),
       ...(input.remoteDevice ? { remoteDevice: input.remoteDevice } : {}),
       ...(input.parent ? { parent: input.parent } : {}),
+      ...(input.cwd ? { cwd: input.cwd } : {}),
+      ...(input.repoRoot ? { repoRoot: input.repoRoot } : {}),
+      ...(input.baseCommit ? { baseCommit: input.baseCommit } : {}),
+      ...(input.plan ? { plan: input.plan } : {}),
     });
+  }
+  /** The command a person gave a plan, run in the plan's copy. */
+  check(input: {
+    projectId: string;
+    command: string;
+    cwd: string;
+    parent: string;
+    plan: PlanLink;
+  }) {
+    const { projectId, command, ...fields } = input;
+    return this.create(projectId, command, false, fields);
   }
   async delegate(
     leadId: string,
@@ -505,6 +546,9 @@ export class Runs {
         this.queue.length,
         ...this.queue.filter((x) => x !== job.id),
       );
+      // After a shutdown the plan is picked up by its own recovery.
+      if (reason !== "device_restarted")
+        job.plan?.onEnd(this.required(job.id), job.answer ?? "");
     }
     return this.row(job.id);
   }
@@ -617,6 +661,8 @@ export class Runs {
               else if (line.type === "usage") {
                 inputTokens += line.input_tokens;
                 outputTokens += line.output_tokens;
+              } else if (line.type === "limits") {
+                this.onLimits?.(job.agentId!, line.limits);
               } else if (line.type === "failed") {
                 agentLines.push(line.reason);
                 lastMessage = line.text;
@@ -653,6 +699,7 @@ export class Runs {
       if (agent) reader!("\n");
       await this.append(job.id, redactor.end());
       const code = outcome.exit_code;
+      job.answer = lastMessage;
       if (job.agentId) {
         const failure =
           outcome.reason === "cancelled"
@@ -693,8 +740,9 @@ export class Runs {
         this.end(job, code === 0 ? "COMPLETED" : "FAILED", null, code);
       else this.end(job, "FAILED", outcome.reason, code);
     } catch {
+      job.proc?.cancel();
       // Nothing ran yet, so the copy holds nothing worth keeping.
-      if (worktree) {
+      if (worktree && !job.proc) {
         const g = await this.git().catch(() => null);
         await g
           ?.removeWorktree(
@@ -780,6 +828,12 @@ export class Runs {
     if (!r.ended_at) throw fail("RUN_ACTIVE", "Stop the run first");
     if (r.worktree_id)
       throw fail("RUN_HAS_COPY", "Delete its copy in Git and Diff first");
+    if (
+      this.db
+        .prepare(`SELECT 1 FROM runs WHERE id=? AND plan_id IN (${OPEN_PLANS})`)
+        .get(id)
+    )
+      throw fail("RUN_ACTIVE", "This run belongs to a plan that is still open");
     try {
       unlinkSync(join(this.dataDir, "logs", `${id}.log`));
     } catch {}
@@ -858,7 +912,7 @@ export class Runs {
       const cutoff = new Date(Date.now() - retention * 86400000).toISOString();
       const rows = this.db
         .prepare(
-          "SELECT id FROM runs WHERE ended_at IS NOT NULL AND ended_at<? AND worktree_id IS NULL",
+          `SELECT id FROM runs WHERE ended_at IS NOT NULL AND ended_at<? AND worktree_id IS NULL AND (plan_id IS NULL OR plan_id NOT IN (${OPEN_PLANS}))`,
         )
         .all(cutoff) as Array<{ id: string }>;
       for (const r of rows) {
@@ -867,6 +921,11 @@ export class Runs {
         } catch {}
         this.db.prepare("DELETE FROM runs WHERE id=?").run(r.id);
       }
+      this.db
+        .prepare(
+          "DELETE FROM plans WHERE ended_at IS NOT NULL AND ended_at<? AND worktree_id IS NULL",
+        )
+        .run(cutoff);
     }
     const dir = join(this.dataDir, "logs");
     if (existsSync(dir))
