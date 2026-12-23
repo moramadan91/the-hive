@@ -153,6 +153,15 @@ test(
       const twin = await over((await images.again(cup.id)).id);
       assert.equal(twin.file, "a red cup big 2.png");
 
+      const long = await over(
+        (
+          await make(
+            "a clean friendly robot head, glossy white, transparent glass",
+          )
+        ).id,
+      );
+      assert.equal(long.file, "a clean friendly robot head, glossy white.png");
+
       const blue = await over((await make("make it blue", { of: cup.id })).id);
       assert.equal(blue.status, "COMPLETED");
       assert.deepEqual(seen().files, ["picture.png"]);
@@ -176,7 +185,7 @@ test(
         await new Promise((done) => setTimeout(done, 20));
       await images.cancel(slow.id);
       assert.equal((await over(slow.id)).status, "CANCELLED");
-      assert.equal(readdirSync(join(repo, "images")).length, 3);
+      assert.equal(readdirSync(join(repo, "images")).length, 4);
       assert.deepEqual(readdirSync(join(dir, "frames")), []);
 
       // A link must not lead the picture out of the project.

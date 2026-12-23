@@ -661,7 +661,7 @@ export class Renders {
         folder,
         safeName(
           job.prompt.length > 50
-            ? job.prompt.slice(0, 50).replace(/\s+\S*$/, "")
+            ? job.prompt.slice(0, 50).replace(/[\s\p{P}]+\S*$/u, "")
             : job.prompt,
         ),
         info.extension,
