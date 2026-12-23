@@ -35,15 +35,14 @@ const nextConfig: NextConfig = {
         headers: [{ key: "Content-Security-Policy", value: csp }],
       },
       {
-        // The home page shows this window in a frame.
+        // The home page shows this window in a frame. It draws its pictures itself.
         source: "/app/:path*",
         headers: [
           {
             key: "Content-Security-Policy",
-            value: csp.replace(
-              "frame-ancestors 'none'",
-              "frame-ancestors 'self'",
-            ),
+            value: csp
+              .replace("frame-ancestors 'none'", "frame-ancestors 'self'")
+              .replace("img-src 'self'", "img-src 'self' blob:"),
           },
           { key: "X-Frame-Options", value: "SAMEORIGIN" },
         ],

@@ -80,7 +80,7 @@ export function AppWindow() {
           src="/command-center.webp"
           width="2560"
           height="1640"
-          alt="The Hive in use: project folders are added, join a map around this computer, and the computer joins an account."
+          alt="The Hive in use: four agents and three project folders joined to this computer on a map."
           loading="lazy"
         />
         {near && (live || !paused) ? (
