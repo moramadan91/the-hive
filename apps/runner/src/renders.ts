@@ -461,7 +461,13 @@ export class Renders {
       execFile(
         call.executable,
         call.args,
-        { env, timeout: 60_000, windowsHide: true, maxBuffer: 1024 * 1024 },
+        {
+          env,
+          timeout: 60_000,
+          windowsHide: true,
+          windowsVerbatimArguments: call.windowsVerbatimArguments,
+          maxBuffer: 1024 * 1024,
+        },
         (error, stdout) => done(error ? null : stdout),
       ),
     );
