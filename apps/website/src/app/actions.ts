@@ -67,7 +67,10 @@ export async function resend(_: AuthState, form: FormData): Promise<AuthState> {
   });
   return error
     ? { error: authErrorMessage(error.code, GENERIC), email }
-    : { notice: `Confirmation email sent to ${email}`, email };
+    : {
+        notice: `If ${email} still needs confirming, a new link is on its way. Look in Spam too.`,
+        email,
+      };
 }
 export async function signup(_: AuthState, form: FormData): Promise<AuthState> {
   const supabase = await client();
@@ -89,7 +92,11 @@ export async function signup(_: AuthState, form: FormData): Promise<AuthState> {
     options: { emailRedirectTo: `${origin}/auth/callback` },
   });
   if (error) return { error: authErrorMessage(error.code, GENERIC) };
-  return { notice: `Check ${email} for a confirmation link.`, email };
+  // The same words for a new and a known address, so nobody can test who has an account.
+  return {
+    notice: `If ${email} is new here, a confirmation link is on its way. Look in Spam too. If you already have an account, also through Google, no link is sent: sign in or reset your password.`,
+    email,
+  };
 }
 export async function reset(_: AuthState, form: FormData): Promise<AuthState> {
   const supabase = await client();
