@@ -16,7 +16,7 @@ Each line comes from a refusal of an earlier app, or from a rule that fits this 
 - [ ] 5.1.1: Delete account in the app works against the live database.
 - [x] 5.1.1: privacy policy live on the website, linked in the app, no word "draft". A support page with a contact address.
 - [x] 5.1.2: the app asks before the first task goes to an AI company, and names the companies.
-- [ ] 5.1.1: App Privacy answers match the policy: email address, user ID, name, other user content, other data (device names). Linked, app functionality, no tracking.
+- [x] 5.1.1: App Privacy answers match the policy: email address, user ID, name, other user content, other data (device names). Linked, app functionality, no tracking.
 - [x] 2.4.5 taught us: only permissions that are used. Here: camera and Face ID.
 - [ ] 1.2: the notes say that nothing is shared between users and that no pictures or videos are generated.
 - [ ] 2.3.8: the icon and the opening screen of the submitted build show The Hive logo. Look at the picture inside the archive, not only at the source file. Build 1 went up with the default Expo icon.

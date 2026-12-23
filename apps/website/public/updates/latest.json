@@ -1,15 +1,15 @@
 {
-  "version": "0.0.7",
-  "notes": "Choose folder works, speak your tasks, connect Muse Code and Antigravity",
-  "pub_date": "2026-12-22T23:25:28.688Z",
+  "version": "0.0.8",
+  "notes": "Pair a phone from the Devices page",
+  "pub_date": "2026-12-23T00:07:01.767Z",
   "platforms": {
     "darwin-aarch64": {
-      "url": "https://github.com/moramadan91/the-hive/releases/download/v0.0.7/The-Hive-0.0.7-mac-apple-silicon.app.tar.gz",
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRMzBKRk9rZk1pNHFuUEJ0MU42TzFheEluQzdkNDZ6bStYK2lQTS9RZVZuVFYzMGEwNUMrVDBkWHhoTnNpSmZxeHBFOWtSMDlsK1BYbVB2M1p3WC9RcXd2L3pzREQ3ZkFJPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3OTgwOTA1CWZpbGU6VGhlIEhpdmUuYXBwLnRhci5negl2ZXJzaW9uOjAuMC43CmRGdTRNanRXM1c3ZlNHendLWmY3b2JYZFRpcWowQk03TXM5Y0F6ZldIdmhCMjJza1hKK3pJZjQ5U0NPMTBIVFZBa1B0MER0eFlqNXhGR3FkU0JxVER3PT0K"
+      "url": "https://github.com/moramadan91/the-hive/releases/download/v0.0.8/The-Hive-0.0.8-mac-apple-silicon.app.tar.gz",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRMzBKRk9rZk1pNHVPeEpwdjZlK3JaTDdMTXNZQ25UU0liaTB6VVVHL1FnY0dmV1BWcmN2TkkxaVVoem9VT0JwZ3ltbTZWcTdUbnFxSWs2ZmpYTU0rbnpYeW1JYitVbFFnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3OTgyODkwCWZpbGU6VGhlIEhpdmUuYXBwLnRhci5negl2ZXJzaW9uOjAuMC44CnowMk5obVBoN21UL2dPVEFqM1lCeEVzNDM4VFVhcnFkU0puQ1ZtSXp2ZjUxQXZmbUZQZGVWdkk1dVlwd0swRnZNUUJKaVkwNDB0VXRuK2Z3U2xMaER3PT0K"
     },
     "windows-x86_64": {
-      "url": "https://github.com/moramadan91/the-hive/releases/download/v0.0.7/The-Hive-0.0.7-windows-x64-setup.exe",
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRMzBKRk9rZk1pNHU0NDhLdGFGVkFFU1A2QzBYdnRKanFpMEtLeW01ZHZCOXh0bGFLQVoxTW9vcjFsTjl2aVRUZ3ZaSDhmR01oTjNuQVZtUVZQQWdwVkFVc2l3cmtHMGdBPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3OTgxNjM3CWZpbGU6VGhlLUhpdmUtMC4wLjctd2luZG93cy14NjQtc2V0dXAuZXhlCXZlcnNpb246MC4wLjcKcGRZZFBlVG5pcXJoUHVURitpMlZFZWNZVmRzL3pvdzFQV2pXcnpOc0lRSW9MdVpHUUlkcXY3MWpxc1JDbjBsTnBlbm5Yc2NJR0hYcmg4cGpRbkdZRGc9PQo="
+      "url": "https://github.com/moramadan91/the-hive/releases/download/v0.0.8/The-Hive-0.0.8-windows-x64-setup.exe",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRMzBKRk9rZk1pNG5YalJ5YWxYa3E4TFE3clpJQmUwcEF0dmZjQkNZRUIvL0Y0aWR5RFJhOTYzZFozb3JBRjRFczhRZHBoTXIvZVNWdDJEd2F6Um1NYWtVT0tneFo3VEFvPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3OTg0NDA1CWZpbGU6VGhlLUhpdmUtMC4wLjgtd2luZG93cy14NjQtc2V0dXAuZXhlCXZlcnNpb246MC4wLjgKeENsQ2N1S1NKL3V0M0xsb01lK3VmOHNJcW83a2NJRDJsTHlmZHlJeWdrVStWOGtkL1d6RDNMbHA4aEd3R21lYUxmUVBWWFRjRW94ZGYrRmRack9SQ0E9PQo="
     }
   }
 }
