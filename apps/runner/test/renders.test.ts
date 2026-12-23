@@ -73,7 +73,7 @@ if (name === "remotion") {
   for (let n = 1; n <= last; n++) {
     if (one > 0 && n > 1) break;
     fs.writeFileSync(file(one > 0 ? a[one + 1] : n), "png");
-    console.log("Saved: '" + file(n) + "'");
+    console.log("00:01.128  render           | Saved: '" + file(n) + "'");
   }
 }
 `;
@@ -439,6 +439,8 @@ test(
         ).id,
       );
       assert.deepEqual([short.status, short.problem], ["FAILED", "no_output"]);
+      // Two of three pictures were made, and pictures are 90% of the work.
+      assert.equal(Math.round(short.progress), 60);
       assert.deepEqual(readdirSync(join(w.data, "frames")), []);
     } finally {
       await w.end();

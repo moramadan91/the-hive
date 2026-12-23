@@ -732,7 +732,8 @@ export class Renders {
             const m = /^HIVE_SCENE (-?\d+) (-?\d+) ([\d.]+)/.exec(line);
             if (m)
               scene = { start: +m[1]!, end: +m[2]!, fps: Number(m[3]) || 24 };
-            if (/^Saved: /.test(line)) saved++;
+            // Blender 5 puts a time and "render |" in front.
+            if (/(^|\| )Saved: '/.test(line)) saved++;
           }
           if (scene && job.frame === null)
             this.progress(
