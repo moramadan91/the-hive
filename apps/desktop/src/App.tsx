@@ -15,6 +15,7 @@ import { Tasks } from "./Tasks";
 import { Changes } from "./Changes";
 import { Agents } from "./Agents";
 import { Devices } from "./Devices";
+import { Renders } from "./Renders";
 import { Plans, needsYou, planStatus } from "./Plans";
 import { Usage } from "./Usage";
 import { call, type Agent, type Plan } from "./api";
@@ -563,6 +564,8 @@ export function App() {
                 <Usage navigate={navigate} />
               ) : area === "Task Queue" ? (
                 <Tasks projects={projects} navigate={navigate} />
+              ) : area === "Renders" ? (
+                <Renders projects={projects} navigate={navigate} />
               ) : area === "Git and Diff" ? (
                 <Changes
                   projects={projects}

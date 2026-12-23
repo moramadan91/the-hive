@@ -7,6 +7,8 @@ const paths: Record<string, string> = {
     "M2.5 5a1.5 1.5 0 0 1 1.5-1.5h3l1.6 2H14A1.5 1.5 0 0 1 15.5 7v6A1.5 1.5 0 0 1 14 14.5H4A1.5 1.5 0 0 1 2.5 13z",
   Plans: "M4 3.5h3v3H4zM4 11.5h3v3H4zM10 5h5M10 13h5M5.5 6.5v5",
   "Task Queue": "M3 4.5h12M3 9h12M3 13.5h7",
+  Renders:
+    "M2.5 4h13v10h-13zM5.5 4v10m7-10v10M2.5 7.3h3M2.5 10.7h3m7-3.4h3m-3 3.4h3",
   Terminal: "M3 5l4 4-4 4M9.5 13.5H15",
   "Git and Diff": "M9 2.5 15.5 9 9 15.5 2.5 9zM6.5 9h5m-2.5-2v4",
   Preview: "M2.5 3.5h13v11h-13zM2.5 6.8h13",

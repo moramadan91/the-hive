@@ -2166,3 +2166,77 @@ span.step-heading:focus,
 .usage-card th:first-child {
   text-align: left;
 }
+
+/* Renders */
+.task-form > label.narrow {
+  min-width: 0;
+  width: 110px;
+}
+.file-field {
+  display: grid;
+  gap: 7px;
+  min-width: 160px;
+  max-width: 280px;
+  font-weight: 600;
+}
+.file-field .btn {
+  height: 40px;
+}
+.file-field bdi {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.task-copy + .error,
+.render-problem {
+  width: 100%;
+}
+.render-problem .run-log {
+  max-height: 160px;
+  margin-top: 8px;
+}
+.render-head {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+}
+.render-head h2 {
+  flex: 1 1 200px;
+  font-size: 18px;
+  overflow-wrap: anywhere;
+}
+.run-detail > .confirm-inline {
+  margin: 0;
+}
+.render-progress {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 14px;
+}
+.render-progress progress {
+  flex: 1;
+  height: 8px;
+  overflow: hidden;
+  appearance: none;
+  background: var(--hover);
+  border: 0;
+  border-radius: 8px;
+}
+.render-progress progress::-webkit-progress-bar {
+  background: var(--hover);
+}
+.render-progress progress::-webkit-progress-value {
+  background: var(--blue);
+  border-radius: 8px;
+}
+.render-picture {
+  flex: none;
+  align-self: flex-start;
+  max-width: 100%;
+  max-height: min(46vh, 420px);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}

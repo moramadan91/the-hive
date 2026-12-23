@@ -3,15 +3,20 @@ import { join } from "node:path";
 
 const SECRET = ["sk", "ant", "1234567890abcdef"].join("-");
 
-function wrapper(script: string): string {
+function wrapper(script: string, first = ""): string {
   return process.platform === "win32"
-    ? `@"${process.execPath}" "${script}" %*\r\n`
-    : `#!/bin/sh\nexec "${process.execPath}" "${script}" "$@"\n`;
+    ? `@"${process.execPath}" "${script}" ${first} %*\r\n`
+    : `#!/bin/sh\nexec "${process.execPath}" "${script}" ${first} "$@"\n`;
 }
 
-function writeBin(dir: string, name: string, script: string): void {
+export function writeBin(
+  dir: string,
+  name: string,
+  script: string,
+  first = "",
+): void {
   const bin = join(dir, process.platform === "win32" ? `${name}.cmd` : name);
-  writeFileSync(bin, wrapper(script));
+  writeFileSync(bin, wrapper(script, first));
   if (process.platform !== "win32") chmodSync(bin, 0o755);
 }
 

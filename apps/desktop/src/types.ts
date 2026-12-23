@@ -13,6 +13,7 @@ export const groups = {
     "Projects",
     "Plans",
     "Task Queue",
+    "Renders",
     "Terminal",
     "Git and Diff",
     "Preview",
@@ -23,6 +24,7 @@ export const groups = {
 export const descriptions: Record<string, string> = {
   Plans: "Give a goal to a lead agent and approve its plan.",
   "Task Queue": "Run and review local commands.",
+  Renders: "Render videos and pictures, and watch them.",
   Terminal: "Open a shell in a project folder.",
   "Git and Diff": "Review project changes and worktrees.",
   Preview: "This area will show project previews when it is built.",

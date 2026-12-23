@@ -402,6 +402,56 @@ test(
 );
 
 test(
+  "a phone follows a render, stops it and makes it again, but never a new one",
+  withDesktop(async (d) => {
+    d.remote.setProject(d.project, true);
+    const phone = await d.pair();
+    const command = (seconds: number) =>
+      `node -e "console.log('60/100');setTimeout(()=>require('fs').writeFileSync('a.gif','x'),${seconds * 1000})"`;
+    const render = await d.renders.start(d.project, {
+      kind: "command",
+      command: command(30),
+      output: "a.gif",
+    });
+    await until(() => d.runs.get(render.id)?.summary === "50% done");
+    await d.remote.poll();
+    const [event] = await phone.read(
+      "select summary from public.task_events order by seq desc limit 1",
+    );
+    assert.equal(event?.summary, "50% done");
+    const control = async (action: string) =>
+      d.answer(
+        phone,
+        await phone.send(
+          d.id(),
+          phone.payload(d.id(), {
+            type: "task_control",
+            task_id: render.id,
+            action,
+          }),
+        ),
+      );
+    assert.equal((await control("cancel")).status, "accepted");
+    assert.equal((await d.ended(render.id)).status, "CANCELLED");
+    // It leaves a file, so it needs the right to change things.
+    assert.equal((await control("retry")).ack_reason, "policy_denied");
+    d.db.prepare("UPDATE renders SET options_json=? WHERE run_id=?").run(
+      JSON.stringify({
+        kind: "command",
+        command: command(0),
+        output: "a.gif",
+      }),
+      render.id,
+    );
+    d.remote.setPolicy("standard");
+    const again = await control("retry");
+    assert.equal(again.status, "accepted");
+    assert.equal(d.renders.has(again.ack_task_id), true);
+    await d.ended(again.ack_task_id);
+  }),
+);
+
+test(
   "a phone stops a task and runs it again, by the same rules",
   withDesktop(async (d) => {
     d.remote.setProject(d.project, true);
@@ -573,6 +623,7 @@ test(
       db: d.db,
       account: d.account,
       runs: d.runs,
+      renders: d.renders,
       connections: {
         isConnected: () => true,
         adapters: new Map([["codex", codex]]),

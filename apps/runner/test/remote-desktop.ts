@@ -8,6 +8,7 @@ import { claude } from "@the-hive/claude-code";
 import { codex } from "@the-hive/codex-cli";
 import { createAccount, type Session } from "../src/account.ts";
 import { createRemote } from "../src/remote.ts";
+import { Renders } from "../src/renders.ts";
 import { Runs } from "../src/runs.ts";
 import { gitFor } from "../src/workspaces.ts";
 import type { fakeCloud } from "./fake-cloud.ts";
@@ -94,12 +95,21 @@ export async function startDesktop(
     git: async () => gitFor("git", process.env as Record<string, string>),
     connections,
   });
+  const renders = new Renders({
+    db,
+    dataDir: dir,
+    outputRoot: join(dir, "output"),
+    runs,
+    path: async () => bins,
+    env: async () => process.env as Record<string, string>,
+  });
   const clock = { ahead: 0 };
   const make = () =>
     createRemote({
       db,
       account,
       runs,
+      renders,
       connections,
       socket: null,
       timers: false,
@@ -113,6 +123,7 @@ export async function startDesktop(
     signIn,
     connected,
     runs,
+    renders,
     clock,
     project,
     remote: make(),

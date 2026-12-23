@@ -64,6 +64,14 @@ type Options = {
     "live" | "token" | "call" | "heartbeat" | "onSessionChange"
   >;
   runs: Pick<Runs, "startAgent" | "cancel" | "get">;
+  /** A saved render can be made again, never changed. */
+  renders: {
+    has(id: string): boolean;
+    again(
+      id: string,
+      remote: { id: string; remoteDevice: string },
+    ): Promise<unknown>;
+  };
   connections: Pick<Connections, "isConnected" | "adapters">;
   /** null: no Realtime, only polling. */
   socket?: ((url: string) => WebSocket) | null;
@@ -109,7 +117,7 @@ const taskText = (task: {
  * nothing it says can start work without a signature from a paired phone.
  */
 export function createRemote(options: Options) {
-  const { db, account, runs, connections } = options;
+  const { db, account, runs, renders, connections } = options;
   const now = options.now ?? Date.now;
   const openSocket =
     options.socket === undefined
@@ -525,7 +533,8 @@ export function createRemote(options: Options) {
     }
     if (command.type === "task_control") {
       const old = runs.get(command.task_id);
-      if (!old?.agent_id || !projectOn(old.project_id))
+      const render = !!old && renders.has(old.id);
+      if (!old || !(old.agent_id || render) || !projectOn(old.project_id))
         return rejected("project_not_allowed");
       if (command.action === "cancel") {
         if (!old.ended_at) await runs.cancel(old.id);
@@ -538,9 +547,13 @@ export function createRemote(options: Options) {
         !old.command_redacted &&
         (old.access === "read" || mayEdit)
       ) {
+        if (render) {
+          await renders.again(old.id, { id, remoteDevice: phoneId });
+          return accepted(id);
+        }
         await runs.startAgent({
           projectId: old.project_id,
-          agentId: old.agent_id,
+          agentId: old.agent_id!,
           prompt: old.command,
           access: old.access ?? "read",
           mayDelegate: false,
@@ -651,7 +664,7 @@ export function createRemote(options: Options) {
     }
     const changed = db
       .prepare(
-        "SELECT id,command,status,access,summary,created_at,cloud_seq FROM runs WHERE project_id=? AND agent_id IS NOT NULL AND cloud_status IS NOT 'skip' AND cloud_status IS NOT status ORDER BY created_at LIMIT 200",
+        "SELECT id,command,status,access,summary,created_at,cloud_seq FROM runs WHERE project_id=? AND access IS NOT NULL AND cloud_status IS NOT 'skip' AND cloud_status IS NOT status ORDER BY created_at LIMIT 200",
       )
       .all(project.id) as SentRun[];
     for (const run of changed) {
@@ -713,10 +726,10 @@ export function createRemote(options: Options) {
       },
       "resolution=ignore-duplicates,return=minimal",
     );
-    db.prepare("UPDATE runs SET cloud_status=? WHERE id=?").run(
-      run.status,
-      run.id,
-    );
+    // Progress that came in the meantime still has to go out.
+    db.prepare(
+      "UPDATE runs SET cloud_status=? WHERE id=? AND summary IS ?",
+    ).run(run.status, run.id, run.summary);
   }
   async function readRevoked(deviceId: string) {
     const rows = (await cloud(
@@ -853,7 +866,7 @@ export function createRemote(options: Options) {
     const every = pairing?.state === "waiting" ? 2000 : 30_000;
     const running = db
       .prepare(
-        "SELECT 1 FROM runs r JOIN projects p ON p.id=r.project_id WHERE p.remote_enabled=1 AND r.agent_id IS NOT NULL AND r.cloud_status IS NOT 'skip' AND r.cloud_status IS NOT r.status LIMIT 1",
+        "SELECT 1 FROM runs r JOIN projects p ON p.id=r.project_id WHERE p.remote_enabled=1 AND r.access IS NOT NULL AND r.cloud_status IS NOT 'skip' AND r.cloud_status IS NOT r.status LIMIT 1",
       )
       .get();
     // A changed status goes out soon, but a cloud that refuses is not hammered.
