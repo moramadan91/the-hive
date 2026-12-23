@@ -51,6 +51,6 @@ The phone app needs no update. For a project that the person has turned on for p
 
 Not tested:
 
-- Blender itself. It is not installed on the test computer, so the tests use a stand-in for it.
+- Blender on Windows. On a Mac, Blender 5.3.1 has made real films and pictures through the runner: EEVEE and Cycles, an Arabic file name, a scene set to write a video, 29.97 frames a second, and a file with a script, which did not run. The automatic tests use a stand-in.
 - The file picker, "Open" and "Show in folder" in the packaged app.
 - Real renders on Windows, and a render on a real phone.

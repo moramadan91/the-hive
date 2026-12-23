@@ -108,7 +108,7 @@ async function click(selector: string, text?: string) {
 async function type(selector: string, text: string) {
   const el = (await find(selector)) as HTMLInputElement;
   const set = Object.getOwnPropertyDescriptor(
-    HTMLInputElement.prototype,
+    Object.getPrototypeOf(el),
     "value",
   )!.set!;
   for (let i = 1; i <= text.length; i++) {
@@ -162,37 +162,47 @@ async function tour() {
   await over(900);
   step("Add a project folder");
   await click(".right-rail .btn.primary");
-  for (const name of ["storefront", "mobile-app", "docs-site"]) await add(name);
-  step("See them join the map");
+  for (const name of ["storefront", "mobile-app"]) await add(name);
+  step("Your agents and projects, on one map");
   await click("[data-nav]", "Command Center");
   await over(1300);
   await pull("mobile-app", 70, -60);
-  await pull("docs-site", 40, 80);
-  step("Run a command in its own copy");
-  await click("[data-nav]", "Task Queue");
-  await click(".task-form .field");
-  await type(".task-form .field", "npm test");
+  await pull("Claude Code", -50, 50);
+  step("Say what you need");
+  await click(".composer input");
+  await type(
+    ".composer input",
+    "Add a dark theme to the settings page, with tests",
+  );
+  await click(".composer .btn", "Plan it");
+  step("One agent plans it and shares it out");
   await click(".task-form .btn.primary");
-  await find(".rows button", "Done");
-  await over(1200);
+  await find(".plan-detail .btn", "Approve");
+  await over(2600);
+  step("Nothing runs until you approve");
+  await click(".plan-detail .btn", "Approve");
+  await find(".plan-detail .btn", "Add to my project");
+  await over(1600);
   step("See what changed, line by line");
-  await click(".btn", "View changes");
+  await click(".plan-detail .btn", "View changes");
   await click(".rows button", "src/App.tsx");
+  await over(2000);
+  step("Make a picture for the project");
+  await click("[data-nav]", "Images");
+  await click(".task-form textarea");
+  await type(".task-form textarea", "The Hive symbol on a light wall");
+  await click(".btn", "Make picture");
+  await find(".btn", "Show in folder");
   await over(2000);
   step("Open a terminal in the project");
   await click("[data-nav]", "Terminal");
-  await over(1500);
+  await over(1200);
   await click(".btn.primary", "New terminal");
   await keys("git status");
   await over(1800);
-  step("Find the agents you already have");
-  await click("[data-nav]", "Agent Manager");
-  await over(2800);
-  step("Join your account");
-  await click(".me");
-  await click(".account-panel .btn", "Google");
-  await find(".account-panel", "Manage devices");
-  await over(2200);
+  step("See how much of each plan is left");
+  await click("[data-nav]", "Usage");
+  await over(3000);
   step("Back to work");
   await click("[data-nav]", "Command Center");
   await over(2600);

@@ -23,7 +23,7 @@ CI makes a throwaway update key, so the real key never leaves the owner's Mac. I
 
 ## Not in this phase
 
-- Apple notarization: the owner decided to wait.
+- Apple notarization: the owner decided to wait. Done later, in 0.0.15.
 - A Windows code signature: it needs a certificate, so SmartScreen still warns.
 
 ## Done when
