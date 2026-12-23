@@ -55,6 +55,10 @@ if (isMac) {
   if (nonSystem.length)
     throw new Error(`Node links to non-system dylibs: ${nonSystem.join(", ")}`);
 }
+if (!process.env.THE_HIVE_GOOGLE_SECRET)
+  console.warn(
+    "Warning: THE_HIVE_GOOGLE_SECRET is not set; this build cannot connect Search Console.",
+  );
 const out = join(tauri, "resources/runner");
 const nm = join(root, "node_modules");
 rmSync(out, { recursive: true, force: true });
@@ -67,6 +71,12 @@ await build({
   format: "esm",
   target: "node26",
   external: ["node-pty", "@napi-rs/keyring"],
+  // The app starts the runner with a clean environment, so the value is set here.
+  define: {
+    "process.env.THE_HIVE_GOOGLE_SECRET": JSON.stringify(
+      process.env.THE_HIVE_GOOGLE_SECRET ?? "",
+    ),
+  },
   sourcemap: false,
 });
 await build({

@@ -24,11 +24,12 @@ export type Session = {
   device_id: string;
   private_key: string;
 };
-export interface AccountStore {
-  load(): Promise<Session | null>;
-  save(value: Session): Promise<boolean>;
+export interface SecretStore<T> {
+  load(): Promise<T | null>;
+  save(value: T): Promise<boolean>;
   clear(): Promise<void>;
 }
+export type AccountStore = SecretStore<Session>;
 type Options = {
   store: AccountStore;
   fetch?: typeof fetch;
@@ -50,9 +51,12 @@ const out = (error: string | null = null): AccountStatus => ({
   error,
 });
 
-export function keychainStore(dataDir: string): AccountStore {
+export function keychainStore<T = Session>(
+  dataDir: string,
+  kind = "session",
+): SecretStore<T> {
   const account =
-    "session-" +
+    `${kind}-` +
     createHash("sha256").update(dataDir).digest("hex").slice(0, 16);
   const entry = async () => {
     const { AsyncEntry } = await import("@napi-rs/keyring");
@@ -62,7 +66,7 @@ export function keychainStore(dataDir: string): AccountStore {
     async load() {
       try {
         const raw = await (await entry()).getPassword();
-        return raw ? (JSON.parse(raw) as Session) : null;
+        return raw ? (JSON.parse(raw) as T) : null;
       } catch {
         return null;
       }

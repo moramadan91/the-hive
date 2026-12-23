@@ -17,6 +17,26 @@ export default function Privacy() {
         turned into text on your computer and is not kept. The speech model for
         this is downloaded from Hugging Face when you ask for it.
       </p>
+      <h2>Google Search Console</h2>
+      <p>
+        You can connect Search Console on the SEO page of the desktop app. The
+        Hive then reads the list of your sites and their search results, and
+        cannot change them. This goes straight from Google to your computer and
+        never to our cloud. The key that Google gives is kept in the credential
+        store of your computer. The results stay in memory while the app runs
+        and are not saved, unless an agent repeats some of them in its answer.
+      </p>
+      <p>
+        If you choose a site when you start an agent, the searches and pages of
+        that site go to the provider of that agent for this one task. We do not
+        use this data for anything else, sell it, or train AI models with it.
+        Disconnect removes the key from your computer and ends the access at
+        Google. The use of information received from Google APIs follows the{" "}
+        <a href="https://developers.google.com/terms/api-services-user-data-policy">
+          Google API Services User Data Policy
+        </a>
+        , including the Limited Use requirements.
+      </p>
       <h2>Your account</h2>
       <p>
         An account is optional on the computer and needed for the phone app. If

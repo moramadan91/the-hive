@@ -23,6 +23,8 @@ export APPLE_SIGNING_IDENTITY="$identity"
 export APPLE_API_KEY="${APPLE_API_KEY:?APPLE_API_KEY is required}"
 export APPLE_API_ISSUER="${APPLE_API_ISSUER:?APPLE_API_ISSUER is required}"
 export APPLE_API_KEY_PATH="${APPLE_API_KEY_PATH:-$HOME/.appstoreconnect/private_keys/AuthKey_$APPLE_API_KEY.p8}"
+THE_HIVE_GOOGLE_SECRET="$(security find-generic-password -a the-hive -s 'The Hive Google client' -w)"
+export THE_HIVE_GOOGLE_SECRET
 node "$desktop/scripts/prepare-runner.mjs" --node "$2"
 mkdir -p "$output_dir"
 output_dir="$(cd "$output_dir" && pwd)"

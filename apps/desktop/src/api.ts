@@ -61,6 +61,32 @@ export type SiteCheck = {
     more: boolean;
   } | null;
 };
+export type SearchStatus = {
+  state: "unavailable" | "signed_out" | "waiting" | "working" | "connected";
+  error: string | null;
+};
+export type Numbers = {
+  clicks: number;
+  impressions: number;
+  ctr: number;
+  position: number | null;
+};
+export type SearchRow = Numbers & { key: string; before: Numbers | null };
+export type SearchReport = {
+  site: string;
+  from: string;
+  to: string;
+  days: number;
+  now: Numbers;
+  before: Numbers;
+  by_day: { date: string; clicks: number; impressions: number }[];
+  queries: SearchRow[];
+  pages: SearchRow[];
+};
+/** Asks the runner for Google's sign-in page and opens it in the browser. */
+export async function connectSearch(): Promise<SearchStatus> {
+  return invoke<SearchStatus>("search_connect");
+}
 export type SkillSource = {
   repo: string;
   commit: string;
@@ -76,6 +102,7 @@ export type Skill = {
   ask: string;
   url: boolean;
   check: boolean;
+  search: boolean;
   /** Null: written by The Hive. */
   source: SkillSource | null;
   added: boolean;

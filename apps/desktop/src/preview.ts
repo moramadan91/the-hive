@@ -10,6 +10,8 @@ import type {
   Render,
   RenderJob,
   SiteCheck,
+  SearchReport,
+  SearchStatus,
   Skill,
   UsageCard,
 } from "./api";
@@ -282,7 +284,88 @@ let runs: Run[] = [
 ];
 if (empty) runs = [];
 // Some of the library, see apps/runner/skills.
+let searchStatus: SearchStatus = { state: "signed_out", error: null };
+/** Made-up numbers of a made-up shop. */
+function searchReport(site: string, days: number): SearchReport {
+  const at = (n: number) =>
+    new Date(Date.now() - (n + 3) * 86_400_000).toISOString().slice(0, 10);
+  const by_day = Array.from({ length: days }, (_, n) => {
+    const wave = 1 + 0.25 * Math.sin((n / 7) * Math.PI * 2) + n / days / 3;
+    return {
+      date: at(days - 1 - n),
+      clicks: Math.round(42 * wave + ((n * 7) % 9)),
+      impressions: Math.round(1350 * wave + ((n * 131) % 210)),
+    };
+  });
+  const row = (
+    key: string,
+    clicks: number,
+    impressions: number,
+    position: number,
+    old: [number, number, number] | null,
+  ) => ({
+    key,
+    clicks,
+    impressions,
+    position,
+    ctr: clicks / impressions,
+    before: old && {
+      clicks: old[0],
+      impressions: old[1],
+      position: old[2],
+      ctr: old[0] / old[1],
+    },
+  });
+  const clicks = by_day.reduce((n, d) => n + d.clicks, 0),
+    impressions = by_day.reduce((n, d) => n + d.impressions, 0);
+  return {
+    site,
+    days,
+    from: at(days - 1),
+    to: at(0),
+    now: { clicks, impressions, ctr: clicks / impressions, position: 11.4 },
+    before: {
+      clicks: Math.round(clicks * 0.86),
+      impressions: Math.round(impressions * 0.93),
+      ctr: (clicks * 0.86) / (impressions * 0.93),
+      position: 12.7,
+    },
+    by_day,
+    queries: [
+      row("storefront", 312, 640, 1.2, [298, 610, 1.2]),
+      row("light running shoes", 184, 5210, 6.8, [96, 4120, 9.4]),
+      row("أحذية جري خفيفة", 121, 2480, 5.1, [88, 2215, 6.3]),
+      row("trail shoes women", 64, 3890, 11.2, [102, 4010, 8.9]),
+      row("how to clean running shoes", 41, 6120, 8.7, null),
+      row("summer sale shoes", 9, 1430, 14.6, [77, 3920, 5.2]),
+    ],
+    pages: [
+      row("https://storefront.example/", 402, 9120, 7.9, [371, 8800, 8.1]),
+      row(
+        "https://storefront.example/shoes",
+        288,
+        11240,
+        8.8,
+        [190, 9410, 10.6],
+      ),
+      row("https://storefront.example/care", 41, 6120, 8.7, null),
+      row("https://storefront.example/summer", 12, 1610, 14.1, [98, 4300, 5.4]),
+    ],
+  };
+}
 let skillList: Skill[] = [
+  {
+    id: "search-results",
+    name: "Read the Search Console results",
+    category: "Technical",
+    what: "Says what rose, what fell and which pages are close to more visits, from your own numbers.",
+    ask: "Tell me what to work on first, from these results",
+    url: false,
+    check: true,
+    search: true,
+    source: null,
+    added: false,
+  },
   {
     id: "fix-check",
     name: "Fix the problems of a site check",
@@ -291,6 +374,7 @@ let skillList: Skill[] = [
     ask: "Fix the problems this check found",
     url: false,
     check: true,
+    search: false,
     source: null,
     added: false,
   },
@@ -309,6 +393,7 @@ let skillList: Skill[] = [
       license: "MIT",
     },
     check: true,
+    search: true,
     added: false,
   },
   {
@@ -326,6 +411,7 @@ let skillList: Skill[] = [
       license: "MIT",
     },
     check: false,
+    search: true,
     added: false,
   },
   {
@@ -343,6 +429,7 @@ let skillList: Skill[] = [
       license: "MIT",
     },
     check: true,
+    search: true,
     added: false,
   },
   {
@@ -353,6 +440,7 @@ let skillList: Skill[] = [
     ask: "Outline an article about ",
     url: false,
     check: false,
+    search: true,
     source: null,
     added: false,
   },
@@ -364,6 +452,7 @@ let skillList: Skill[] = [
     ask: "اكتب مقالًا عن ",
     url: false,
     check: false,
+    search: true,
     source: null,
     added: false,
   },
@@ -375,6 +464,7 @@ let skillList: Skill[] = [
     ask: "اكتب عنوانًا ووصفًا لهذه الصفحة",
     url: true,
     check: false,
+    search: true,
     source: null,
     added: false,
   },
@@ -386,6 +476,7 @@ let skillList: Skill[] = [
     ask: "Write a reply to this review: ",
     url: false,
     check: false,
+    search: true,
     source: null,
     added: false,
   },
@@ -404,6 +495,7 @@ let skillList: Skill[] = [
       license: "MIT",
     },
     check: false,
+    search: true,
     added: false,
   },
 ];
@@ -730,6 +822,8 @@ function drawFrame(width = 960, height = 540) {
 }
 
 mockIPC(async (cmd, payload) => {
+  if (cmd === "search_connect")
+    return (searchStatus = { state: "waiting", error: null });
   if (cmd.startsWith("account_")) {
     if (cmd === "account_sign_in" || cmd === "account_google")
       account = {
@@ -817,7 +911,7 @@ mockIPC(async (cmd, payload) => {
   if (cmd === "update_status")
     return {
       state: "idle",
-      current: "0.0.17",
+      current: "0.0.18",
       version: null,
       progress: null,
       checked_at: Date.now(),
@@ -828,7 +922,7 @@ mockIPC(async (cmd, payload) => {
   if (cmd === "update_set_auto")
     return {
       state: "idle",
-      current: "0.0.17",
+      current: "0.0.18",
       version: null,
       progress: null,
       checked_at: Date.now(),
@@ -1209,6 +1303,20 @@ mockIPC(async (cmd, payload) => {
     checks = checks.filter((c) => c.id !== fields.checkId);
     return { ok: true };
   }
+  if (method === "search.status") {
+    if (searchStatus.state === "waiting")
+      setTimeout(
+        () => (searchStatus = { state: "connected", error: null }),
+        1500,
+      );
+    return searchStatus;
+  }
+  if (method === "search.cancel" || method === "search.disconnect")
+    return (searchStatus = { state: "signed_out", error: null });
+  if (method === "search.sites")
+    return ["https://blog.storefront.example/", "sc-domain:storefront.example"];
+  if (method === "search.report")
+    return searchReport(String(fields.site), Number(fields.days));
   if (method === "skills.list") return structuredClone(skillList);
   if (method === "skills.read")
     return {
@@ -1253,6 +1361,7 @@ mockIPC(async (cmd, payload) => {
       ask: "",
       url: true,
       check: true,
+      search: true,
       source: {
         repo: "someone/seo-notes",
         commit: "0123456789abcdef0123456789abcdef01234567",

@@ -40,6 +40,7 @@ import { Usage } from "./usage.ts";
 import { antigravityPictures } from "./images.ts";
 import { LIBRARY, Renders } from "./renders.ts";
 import { SiteChecks } from "./site-check.ts";
+import { SearchConsole } from "./search-console.ts";
 import { Skills } from "./skills.ts";
 import { fileURLToPath } from "node:url";
 import { dirname } from "node:path";
@@ -142,6 +143,9 @@ const account = createAccount({
       .replace(/\.(local|lan)$/i, "")
       .slice(0, 80) || "This computer",
   platform: process.platform === "win32" ? "windows" : "macos",
+});
+const search = new SearchConsole({
+  store: keychainStore<{ refresh_token: string }>(dataDir, "search-console"),
 });
 const started = Date.now();
 const agentPath = option("--agent-path");
@@ -303,6 +307,7 @@ async function shutdown(): Promise<void> {
     ]);
     remote.close();
     account.close();
+    search.close();
     server.close(() => finish());
     for (const socket of sockets) socket.end();
     setTimeout(() => {
@@ -578,6 +583,13 @@ async function handle(socket: Socket, request: Request): Promise<unknown> {
   if (request.method === "checks.get") return checks.get(request.checkId);
   if (request.method === "checks.cancel") return checks.cancel(request.checkId);
   if (request.method === "checks.remove") return checks.remove(request.checkId);
+  if (request.method === "search.status") return search.status();
+  if (request.method === "search.connect") return search.connect();
+  if (request.method === "search.cancel") return search.cancel();
+  if (request.method === "search.disconnect") return search.disconnect();
+  if (request.method === "search.sites") return search.sites();
+  if (request.method === "search.report")
+    return search.report(request.site, request.days);
   if (request.method === "skills.list") return skills.list();
   if (request.method === "skills.read") return skills.read(request.skillId);
   if (request.method === "skills.find") return skills.find(request.link);
@@ -603,6 +615,9 @@ async function handle(socket: Socket, request: Request): Promise<unknown> {
       request: request.request,
       url: request.url,
       check: request.checkId ? checks.get(request.checkId) : null,
+      search: request.search
+        ? await search.report(request.search.site, request.search.days)
+        : null,
       access: request.access,
     });
     return runs.startAgent({
@@ -774,6 +789,8 @@ function serve(socket: Socket): void {
     timedOut = true;
     socket.destroy();
   }, helloTimeoutMs);
+  // An app that dies in the middle of an answer must not take the runner along.
+  socket.on("error", () => socket.destroy());
   socket.on("close", () => {
     clearTimeout(timeout);
     sockets.delete(socket);
