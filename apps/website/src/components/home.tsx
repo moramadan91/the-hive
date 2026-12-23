@@ -406,6 +406,10 @@ export function Home() {
                 </li>
                 <li>Plan limits and counted work for each agent</li>
                 <li>
+                  Rendering videos with Remotion, Blender or FFmpeg, one after
+                  another
+                </li>
+                <li>
                   Speaking a task instead of typing it, in Arabic or English
                 </li>
                 <li>A Windows version, tried on test machines only</li>

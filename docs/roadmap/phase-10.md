@@ -1,6 +1,6 @@
 # Phase 10: creative workflows
 
-Date: 2026-12-23. Status: **built and tested** on branch `phase-10`, not released.
+Date: 2026-12-23. Status: **released** in 0.0.11.
 
 Goal, from the blueprint (section 14 and phase 10): Remotion, FFmpeg, Blender, a render queue, and watching renders from the phone. A video is called rendered only when a real program made it and the file was checked.
 
