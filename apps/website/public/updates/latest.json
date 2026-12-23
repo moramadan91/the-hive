@@ -1,15 +1,15 @@
 {
-  "version": "0.0.8",
-  "notes": "Pair a phone from the Devices page",
-  "pub_date": "2026-12-23T00:07:01.767Z",
+  "version": "0.0.9",
+  "notes": "Clearer messages on macOS 27 and for folders without Git",
+  "pub_date": "2026-12-23T12:17:38.945Z",
   "platforms": {
     "darwin-aarch64": {
-      "url": "https://github.com/moramadan91/the-hive/releases/download/v0.0.8/The-Hive-0.0.8-mac-apple-silicon.app.tar.gz",
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRMzBKRk9rZk1pNHVPeEpwdjZlK3JaTDdMTXNZQ25UU0liaTB6VVVHL1FnY0dmV1BWcmN2TkkxaVVoem9VT0JwZ3ltbTZWcTdUbnFxSWs2ZmpYTU0rbnpYeW1JYitVbFFnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3OTgyODkwCWZpbGU6VGhlIEhpdmUuYXBwLnRhci5negl2ZXJzaW9uOjAuMC44CnowMk5obVBoN21UL2dPVEFqM1lCeEVzNDM4VFVhcnFkU0puQ1ZtSXp2ZjUxQXZmbUZQZGVWdkk1dVlwd0swRnZNUUJKaVkwNDB0VXRuK2Z3U2xMaER3PT0K"
+      "url": "https://github.com/moramadan91/the-hive/releases/download/v0.0.9/The-Hive-0.0.9-mac-apple-silicon.app.tar.gz",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRMzBKRk9rZk1pNGxqNG1malRJSUs4dDZ6SHpnWUJXd0xNQ242cWFmenQ2NU5INnM0U0VycWJYaHE0N2pvZzVnQldob0g4SmN5RE5yVTVnMWw4ZzJnY01oZTQ2K05wTUFZPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MDI0NzQ4CWZpbGU6VGhlIEhpdmUuYXBwLnRhci5negl2ZXJzaW9uOjAuMC45CjhUSkxzMzRPajBxRk04NEJNWG5kK2tLTTZGWEltZjZWWGFwcUNtRnhqZFRmelU5OXlmdW1UekZSSnFNTTN4STZvMVdyK2ZPTnQ2WllxWmVpdTcrNURBPT0K"
     },
     "windows-x86_64": {
-      "url": "https://github.com/moramadan91/the-hive/releases/download/v0.0.8/The-Hive-0.0.8-windows-x64-setup.exe",
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRMzBKRk9rZk1pNG5YalJ5YWxYa3E4TFE3clpJQmUwcEF0dmZjQkNZRUIvL0Y0aWR5RFJhOTYzZFozb3JBRjRFczhRZHBoTXIvZVNWdDJEd2F6Um1NYWtVT0tneFo3VEFvPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3OTg0NDA1CWZpbGU6VGhlLUhpdmUtMC4wLjgtd2luZG93cy14NjQtc2V0dXAuZXhlCXZlcnNpb246MC4wLjgKeENsQ2N1S1NKL3V0M0xsb01lK3VmOHNJcW83a2NJRDJsTHlmZHlJeWdrVStWOGtkL1d6RDNMbHA4aEd3R21lYUxmUVBWWFRjRW94ZGYrRmRack9SQ0E9PQo="
+      "url": "https://github.com/moramadan91/the-hive/releases/download/v0.0.9/The-Hive-0.0.9-windows-x64-setup.exe",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRMzBKRk9rZk1pNHBRL0lsZHp3aUF0S0xuYlpJeWduTDRldGJnUU9STHljOXBuWVk0Z09KQS9WMUYrRzZrZm4zdVNVaUlMWlNEWmd3UXlxN1FVSi93aml5emJUQms1Q0EwPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MDI4MjU4CWZpbGU6VGhlLUhpdmUtMC4wLjktd2luZG93cy14NjQtc2V0dXAuZXhlCXZlcnNpb246MC4wLjkKdW1VM3pUNFBsS1kyZVdGVFdGbC9aYnVOaWZySFVkL3ZNb2oxSlpiTk5mR3h5MENNWHY4RHlod3RwTW8rc05MYnFYazdJVmRVL0huL1lnT1JNQVpUQVE9PQo="
     }
   }
 }

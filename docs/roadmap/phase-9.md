@@ -1,6 +1,6 @@
 # Phase 9: Windows and macOS hardening
 
-Started on 2026-12-23. One update, 0.0.9.
+Date: 2026-12-23. Status: **released as 0.0.9, an early preview, for Mac and Windows**.
 
 ## What is missing today
 
@@ -31,3 +31,9 @@ CI makes a throwaway update key, so the real key never leaves the owner's Mac. I
 1. The installed Windows app updates itself in CI, and its data folder is kept.
 2. The self-test passes from the packaged app on both systems.
 3. All tests pass on both systems.
+
+## Result
+
+All three are done. CI on Windows installed 0.90.0, refused a changed file and a file with a wrong version, updated to 0.90.1, restarted by itself and kept the data folder.
+
+Not tested: the microphone and phone pairing on Windows, and an everyday Windows PC. GitHub had no free Mac for the unit tests of the last commit, so they ran on the owner's Mac.
