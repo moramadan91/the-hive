@@ -116,6 +116,18 @@ const scenes: Record<string, Scene> = {
     ],
     drops: (t) => [[60 + 740 * ((t * 0.12) % 1), 572, 0.25, 0]],
   },
+  // The symbol stands in the landscape, and a drop is the sun.
+  Images: {
+    width: 860,
+    height: 600,
+    parts: [
+      tube(frame(0, 0, 860, 600, 90), 30),
+      tube("M40 500L210 340L330 450", 24, true),
+      tube("M560 450L660 350L820 500", 24, true),
+      ...symbol(325, 200, 0.84),
+    ],
+    drops: (t) => [[690, 150 + 22 * wave(t, 0.9), 0.34, 1]],
+  },
   "Git and Diff": {
     width: 700,
     height: 446,

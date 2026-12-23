@@ -43,7 +43,13 @@ export type RenderJob =
     }
   | { kind: "blender"; file: string; frame: number | null }
   | { kind: "convert"; file: string; to: "share" | "small" | "gif" | "sound" }
-  | { kind: "command"; command: string; output: string };
+  | { kind: "command"; command: string; output: string }
+  | {
+      kind: "image";
+      prompt: string;
+      picture: string | null;
+      of: string | null;
+    };
 export type Render = Pick<
   Run,
   | "id"
@@ -58,7 +64,14 @@ export type Render = Pick<
   title: string;
   job: RenderJob;
   progress: number;
-  problem: "missing_program" | "no_output" | "bad_output" | null;
+  problem:
+    | "missing_program"
+    | "no_output"
+    | "bad_output"
+    | "signed_out"
+    | "limit"
+    | null;
+  summary: string | null;
   file: string | null;
   bytes: number | null;
   width: number | null;

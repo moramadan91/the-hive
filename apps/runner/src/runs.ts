@@ -84,6 +84,10 @@ export type Step = {
   executable: string;
   args: string[];
   windowsVerbatimArguments?: boolean;
+  /** Instead of the project's folder. */
+  cwd?: string;
+  stdin?: string;
+  timeLimitMs?: number;
   /** Its answers are for The Hive, not for the log. */
   quietStdout?: boolean;
   onOutput?(text: string): void;
@@ -848,10 +852,11 @@ export class Runs {
           executable: step.executable,
           args: step.args,
           windowsVerbatimArguments: step.windowsVerbatimArguments ?? false,
-          cwd,
+          cwd: step.cwd ?? cwd,
           env,
+          ...(step.stdin === undefined ? {} : { stdin: step.stdin }),
           // A long film may take all day, but a silent program is stuck.
-          timeLimitMs: 24 * 3600_000,
+          timeLimitMs: step.timeLimitMs ?? 24 * 3600_000,
           silenceLimitMs: 3600_000,
           onOutput: (text, stream) => {
             step.onOutput?.(text);

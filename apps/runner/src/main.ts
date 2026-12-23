@@ -37,6 +37,7 @@ import { redact } from "@the-hive/security";
 import { RunTokens } from "./mcp.ts";
 import { Plans } from "./plans.ts";
 import { Usage } from "./usage.ts";
+import { antigravityPictures } from "./images.ts";
 import { Renders } from "./renders.ts";
 import { fileURLToPath } from "node:url";
 import { dirname } from "node:path";
@@ -249,6 +250,8 @@ const renders = new Renders({
         "The Hive",
       ),
   runs,
+  connections,
+  pictures: option("--pictures-dir") ?? antigravityPictures(),
   path: () => userPath,
   env: buildEnvironment,
 });
@@ -587,7 +590,7 @@ async function handle(socket: Socket, request: Request): Promise<unknown> {
     return plans.apply(request.planId, request.branch, request.commit);
   if (request.method === "plans.remove") return plans.remove(request.planId);
   if (request.method === "usage.list") return usage.list(request.refresh);
-  if (request.method === "renders.list") return renders.list();
+  if (request.method === "renders.list") return renders.list(request.images);
   if (request.method === "renders.tools")
     return renders.tools(request.projectId);
   if (request.method === "renders.compositions")

@@ -11,17 +11,35 @@ import {
   rmSync,
   statSync,
 } from "node:fs";
-import { basename, isAbsolute, join, relative, resolve, sep } from "node:path";
+import {
+  basename,
+  extname,
+  isAbsolute,
+  join,
+  relative,
+  resolve,
+  sep,
+} from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { executableInvocation, startProcess } from "@the-hive/terminal";
 import { redact } from "@the-hive/security";
+import { failed, type AgentFailure } from "@the-hive/api-contracts";
+import { antigravity } from "@the-hive/antigravity";
 import { findExecutable } from "./agents.ts";
 import { fail } from "./common.ts";
+import { createLineReader, type Connections } from "./connections.ts";
+import {
+  imagePrompt,
+  newestPicture,
+  pictureInfo,
+  smallModel,
+} from "./images.ts";
 import { MEDIA, RenderJob } from "./protocol.ts";
 import { shellStep, type RunRow, type Runs, type Step } from "./runs.ts";
 
 const windows = process.platform === "win32";
-type Problem = "missing_program" | "no_output" | "bad_output";
+type Problem =
+  "missing_program" | "no_output" | "bad_output" | "signed_out" | "limit";
 type DbRender = {
   run_id: string;
   kind: RenderJob["kind"];
@@ -50,6 +68,8 @@ export type Render = Pick<
   job: RenderJob;
   progress: number;
   problem: Problem | null;
+  /** What an agent said, when it made no picture. */
+  summary: string | null;
   /** The name alone. The page never needs the whole path. */
   file: string | null;
   bytes: number | null;
@@ -129,7 +149,9 @@ const title = (job: RenderJob) =>
       ? `Render ${basename(job.file)}${job.frame === null ? "" : `, frame ${job.frame}`}`
       : job.kind === "convert"
         ? `Convert ${basename(job.file)}`
-        : `Render ${basename(job.output)}`;
+        : job.kind === "image"
+          ? `Picture: ${safeName(job.prompt)}`
+          : `Render ${basename(job.output)}`;
 const clock = (ms: number) => {
   const s = Math.round(ms / 1000);
   return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60} s`;
@@ -182,6 +204,8 @@ export class Renders {
   private readonly dataDir: string;
   private readonly outputRoot: string;
   private readonly runs: Runs;
+  private readonly connections: Pick<Connections, "isConnected">;
+  private readonly pictures: string;
   private readonly path: () => Promise<string>;
   private readonly env: () => Promise<Record<string, string>>;
   private readonly found = new Map<string, Compositions>();
@@ -191,6 +215,9 @@ export class Renders {
     dataDir: string;
     outputRoot: string;
     runs: Runs;
+    connections: Pick<Connections, "isConnected">;
+    /** Where Antigravity leaves its pictures. */
+    pictures: string;
     path(): Promise<string>;
     env(): Promise<Record<string, string>>;
   }) {
@@ -198,6 +225,8 @@ export class Renders {
     this.dataDir = options.dataDir;
     this.outputRoot = options.outputRoot;
     this.runs = options.runs;
+    this.connections = options.connections;
+    this.pictures = options.pictures;
     this.path = options.path;
     this.env = options.env;
   }
@@ -229,6 +258,7 @@ export class Renders {
       job: JSON.parse(row.options_json) as RenderJob,
       progress: row.progress,
       problem: row.problem,
+      summary: run.summary,
       file: row.output_path && basename(row.output_path),
       bytes: row.bytes,
       width: row.width,
@@ -243,21 +273,22 @@ export class Renders {
   has(id: string) {
     return !!this.db.prepare("SELECT 1 FROM renders WHERE run_id=?").get(id);
   }
-  list(): Render[] {
+  /** Pictures have a page of their own. */
+  list(images = false): Render[] {
     // An own command can be long, so the reply has a size limit too.
     let size = 0;
     return (
       this.db
         .prepare(
-          "SELECT renders.* FROM renders JOIN runs ON runs.id=run_id ORDER BY created_at DESC,run_id DESC LIMIT 100",
+          "SELECT renders.* FROM renders JOIN runs ON runs.id=run_id WHERE (kind='image')=? ORDER BY created_at DESC,run_id DESC LIMIT 100",
         )
-        .all() as DbRender[]
+        .all(images ? 1 : 0) as DbRender[]
     )
       .map((row) => this.view(this.runs.get(row.run_id)!, row))
       .filter((x) => (size += JSON.stringify(x).length) < 800_000);
   }
 
-  private async program(name: "ffmpeg" | "ffprobe" | "blender") {
+  private async program(name: "ffmpeg" | "ffprobe" | "blender" | "agy") {
     const projects = (
       this.db.prepare("SELECT root_path FROM projects").all() as {
         root_path: string;
@@ -355,6 +386,16 @@ export class Renders {
     if (job.kind === "blender" || job.kind === "convert") {
       if (!isAbsolute(job.file) || !statSafe(job.file)?.isFile())
         throw fail("INVALID_PATH", "This file does not exist");
+    }
+    if (job.kind === "image") {
+      if (!this.connections.isConnected("agy"))
+        throw fail("NOT_CONNECTED", "Antigravity is not connected");
+      if (job.of) job = { ...job, picture: this.file(job.of).path, of: null };
+      if (
+        job.picture &&
+        (!isAbsolute(job.picture) || !statSafe(job.picture)?.isFile())
+      )
+        throw fail("INVALID_PATH", "The picture to start from is gone");
     }
     if (job.kind === "command") inside(root_path, job.output);
     if (job.kind === "remotion" && !this.remotion(root_path))
@@ -516,20 +557,16 @@ export class Renders {
       this.program("ffmpeg"),
       this.program("ffprobe"),
     ]);
-    const failed = (problem: Problem | null, summary: string, code = 0) => {
+    const lost = (problem: Problem | null, summary: string, code = 0) => {
       this.db
         .prepare("UPDATE renders SET problem=? WHERE run_id=?")
         .run(problem, id);
       return { ok: false, exit_code: code, summary };
     };
     const missing = (name: string) =>
-      failed("missing_program", `${name} is not installed on the computer.`);
+      lost("missing_program", `${name} is not installed on the computer.`);
     const stopped = (code: number | null) =>
-      failed(
-        null,
-        "The render failed. See its log on the computer.",
-        code ?? -1,
-      );
+      lost(null, "The render failed. See its log on the computer.", code ?? -1);
     const target = (name: string, extension: string) => {
       const folder = join(this.outputRoot, safeName(project.name));
       mkdirSync(folder, { recursive: true });
@@ -554,7 +591,88 @@ export class Renders {
 
     const began = Date.now();
     let output: string;
-    if (job.kind === "remotion") {
+    if (job.kind === "image") {
+      const agent = await this.program("agy");
+      if (!agent) return missing("Antigravity");
+      // An empty folder: the agent sees nothing of the project.
+      mkdirSync(frames, { recursive: true });
+      const start = job.picture && `picture${extname(job.picture)}`;
+      if (start) copyFileSync(job.picture!, join(frames, start));
+      const call = antigravity.buildInvocation({
+        prompt: imagePrompt(job.prompt, start),
+        access: "read",
+        cwd: frames,
+        mcp_config: null,
+        model: smallModel(await this.ask(agent, ["models"])),
+      });
+      let conversation = "";
+      let said = "";
+      let reason: AgentFailure | null = null;
+      const code = await step({
+        executable: agent,
+        args: call.args,
+        cwd: frames,
+        stdin: call.stdin,
+        timeLimitMs: 10 * 60_000,
+        quietStdout: true,
+        onOutput: createLineReader((line) => {
+          conversation ||= /^\{"event":"init"/.test(line)
+            ? (/"conversation_id":"([0-9a-f-]{36})"/.exec(line)?.[1] ?? "")
+            : "";
+          for (const x of antigravity.parseLine(line))
+            if (x.type === "result" || x.type === "failed") {
+              said = x.text;
+              // A tool's error arrives as a plain answer.
+              const kind = x.type === "failed" ? x : failed(x.text);
+              reason = kind.type === "failed" ? kind.reason : null;
+            }
+        }),
+      });
+      const picture = newestPicture(this.pictures, conversation);
+      if (!picture)
+        return lost(
+          reason === "limit_reached"
+            ? "limit"
+            : reason === "signed_out"
+              ? "signed_out"
+              : "no_output",
+          said.slice(0, 600) || "Antigravity made no picture.",
+          code ?? -1,
+        );
+      const info = pictureInfo(readFileSync(picture));
+      if (!info) return lost("bad_output", "The picture is broken.");
+      goOn();
+      const root = realpathSync.native(project.root_path);
+      mkdirSync(join(root, "images"), { recursive: true });
+      // The folder may be there already as "Images".
+      const folder = realpathSync.native(join(root, "images"));
+      if (!folder.startsWith(root + sep))
+        return lost(
+          "no_output",
+          "The images folder of the project is a link to another place.",
+        );
+      output = freeName(
+        folder,
+        safeName(
+          job.prompt.length > 50
+            ? job.prompt.slice(0, 50).replace(/\s+\S*$/, "")
+            : job.prompt,
+        ),
+        info.extension,
+      );
+      copyFileSync(picture, output, constants.COPYFILE_EXCL);
+      made.push(output);
+      this.db
+        .prepare(
+          "UPDATE renders SET progress=100,output_path=?,bytes=?,width=?,height=?,checked=1 WHERE run_id=?",
+        )
+        .run(output, statSync(output).size, info.width, info.height, id);
+      return {
+        ok: true,
+        exit_code: 0,
+        summary: `Saved on the computer as ${basename(output)}, ${info.width} x ${info.height}`,
+      };
+    } else if (job.kind === "remotion") {
       const remotion = this.remotion(project.root_path);
       if (!remotion) return missing("Remotion");
       output = target(job.composition, job.format);
@@ -623,7 +741,7 @@ export class Renders {
       const wanted =
         job.frame !== null ? 1 : range ? range.end - range.start + 1 : NaN;
       if (pictures.length !== wanted)
-        return failed("no_output", "Blender did not make every picture.");
+        return lost("no_output", "Blender did not make every picture.");
       const name = basename(job.file).replace(/\.blend$/i, "");
       if (job.frame !== null) {
         output = target(`${name} frame ${job.frame}`, "png");
@@ -651,7 +769,7 @@ export class Renders {
       if (!ffmpeg || !ffprobe) return missing("FFmpeg");
       const source = await this.media(ffprobe, job.file);
       if (!source || !(job.to === "sound" ? source.sound : source.video))
-        return failed(
+        return lost(
           "no_output",
           job.to === "sound"
             ? "The file has no sound."
@@ -675,12 +793,12 @@ export class Renders {
       const written = statSafe(output);
       // Two seconds, since some disks keep no smaller times.
       if (written && written.mtimeMs < began - 2000)
-        return failed("no_output", "The command did not write a new file.");
+        return lost("no_output", "The command did not write a new file.");
     }
 
     const saved = statSafe(output);
     if (!saved?.isFile() || !saved.size)
-      return failed("no_output", "The program ended, but there is no file.");
+      return lost("no_output", "The program ended, but there is no file.");
     if (job.kind === "command") {
       // A link must not lead out of the project.
       const real = relative(
@@ -688,7 +806,7 @@ export class Renders {
         realpathSync.native(output),
       );
       if (real.startsWith("..") || isAbsolute(real))
-        return failed("no_output", "The file is outside the project.");
+        return lost("no_output", "The file is outside the project.");
     }
     let info: Media | null = null;
     if (ffmpeg && ffprobe) {
@@ -696,10 +814,7 @@ export class Renders {
       const readable =
         info && (info.video ? await this.takePicture(id, output, info) : true);
       if (!info || !readable || !(info.video || info.sound))
-        return failed(
-          "bad_output",
-          "The program ended, but its file is broken.",
-        );
+        return lost("bad_output", "The program ended, but its file is broken.");
     }
     goOn();
     this.db

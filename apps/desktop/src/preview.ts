@@ -344,7 +344,13 @@ const agentRows = [
     problem: null,
   },
 ] as Agent[];
-if (!empty) for (const a of agentRows) if (a.installed) a.state = "connected";
+if (!empty)
+  for (const a of agentRows)
+    Object.assign(a, {
+      installed: true,
+      state: "connected",
+      install_command: null,
+    });
 const signed: Record<string, number> = {};
 const tests: Record<string, { at: number; agent: string }> = {};
 let account: Record<string, unknown> = {
@@ -391,6 +397,7 @@ const renderBase = {
   height: null,
   duration_ms: null,
   checked: false,
+  summary: null,
   title: "",
   job: { kind: "remotion", composition: "Launch", format: "mp4" },
 } satisfies Render as Render;
@@ -435,17 +442,38 @@ let renders: Render[] = empty
         started_at: new Date(Date.now() - 1_900_000).toISOString(),
         ended_at: new Date(Date.now() - 1_860_000).toISOString(),
       },
+      ...[
+        "The Hive symbol on a light wall, tall picture",
+        "A poster with the symbol, wide",
+        "The symbol on a dark table",
+      ].map((prompt, n) => ({
+        ...renderBase,
+        id: `i${n}`,
+        job: { kind: "image" as const, prompt, picture: null, of: null },
+        status: n === 2 ? ("FAILED" as const) : ("COMPLETED" as const),
+        problem: n === 2 ? ("limit" as const) : null,
+        summary: n === 2 ? "429 RESOURCE_EXHAUSTED" : null,
+        ended_at: new Date().toISOString(),
+        file: n === 2 ? null : `${prompt.split(",")[0]}.jpg`,
+        bytes: 505_650,
+        width: n ? 1248 : 832,
+        height: n ? 832 : 1248,
+        checked: n !== 2,
+      })),
     ];
 /** Stands for a frame of the video. */
-function drawFrame() {
+function drawFrame(width = 960, height = 540) {
   const canvas = document.createElement("canvas");
-  [canvas.width, canvas.height] = [960, 540];
+  [canvas.width, canvas.height] = [width, height];
   const c = canvas.getContext("2d")!;
   c.fillStyle = "#e9ebf5";
-  c.fillRect(0, 0, 960, 540);
+  c.fillRect(0, 0, width, height);
   const [x, y, w, h] = markViewBox.split(" ").map(Number);
   const scale = 260 / h!;
-  c.translate(480 - (x! + w! / 2) * scale, 270 - (y! + h! / 2) * scale);
+  c.translate(
+    width / 2 - (x! + w! / 2) * scale,
+    height / 2 - (y! + h! / 2) * scale,
+  );
   c.scale(scale, scale);
   c.fillStyle = "#75BCE8";
   c.fill(new Path2D(markBlue));
@@ -502,8 +530,17 @@ mockIPC(async (cmd, payload) => {
   if (cmd === "pick_file")
     return (payload as { kind: string }).kind === "blend"
       ? "/Users/sara/Shop/cube.blend"
-      : "/Users/sara/Shop/launch.mov";
+      : (payload as { kind: string }).kind === "picture"
+        ? "/Users/sara/Shop/cup.jpg"
+        : "/Users/sara/Shop/launch.mov";
   if (cmd === "open_render") return;
+  if (cmd === "read_picture") {
+    const made = renders.find((r) => r.id === (payload as { id: string }).id);
+    return Uint8Array.from(
+      atob(drawFrame(made?.width ?? 960, made?.height ?? 540)!),
+      (x) => x.charCodeAt(0),
+    ).buffer;
+  }
   if (cmd === "pick_folder") return "/Users/sara/New Project";
   if (cmd === "runner_status")
     return {
@@ -868,12 +905,16 @@ mockIPC(async (cmd, payload) => {
   }
   if (method === "usage.list") return usageCards();
   if (method === "renders.list") {
-    const now = renders.find((r) => r.status === "RUNNING");
+    const now = renders.find(
+      (r) => r.status === "RUNNING" && r.job.kind !== "image",
+    );
     if (now) {
       now.progress = Math.min(99, now.progress + 1);
       if (now.progress === 99) now.progress = 40;
     }
-    return structuredClone(renders);
+    return structuredClone(
+      renders.filter((r) => (r.job.kind === "image") === !!fields.images),
+    );
   }
   if (method === "renders.tools")
     return { ffmpeg: true, blender: true, remotion: true };
@@ -911,15 +952,29 @@ mockIPC(async (cmd, payload) => {
       ...renderBase,
       id: crypto.randomUUID(),
       project_id: String(fields.projectId ?? old!.project_id),
-      title: `Render ${job.kind === "remotion" ? job.composition : job.kind === "command" ? job.output : job.file.split("/").at(-1)}`,
+      title: `Render ${job.kind === "remotion" ? job.composition : job.kind === "command" ? job.output : job.kind === "image" ? job.prompt : job.file.split("/").at(-1)}`,
       job,
-      status: renders.some((r) => r.status === "RUNNING")
-        ? "QUEUED"
-        : "RUNNING",
+      status:
+        job.kind !== "image" && renders.some((r) => r.status === "RUNNING")
+          ? "QUEUED"
+          : "RUNNING",
       started_at: new Date().toISOString(),
       created_at: new Date().toISOString(),
     };
     renders = [made, ...renders];
+    if (job.kind === "image")
+      setTimeout(() => {
+        if (made.status === "RUNNING")
+          Object.assign(made, {
+            status: "COMPLETED",
+            file: `${job.prompt.slice(0, 40)}.jpg`,
+            bytes: 471_296,
+            width: 1152,
+            height: 864,
+            checked: true,
+            ended_at: new Date().toISOString(),
+          });
+      }, 4000);
     return made;
   }
   if (method === "renders.cancel") {

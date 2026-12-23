@@ -267,6 +267,8 @@ test("without FFmpeg a result is saved and marked as not checked", async () => {
       dataDir: dir,
       outputRoot: join(dir, "output"),
       runs,
+      connections: { isConnected: () => false },
+      pictures: join(dir, "pictures"),
       path: async () => dir,
       env,
     });

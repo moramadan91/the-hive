@@ -100,6 +100,8 @@ export async function startDesktop(
     dataDir: dir,
     outputRoot: join(dir, "output"),
     runs,
+    connections,
+    pictures: join(dir, "pictures"),
     path: async () => bins,
     env: async () => process.env as Record<string, string>,
   });
