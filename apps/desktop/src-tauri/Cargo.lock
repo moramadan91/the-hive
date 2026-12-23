@@ -3809,7 +3809,7 @@ dependencies = [
 
 [[package]]
 name = "the-hive-desktop"
-version = "0.0.9"
+version = "0.0.10"
 dependencies = [
  "libc",
  "reqwest",
