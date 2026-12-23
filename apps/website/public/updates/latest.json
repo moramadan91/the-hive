@@ -1,15 +1,15 @@
 {
-  "version": "0.0.10",
-  "notes": "Plans: one agent leads, you approve, and the work is shared out. Usage shows each agent's limits.",
-  "pub_date": "2026-12-23T13:40:48.372Z",
+  "version": "0.0.11",
+  "notes": "Renders: Remotion, Blender, FFmpeg and your own render command, in one queue on your computer.",
+  "pub_date": "2026-12-23T17:07:29.814Z",
   "platforms": {
     "darwin-aarch64": {
-      "url": "https://github.com/moramadan91/the-hive/releases/download/v0.0.10/The-Hive-0.0.10-mac-apple-silicon.app.tar.gz",
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRMzBKRk9rZk1pNHF2M05JZ0JiZXhwU3FBTWsxcjFGOWlubFlncEF4YmIvcm9BQThtMDAyeWlTdVNJblJMMjhPemExUlZpOFJ1d0x6dWRJSkRoK2szcUtTK0pzWFNqWndvPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MDMyMjc0CWZpbGU6VGhlIEhpdmUuYXBwLnRhci5negl2ZXJzaW9uOjAuMC4xMApoWk40cm5LbExheWtKUjNnQlR0TDRNWnYxcms3N3RSMU8vdHNTRkN2bTQxeCswYkEvU3pUV3NxRVl3aWo5QmJpTTFHdHlZVEdpZkJEbHY5RlpFTlhBdz09Cg=="
+      "url": "https://github.com/moramadan91/the-hive/releases/download/v0.0.11/The-Hive-0.0.11-mac-apple-silicon.app.tar.gz",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRMzBKRk9rZk1pNGp2NUFxOFdpV0JYY2prVE1HQ2d5dVR6c3RGQUxDRXJRZnI1cEcvTGZiZjdHamc1WERQRkJyb3YySFhzNG1ydGFBbThGa2U1MUh1YkprMkEyZGFhNEFNPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MDQ1MzEzCWZpbGU6VGhlIEhpdmUuYXBwLnRhci5negl2ZXJzaW9uOjAuMC4xMQpPRG42OUNYZTc2cERleUVIRFB2bWZheTIyYVlGbXNkZ3B0blh2TWNYRFQrSDJ6WUNuZ1RiOTNmc2liRHlBSDA2azFuV2hzTVV5Qk9QWi9QU1JGQy9DZz09Cg=="
     },
     "windows-x86_64": {
-      "url": "https://github.com/moramadan91/the-hive/releases/download/v0.0.10/The-Hive-0.0.10-windows-x64-setup.exe",
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRMzBKRk9rZk1pNGtrZFE3V3NpR1p2bHBrbzErM204TE0vZ212VGFnQUxPbTFwNEZEVmdMc1g3dVZIN2JpalBLZldNT2ZieVYrNUpzWWdFZ3loOXNhTzYweVVYc2cvVWdnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MDMzMjI2CWZpbGU6VGhlLUhpdmUtMC4wLjEwLXdpbmRvd3MteDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMC4xMAprMFlIRzh6aEZvc1NrckRBZUdRRkdxSENpcEhRb0lCeWtHMnNMR0tjVDhQVHVFMnZxWHdHdk4yVTFHRjVZU3BVMXBIMnhOUktMdXdQcUt3L3RhUWREQT09Cg=="
+      "url": "https://github.com/moramadan91/the-hive/releases/download/v0.0.11/The-Hive-0.0.11-windows-x64-setup.exe",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRMzBKRk9rZk1pNG50bi90clZBYVZaRmRJVkpTaTErUFpVeWdER2VJd1hYVWd5Y3F6M3E2UThub2toS2g4eGd6MlFUMzQ2K1VKS0lvTHRvQVdwYlZOSHpUN3kxbHlieGdRPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MDQ1NjE4CWZpbGU6VGhlLUhpdmUtMC4wLjExLXdpbmRvd3MteDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMC4xMQpTRlJSK3lyMUllUlltZnNxL1QyYVRUYzh3SWgva0VHbzBZMExaazZETTQrYktFbGpRT3ozZzZSVWkyUzdTTnU5OGI2U1BnUFJWRmgrckFRKzhTNk5Cdz09Cg=="
     }
   }
 }
