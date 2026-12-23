@@ -106,7 +106,7 @@ test("version 1 projects are preserved through the latest migration", () => {
           .prepare("SELECT max(version) version FROM schema_migrations")
           .get() as { version: number }
       ).version,
-      8,
+      9,
     );
     upgraded.close();
   } finally {
@@ -127,7 +127,7 @@ test("failed migration work rolls back", () => {
               "INSERT INTO projects(id,name,root_path) VALUES('x','x','/x')",
             ).run();
             db.exec(
-              "INSERT INTO schema_migrations(version,name,checksum) VALUES(9,'0009.sql','y')",
+              "INSERT INTO schema_migrations(version,name,checksum) VALUES(10,'0010.sql','y')",
             );
             throw new Error("migration failed");
           }),
@@ -141,7 +141,9 @@ test("failed migration work rolls back", () => {
       assert.equal(
         (
           db
-            .prepare("SELECT count(*) c FROM schema_migrations WHERE version=9")
+            .prepare(
+              "SELECT count(*) c FROM schema_migrations WHERE version=10",
+            )
             .get() as { c: number }
         ).c,
         0,
@@ -157,5 +159,49 @@ test("failed migration work rolls back", () => {
     }
   } finally {
     rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("old picture jobs are turned into the new form", () => {
+  const db = new DatabaseSync(":memory:");
+  const run = (n: number) =>
+    db.exec(
+      readFileSync(
+        new URL(`../migrations/000${n}.sql`, import.meta.url),
+        "utf8",
+      ),
+    );
+  try {
+    for (let n = 1; n < 9; n++) run(n);
+    db.exec("INSERT INTO projects(id,name,root_path) VALUES('p','p','/p')");
+    const jobs = {
+      scratch: { picture: null, of: null },
+      file: { picture: "/a.png", of: null },
+      result: { picture: null, of: "x" },
+    };
+    for (const [id, job] of Object.entries(jobs)) {
+      db.prepare(
+        "INSERT INTO runs(id,project_id,command,cwd,status) VALUES(?,'p','','/p','COMPLETED')",
+      ).run(id);
+      db.prepare(
+        "INSERT INTO renders(run_id,kind,options_json) VALUES(?,'image',?)",
+      ).run(id, JSON.stringify(job));
+    }
+    run(9);
+    const after = db
+      .prepare("SELECT run_id, options_json FROM renders")
+      .all() as { run_id: string; options_json: string }[];
+    assert.deepEqual(
+      Object.fromEntries(
+        after.map((x) => [x.run_id, JSON.parse(x.options_json)]),
+      ),
+      {
+        scratch: { of: null, pictures: [], change: false },
+        file: { of: null, pictures: ["/a.png"], change: true },
+        result: { of: "x", pictures: [], change: true },
+      },
+    );
+  } finally {
+    db.close();
   }
 });

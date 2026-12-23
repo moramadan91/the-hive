@@ -18,6 +18,7 @@ import {
 import type { createAccount } from "./account.ts";
 import type { Connections } from "./connections.ts";
 import type { Runs } from "./runs.ts";
+import { LIBRARY } from "./renders.ts";
 import { CLOUD_KEY, CLOUD_URL } from "./cloud.ts";
 import { fail } from "./common.ts";
 import { getSettings, setSettings } from "./settings.ts";
@@ -220,8 +221,14 @@ export function createRemote(options: Options) {
       })),
       projects: (
         db
-          .prepare("SELECT id,name,remote_enabled FROM projects ORDER BY name")
-          .all() as { id: string; name: string; remote_enabled: number }[]
+          .prepare(
+            "SELECT id,name,remote_enabled FROM projects WHERE id<>? ORDER BY name",
+          )
+          .all(LIBRARY) as {
+          id: string;
+          name: string;
+          remote_enabled: number;
+        }[]
       ).map((p) => ({ id: p.id, name: p.name, enabled: !!p.remote_enabled })),
       pairing: pairing && {
         state: pairing.state,

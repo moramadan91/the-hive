@@ -192,7 +192,7 @@ async function tour() {
   await click(".task-form textarea");
   await type(".task-form textarea", "The Hive symbol on a light wall");
   await click(".btn", "Make picture");
-  await find(".btn", "Show in folder");
+  await find(".btn", "Download");
   await over(2000);
   step("Open a terminal in the project");
   await click("[data-nav]", "Terminal");

@@ -38,7 +38,7 @@ import { RunTokens } from "./mcp.ts";
 import { Plans } from "./plans.ts";
 import { Usage } from "./usage.ts";
 import { antigravityPictures } from "./images.ts";
-import { Renders } from "./renders.ts";
+import { LIBRARY, Renders } from "./renders.ts";
 import { fileURLToPath } from "node:url";
 import { dirname } from "node:path";
 import { existsSync } from "node:fs";
@@ -388,9 +388,9 @@ async function handle(socket: Socket, request: Request): Promise<unknown> {
       (
         db
           .prepare(
-            "SELECT id,name,root_path,default_branch,remote_enabled FROM projects ORDER BY name",
+            "SELECT id,name,root_path,default_branch,remote_enabled FROM projects WHERE id<>? ORDER BY name",
           )
-          .all() as Array<{
+          .all(LIBRARY) as Array<{
           id: string;
           name: string;
           root_path: string;
@@ -605,6 +605,8 @@ async function handle(socket: Socket, request: Request): Promise<unknown> {
     return renders.remove(request.renderId);
   if (request.method === "renders.picture")
     return renders.picture(request.renderId);
+  if (request.method === "renders.download")
+    return renders.download(request.renderId, request.folder);
   if (request.method === "renders.file") return renders.file(request.renderId);
   if (request.method === "runs.list") return runs.list();
   if (request.method === "runs.log")
@@ -955,6 +957,7 @@ function listen(): void {
       ready = true;
       console.log("ready");
       renders.recover();
+      setInterval(() => renders.sweep(), 3_600_000).unref();
       void runs.recover().catch(() => console.error("Run recovery failed"));
     } catch {
       console.error("Unable to write runner token");

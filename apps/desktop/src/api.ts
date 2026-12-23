@@ -47,8 +47,12 @@ export type RenderJob =
   | {
       kind: "image";
       prompt: string;
-      picture: string | null;
+      model: string | null;
+      pictures: string[];
+      /** An earlier result, which comes before the pictures. */
       of: string | null;
+      /** Change the first picture and keep the rest of it. */
+      change: boolean;
     };
 export type Render = Pick<
   Run,
@@ -78,6 +82,10 @@ export type Render = Pick<
   height: number | null;
   duration_ms: number | null;
   checked: boolean;
+  /** Pictures only: a copy is in Downloads. */
+  saved: boolean;
+  /** Pictures only: when it goes away, unless it is downloaded. */
+  expires_at: string | null;
 };
 export type RenderTools = {
   ffmpeg: boolean;

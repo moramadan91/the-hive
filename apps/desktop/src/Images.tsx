@@ -4,11 +4,26 @@ import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { call, errorMessage, type Agent, type Render } from "./api";
 import { Mic } from "./Mic";
-import { FileField, over, size, took } from "./Renders";
+import { over, size, took } from "./Renders";
+import { Icon } from "./icons";
 import { Stage } from "./Stage";
 import type { Project } from "./types";
 
-type Start = { path: string } | { of: string; name: string };
+/** What Antigravity's own picture tool takes at once. */
+const MOST = 3;
+type Given = { path: string } | { of: string; name: string };
+type Folder = { name: string; pictures: string[]; more: boolean };
+const nameOf = (path: string) => path.split(/[\\/]/).pop()!;
+/** How long a picture stays that nobody downloaded. */
+function left(r: Render, now: number) {
+  if (!r.expires_at) return "";
+  const hours = Math.max(
+    1,
+    Math.ceil((Date.parse(r.expires_at) - now) / 3.6e6),
+  );
+  const n = hours < 48 ? hours : Math.ceil(hours / 24);
+  return `${n} ${hours < 48 ? "hour" : "day"}${n === 1 ? "" : "s"} left`;
+}
 const words = (r: Render) => (r.job.kind === "image" ? r.job.prompt : r.title);
 function status(r: Render) {
   if (r.status === "QUEUED") return "Waiting";
@@ -43,15 +58,21 @@ export function Images({
   navigate: (area: string) => void;
 }) {
   const [images, setImages] = useState<Render[] | null>(null),
-    [connected, setConnected] = useState<boolean | null>(null),
+    [agent, setAgent] = useState<Agent | null | undefined>(undefined),
     [selected, setSelected] = useState(""),
-    [chosen, setChosen] = useState(""),
     [prompt, setPrompt] = useState(""),
-    [from, setFrom] = useState<Start | null>(null),
+    [model, setModel] = useState(
+      () => localStorage.getItem("the-hive.image-model") ?? "",
+    ),
+    [scratch, setScratch] = useState(true),
+    [given, setGiven] = useState<Given[]>([]),
+    [folder, setFolder] = useState<Folder | null>(null),
     [busy, setBusy] = useState(false),
+    [note, setNote] = useState(""),
     [error, setError] = useState(""),
     [now, setNow] = useState(Date.now());
   const box = useRef<HTMLTextAreaElement>(null);
+  const results = useRef<HTMLDivElement>(null);
   useEffect(() => {
     let on = true;
     let timer = 0;
@@ -70,8 +91,8 @@ export function Images({
       .then(
         (list) =>
           on &&
-          setConnected(
-            list.some((a) => a.id === "agy" && a.state === "connected"),
+          setAgent(
+            list.find((a) => a.id === "agy" && a.state === "connected") ?? null,
           ),
       )
       .catch((e) => on && setError(errorMessage(e)));
@@ -80,79 +101,99 @@ export function Images({
       clearTimeout(timer);
     };
   }, []);
-  if ((!images || connected === null) && !error)
+  if ((!images || agent === undefined) && !error)
     return <div className="area-page wide" />;
-  const project = projects.find((p) => p.id === chosen) ?? projects[0];
   const image = images?.find((r) => r.id === selected) ?? images?.[0];
+  const used = scratch ? [] : given;
+  const change = used.some((x) => "of" in x);
+  // The list of models can change. An old choice then means the default.
+  const chosen = agent?.models.some((m) => m.id === model) ? model : "";
   const add = (made: Render) => {
     setImages((old) => [made, ...(old ?? [])]);
     setSelected(made.id);
   };
-  async function make() {
-    if (busy || !project || !prompt.trim()) return;
-    setBusy(true);
+  const attempt = async (work: () => Promise<unknown>) => {
     setError("");
+    setNote("");
     try {
+      await work();
+    } catch (e) {
+      setError(errorMessage(e));
+    }
+  };
+  async function make() {
+    if (busy || !agent || !prompt.trim() || (!scratch && !given.length)) return;
+    setBusy(true);
+    await attempt(async () => {
+      const of = used.find((x) => "of" in x);
       add(
         await call<Render>("renders.start", {
-          projectId: project.id,
+          projectId: null,
           job: {
             kind: "image",
             prompt: prompt.trim(),
-            picture: from && "path" in from ? from.path : null,
-            of: from && "of" in from ? from.of : null,
+            model: chosen || null,
+            pictures: used.flatMap((x) => ("path" in x ? [x.path] : [])),
+            of: of && "of" in of ? of.of : null,
+            change,
           },
         }),
       );
       setPrompt("");
-      setFrom(null);
-    } catch (e) {
-      setError(errorMessage(e));
-    } finally {
-      setBusy(false);
-    }
+      setFolder(null);
+      requestAnimationFrame(() =>
+        results.current?.scrollIntoView({ block: "nearest" }),
+      );
+    });
+    setBusy(false);
   }
-  async function pick() {
-    try {
-      const path = await invoke<string | null>("pick_file", {
-        kind: "picture",
-      });
-      if (path) setFrom({ path });
-    } catch (e) {
-      setError(errorMessage(e));
-    }
+  function give(paths: string[]) {
+    const fresh = paths.filter(
+      (path) => !given.some((x) => "path" in x && x.path === path),
+    );
+    const room = MOST - given.length;
+    setGiven([...given, ...fresh.slice(0, room).map((path) => ({ path }))]);
+    setNote(
+      fresh.length > room
+        ? `Antigravity takes ${MOST} pictures at a time. The others were left out.`
+        : "",
+    );
   }
+  const upload = () =>
+    attempt(async () => give(await invoke<string[]>("pick_pictures")));
+  const look = (project: string | null) =>
+    attempt(async () => {
+      const found = await invoke<Folder | null>("folder_pictures", { project });
+      if (found) setFolder(found);
+    });
   return (
     <div className="area-page wide">
       <form
-        className="task-form pane"
+        className="task-form pane image-form"
         onSubmit={(e) => {
           e.preventDefault();
           void make();
         }}
       >
-        {!project || !connected ? (
+        {!agent ? (
           <div className="task-none">
             <p>
-              {project
-                ? "Antigravity makes the pictures, with your own Google account. It is not connected yet."
-                : "Pictures are saved in a project. Add one first."}
+              Antigravity makes the pictures, with your own Google account. It
+              is not connected yet.
             </p>
             <button
               type="button"
               className="btn"
-              onClick={() => navigate(project ? "Agent Manager" : "Projects")}
+              onClick={() => navigate("Agent Manager")}
             >
-              {project ? "Open Agent Manager" : "Add a project"}
+              Open Agent Manager
             </button>
           </div>
         ) : (
           <>
             <div className="task-text">
               <label htmlFor="image-prompt">
-                {from
-                  ? "What to change in the picture"
-                  : "Describe the picture"}
+                {change ? "What to change" : "Describe what you want"}
               </label>
               <div className="task-box">
                 <textarea
@@ -164,9 +205,11 @@ export function Images({
                   value={prompt}
                   onChange={(e) => setPrompt(e.target.value)}
                   placeholder={
-                    from
+                    change
                       ? "Make the cup blue"
-                      : "A red coffee cup on a white table, soft daylight, tall picture"
+                      : scratch
+                        ? "A red coffee cup on a white table, soft daylight, tall picture"
+                        : "Put the logo from the first picture on the cup in the second"
                   }
                   required
                   onKeyDown={(e) => {
@@ -185,43 +228,168 @@ export function Images({
                 />
               </div>
             </div>
-            <label>
-              Project
-              <select
-                value={project.id}
-                onChange={(e) => setChosen(e.target.value)}
-              >
-                {projects.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <FileField
-              label="Start from a picture"
-              empty="Choose a picture"
-              path={from ? ("path" in from ? from.path : from.name) : ""}
-              onPick={() => void pick()}
-            />
-            {from && (
-              <button
-                type="button"
-                className="btn quiet"
-                onClick={() => setFrom(null)}
-              >
-                Start from nothing
-              </button>
+            <fieldset className="segmented">
+              <legend className="sr-only">Start from</legend>
+              {[true, false].map((x) => (
+                <label key={String(x)}>
+                  <input
+                    type="radio"
+                    name="image-start"
+                    checked={scratch === x}
+                    onChange={() => setScratch(x)}
+                  />
+                  {x ? "From scratch" : "With pictures"}
+                </label>
+              ))}
+            </fieldset>
+            {!scratch && (
+              <div className="image-given">
+                <div className="actions">
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={() => void upload()}
+                  >
+                    Upload pictures
+                  </button>
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={() => void look(null)}
+                  >
+                    Choose a folder
+                  </button>
+                  {!!projects.length && (
+                    <select
+                      aria-label="Pictures of a project"
+                      value=""
+                      onChange={(e) => void look(e.target.value)}
+                    >
+                      <option value="" disabled>
+                        From a project
+                      </option>
+                      {projects.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.name}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                  <span className="muted" role="status">
+                    {note || `${given.length} of ${MOST} pictures`}
+                  </span>
+                </div>
+                {!!given.length && (
+                  <ul className="image-strip">
+                    {given.map((x) => {
+                      const key = "path" in x ? x.path : x.of;
+                      const name = "path" in x ? nameOf(x.path) : x.name;
+                      return (
+                        <li key={key} title={name}>
+                          <Picture from={x} alt={name} />
+                          <button
+                            type="button"
+                            aria-label={`Take out ${name}`}
+                            onClick={() => {
+                              setNote("");
+                              setGiven(given.filter((y) => y !== x));
+                            }}
+                          >
+                            <Icon name="Close" />
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+                {folder && (
+                  <section className="image-folder">
+                    <div className="render-head">
+                      <h3>
+                        <bdi>{folder.name}</bdi>
+                      </h3>
+                      <button
+                        type="button"
+                        className="btn quiet"
+                        onClick={() => setFolder(null)}
+                      >
+                        Close folder
+                      </button>
+                    </div>
+                    {folder.pictures.length ? (
+                      <>
+                        <div className="image-grid">
+                          {folder.pictures.map((path) => {
+                            const at = given.findIndex(
+                              (x) => "path" in x && x.path === path,
+                            );
+                            return (
+                              <button
+                                key={path}
+                                type="button"
+                                aria-pressed={at >= 0}
+                                aria-label={nameOf(path)}
+                                title={nameOf(path)}
+                                disabled={at < 0 && given.length === MOST}
+                                onClick={() =>
+                                  at < 0
+                                    ? give([path])
+                                    : setGiven(given.filter((_, n) => n !== at))
+                                }
+                              >
+                                <Picture from={{ path }} alt="" />
+                                {at >= 0 && <b>{at + 1}</b>}
+                              </button>
+                            );
+                          })}
+                        </div>
+                        {folder.more && (
+                          <p className="muted">
+                            Only the newest {folder.pictures.length} are here.
+                          </p>
+                        )}
+                      </>
+                    ) : (
+                      <p className="muted">
+                        No PNG, JPEG or WebP pictures in this folder.
+                      </p>
+                    )}
+                  </section>
+                )}
+              </div>
             )}
-            <button className="btn primary" disabled={busy || !prompt.trim()}>
-              {from ? "Change picture" : "Make picture"}
-            </button>
-            <div className="task-copy muted">
-              <p>
-                Uses your own Antigravity plan. Antigravity does not say how
-                many pictures are left.
+            <div className="image-go">
+              <label>
+                Antigravity model
+                <select
+                  value={chosen}
+                  onChange={(e) => {
+                    setModel(e.target.value);
+                    localStorage.setItem(
+                      "the-hive.image-model",
+                      e.target.value,
+                    );
+                  }}
+                >
+                  <option value="">Smallest, uses the least</option>
+                  {agent.models.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <p className="muted">
+                Works with your own Google account in Antigravity. This model
+                reads your words and pictures, then Antigravity draws with Nano
+                Banana. It does not say how many pictures are left.
               </p>
-              <p>Saved in the images folder of the project.</p>
+              <button
+                className="btn primary"
+                disabled={busy || !prompt.trim() || (!scratch && !given.length)}
+              >
+                {change ? "Change picture" : "Make picture"}
+              </button>
             </div>
           </>
         )}
@@ -235,42 +403,61 @@ export function Images({
         <Stage scene="Images">
           <h2>No pictures yet</h2>
           <p>
-            Describe a picture and it appears here. You can also start from a
-            picture you have and say what to change.
+            Describe a picture and it appears here. Download the ones you like.
+            The others are deleted after 7 days.
           </p>
         </Stage>
       ) : (
-        <div className="split">
-          <div className="image-grid pane" aria-label="Pictures">
-            {images!.map((r) => (
-              <button
-                key={r.id}
-                aria-pressed={r.id === image.id}
-                aria-label={words(r)}
-                title={words(r)}
-                onClick={() => setSelected(r.id)}
-              >
-                {r.status === "COMPLETED" ? (
-                  <Picture id={r.id} alt="" />
-                ) : (
-                  <span>{status(r)}</span>
-                )}
-              </button>
-            ))}
-          </div>
+        <div className="split image-results" ref={results}>
+          <section className="image-library pane" aria-label="Library">
+            <h2>Library</h2>
+            <p className="muted">
+              Pictures you do not download are deleted after 7 days.
+            </p>
+            <div className="image-grid">
+              {images!.map((r) => (
+                <button
+                  key={r.id}
+                  aria-pressed={r.id === image.id}
+                  aria-label={[words(r), left(r, now)]
+                    .filter(Boolean)
+                    .join(", ")}
+                  title={words(r)}
+                  onClick={() => setSelected(r.id)}
+                >
+                  {r.status === "COMPLETED" ? (
+                    <>
+                      <Picture from={{ of: r.id }} alt="" />
+                      {r.expires_at && <small>{left(r, now)}</small>}
+                    </>
+                  ) : (
+                    <span>{status(r)}</span>
+                  )}
+                </button>
+              ))}
+            </div>
+          </section>
           <Detail
             key={image.id}
             image={image}
             now={now}
-            project={projects.find((p) => p.id === image.project_id)?.name}
             onAgain={add}
+            onSaved={(r) =>
+              setImages(
+                (old) => old?.map((x) => (x.id === r.id ? r : x)) ?? null,
+              )
+            }
             onChange={() => {
-              setFrom({ of: image.id, name: image.file! });
-              setChosen(image.project_id);
+              setGiven([{ of: image.id, name: image.file! }]);
+              setScratch(false);
+              setNote("");
               box.current?.focus();
+              box.current?.scrollIntoView({ block: "center" });
             }}
             onRemoved={() => {
-              if (from && "of" in from && from.of === image.id) setFrom(null);
+              setGiven((old) =>
+                old.filter((x) => !("of" in x && x.of === image.id)),
+              );
               setImages((old) => old?.filter((r) => r.id !== image.id) ?? null);
             }}
           />
@@ -281,7 +468,15 @@ export function Images({
 }
 
 /** Reads the file only when it is near the screen, and lets it go after. */
-function Picture({ id, alt }: { id: string; alt: string }) {
+function Picture({
+  from,
+  alt,
+}: {
+  from: { path: string } | { of: string };
+  alt: string;
+}) {
+  const path = "path" in from;
+  const id = path ? from.path : from.of;
   const [url, setUrl] = useState(""),
     [gone, setGone] = useState(false);
   const spot = useRef<HTMLSpanElement>(null);
@@ -291,7 +486,11 @@ function Picture({ id, alt }: { id: string; alt: string }) {
     const watch = new IntersectionObserver((seen) => {
       if (!seen.some((x) => x.isIntersecting)) return;
       watch.disconnect();
-      void invoke<ArrayBuffer>("read_picture", { id })
+      void invoke<ArrayBuffer>(
+        ...(path
+          ? (["read_reference", { path: id }] as const)
+          : (["read_picture", { id }] as const)),
+      )
         .then((data) => {
           if (!on) return;
           made = URL.createObjectURL(new Blob([data]));
@@ -305,7 +504,7 @@ function Picture({ id, alt }: { id: string; alt: string }) {
       watch.disconnect();
       URL.revokeObjectURL(made);
     };
-  }, [id]);
+  }, [id, path]);
   return url ? (
     <img src={url} alt={alt} />
   ) : (
@@ -316,15 +515,15 @@ function Picture({ id, alt }: { id: string; alt: string }) {
 function Detail({
   image: r,
   now,
-  project,
   onAgain,
+  onSaved,
   onChange,
   onRemoved,
 }: {
   image: Render;
   now: number;
-  project: string | undefined;
   onAgain: (image: Render) => void;
+  onSaved: (image: Render) => void;
   onChange: () => void;
   onRemoved: () => void;
 }) {
@@ -345,15 +544,29 @@ function Detail({
         <div className="actions">
           {ready && (
             <>
-              <button className="btn primary" onClick={onChange}>
+              <button
+                className={r.saved ? "btn" : "btn primary"}
+                onClick={() =>
+                  act(async () =>
+                    onSaved(
+                      await invoke<Render>("download_picture", { id: r.id }),
+                    ),
+                  )
+                }
+              >
+                {r.saved ? "Download again" : "Download"}
+              </button>
+              <button className="btn" onClick={onChange}>
                 Change it
               </button>
               <button className="btn" onClick={() => open(false)}>
                 Open
               </button>
-              <button className="btn" onClick={() => open(true)}>
-                Show in folder
-              </button>
+              {!r.expires_at && (
+                <button className="btn" onClick={() => open(true)}>
+                  Show in folder
+                </button>
+              )}
             </>
           )}
           {done ? (
@@ -392,9 +605,11 @@ function Detail({
       {removing && (
         <div className="confirm-inline">
           <span>
-            {r.file
-              ? "Remove this picture from the list? The file stays in the project."
-              : "Remove this from the list?"}
+            {!r.file
+              ? "Remove this from the library?"
+              : r.expires_at
+                ? "Delete this picture? You have not downloaded it."
+                : "Remove this picture from the library? Your own copy stays."}
           </span>
           <button
             className="btn danger"
@@ -437,12 +652,15 @@ function Detail({
       {ready && (
         <>
           <p className="muted">
-            {[project, `${r.width} × ${r.height}`, size(r.bytes!)]
-              .filter(Boolean)
-              .join(", ")}
+            {`${r.width} × ${r.height}, ${size(r.bytes!)}, full quality. `}
+            {r.expires_at
+              ? `${left(r, now)}, unless you download it.`
+              : r.saved
+                ? "Saved in Downloads."
+                : ""}
           </p>
           <div className="image-large">
-            <Picture id={r.id} alt={words(r)} />
+            <Picture from={{ of: r.id }} alt={words(r)} />
           </div>
         </>
       )}

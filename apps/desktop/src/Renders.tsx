@@ -579,12 +579,10 @@ function NewRender({
 
 export function FileField({
   label,
-  empty = "Choose a file",
   path,
   onPick,
 }: {
   label: string;
-  empty?: string;
   path: string;
   onPick: () => void;
 }) {
@@ -592,7 +590,7 @@ export function FileField({
     <div className="file-field">
       <span>{label}</span>
       <button type="button" className="btn" title={path} onClick={onPick}>
-        <bdi>{path ? nameOf(path) : empty}</bdi>
+        <bdi>{path ? nameOf(path) : "Choose a file"}</bdi>
       </button>
     </div>
   );
