@@ -194,6 +194,15 @@ async function tour() {
   await click(".btn", "Make picture");
   await find(".btn", "Download");
   await over(2000);
+  step("Check a site, and let an agent fix it");
+  await click("[data-nav]", "SEO");
+  await click(".seo-form input");
+  await type(".seo-form input", "storefront.example");
+  await click(".btn", "Check site");
+  await click(".btn", "Fix with an agent");
+  await click(".btn", "Start");
+  await find(".btn", "Copy answer");
+  await over(2600);
   step("Open a terminal in the project");
   await click("[data-nav]", "Terminal");
   await over(1200);

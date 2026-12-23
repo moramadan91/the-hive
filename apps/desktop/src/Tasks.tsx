@@ -14,7 +14,7 @@ import { Stage } from "./Stage";
 import type { Project } from "./types";
 const active = (s: string) =>
   ["QUEUED", "PREPARING_WORKSPACE", "RUNNING"].includes(s);
-const clean = (s: string) => s.replace(/\x1b\[[0-?]*[ -/]*[@-~]/g, "");
+export const clean = (s: string) => s.replace(/\x1b\[[0-?]*[ -/]*[@-~]/g, "");
 const names: Record<string, string> = {
   QUEUED: "Waiting",
   PREPARING_WORKSPACE: "Making a copy",
@@ -32,8 +32,8 @@ export const failures: Record<string, string> = {
   other: "The agent stopped with an error. See the log.",
 };
 /** The last choice for each agent, kept on this computer. */
-type Choice = { model: string; effort: string };
-function savedChoices(): Record<string, Choice> {
+export type Choice = { model: string; effort: string };
+export function savedChoices(): Record<string, Choice> {
   try {
     return JSON.parse(localStorage.getItem("the-hive.models") || "{}") || {};
   } catch {
@@ -550,19 +550,26 @@ export function Tasks({
                     Stop
                   </button>
                 )}
-                {!run.command_redacted && !run.parent_run_id && (
-                  <button
-                    className="btn"
-                    disabled={starting}
-                    onClick={() =>
-                      void (run.agent_id
-                        ? startAgent(run)
-                        : start(run.command, "detail"))
-                    }
-                  >
-                    Run again
+                {run.skill_name && (
+                  <button className="btn" onClick={() => navigate("SEO")}>
+                    Open SEO
                   </button>
                 )}
+                {!run.command_redacted &&
+                  !run.parent_run_id &&
+                  !run.skill_name && (
+                    <button
+                      className="btn"
+                      disabled={starting}
+                      onClick={() =>
+                        void (run.agent_id
+                          ? startAgent(run)
+                          : start(run.command, "detail"))
+                      }
+                    >
+                      Run again
+                    </button>
+                  )}
                 {run.worktree_id && (
                   <button
                     className="btn"

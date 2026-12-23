@@ -128,6 +128,23 @@ const scenes: Record<string, Scene> = {
     ],
     drops: (t) => [[690, 150 + 22 * wave(t, 0.9), 0.34, 1]],
   },
+  // The symbol is under the glass, and a drop climbs the bars beside it.
+  SEO: {
+    width: 900,
+    height: 600,
+    parts: [
+      tube("M20 250A230 230 0 1 1 480 250A230 230 0 1 1 20 250Z", 30),
+      tube("M420 420L570 580", 34, true),
+      ...symbol(163, 155, 0.72),
+      tube("M650 580V430", 28),
+      tube("M760 580V300", 28),
+      tube("M870 580V150", 28),
+    ],
+    drops: (t) => {
+      const k = wave(t, 0.9);
+      return [[650 + 220 * k, 350 - 280 * k, 0.26, 1]];
+    },
+  },
   "Git and Diff": {
     width: 700,
     height: 446,

@@ -2,6 +2,7 @@ import { z } from "zod";
 import { VersionHello } from "@the-hive/api-contracts";
 const id = z.string().min(1).max(200);
 const uuid = z.string().uuid();
+const skill = z.string().regex(/^[a-z0-9-]{1,60}$/);
 const size = z.number().int().min(1).max(500);
 const projectTree = { projectId: uuid, worktreeId: uuid.nullable() };
 /** What Antigravity's own picture tool takes at once. */
@@ -181,6 +182,53 @@ const methods = [
     mayDelegate: z.boolean(),
     ...choice,
   }),
+  z.strictObject({ method: z.literal("checks.list"), id }),
+  z.strictObject({
+    method: z.literal("checks.start"),
+    id,
+    url: z.string().trim().min(1).max(2000),
+  }),
+  z.strictObject({
+    method: z.enum(["checks.get", "checks.cancel", "checks.remove"]),
+    id,
+    checkId: uuid,
+  }),
+  z.strictObject({ method: z.literal("skills.list"), id }),
+  z.strictObject({ method: z.literal("skills.read"), id, skillId: skill }),
+  z.strictObject({
+    method: z.literal("skills.find"),
+    id,
+    link: z.string().trim().min(1).max(500),
+  }),
+  z.strictObject({
+    method: z.literal("skills.preview"),
+    id,
+    repo: z.string().regex(/^[\w-]{1,39}\/[\w.-]{1,100}$/),
+    commit: z.string().regex(/^[0-9a-f]{40}$/),
+    path: z
+      .string()
+      .max(500)
+      .regex(/(^|\/)SKILL\.md$/)
+      .refine((x) => !x.split("/").includes("..")),
+    license: z.string().max(80).nullable(),
+  }),
+  z.strictObject({ method: z.literal("skills.add"), id, token: uuid }),
+  z.strictObject({ method: z.literal("skills.remove"), id, skillId: uuid }),
+  z.strictObject({
+    method: z.literal("skills.start"),
+    id,
+    skillId: skill,
+    /** Null: no project. Then no files are read or changed. */
+    projectId: uuid.nullable(),
+    agentId: id,
+    request: z.string().trim().min(1).max(20000),
+    url: z.string().trim().min(1).max(2000).nullable(),
+    checkId: uuid.nullable(),
+    access: z.enum(["read", "edit"]),
+    ...choice,
+  }),
+  /** One run with its whole answer. */
+  z.strictObject({ method: z.literal("skills.result"), id, runId: uuid }),
   z.strictObject({ method: z.literal("plans.list"), id }),
   z.strictObject({
     method: z.literal("plans.create"),

@@ -34,6 +34,66 @@ export type Run = {
   model: string | null;
   effort: string | null;
   remote_device_id: string | null;
+  /** The SEO skill it worked with. */
+  skill_name: string | null;
+};
+export type Level = "high" | "medium" | "low";
+export type SiteCheck = {
+  id: string;
+  url: string;
+  status: "RUNNING" | "COMPLETED" | "FAILED" | "CANCELLED";
+  error: string | null;
+  created_at: string;
+  ended_at: string | null;
+  pages_seen: number;
+  /** Only when one check is asked for. */
+  report: {
+    pages: { url: string; status: number }[];
+    problems: {
+      id: string;
+      level: Level;
+      title: string;
+      why: string;
+      fix: string;
+      pages: { url: string; detail: string }[];
+      count: number;
+    }[];
+    more: boolean;
+  } | null;
+};
+export type SkillSource = {
+  repo: string;
+  commit: string;
+  path: string;
+  author: string;
+  license: string | null;
+};
+export type Skill = {
+  id: string;
+  name: string;
+  category: string;
+  what: string;
+  ask: string;
+  url: boolean;
+  check: boolean;
+  /** Null: written by The Hive. */
+  source: SkillSource | null;
+  added: boolean;
+};
+export type FoundSkills = {
+  repo: string;
+  commit: string;
+  license: string | null;
+  skills: { path: string; name: string }[];
+  more: boolean;
+};
+export type SkillPreview = {
+  token: string;
+  name: string;
+  what: string;
+  text: string;
+  source: SkillSource;
+  notes: string[];
 };
 export type RenderJob =
   | {
