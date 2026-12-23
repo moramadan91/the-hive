@@ -1,3 +1,4 @@
+import { direction } from "@the-hive/ui/words.ts";
 import { Stage } from "./Stage";
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
@@ -387,7 +388,7 @@ export function App() {
                         <input
                           aria-label="Describe the work"
                           placeholder="Describe the work. The lead plans it and shares it out."
-                          dir="auto"
+                          dir={direction(goal)}
                           maxLength={10000}
                           value={goal}
                           onChange={(e) => setGoal(e.target.value)}
@@ -484,7 +485,9 @@ export function App() {
                             navigate("Plans", undefined, p.id);
                           }}
                         >
-                          <span dir="auto">{p.goal.split("\n")[0]}</span>
+                          <span dir={direction(p.goal.split("\n")[0])}>
+                            {p.goal.split("\n")[0]}
+                          </span>
                           <small>{planStatus[p.status]}</small>
                         </button>
                       ))}

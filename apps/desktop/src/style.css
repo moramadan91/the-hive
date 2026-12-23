@@ -1470,6 +1470,12 @@ tr:nth-child(even) .project-glyph {
   user-select: text;
   -webkit-user-select: text;
 }
+.line {
+  display: block;
+}
+.run-detail :is(h2, p):has(> .line[dir="rtl"]) {
+  max-width: none;
+}
 .run-log {
   padding: 14px 16px;
   overflow-wrap: anywhere;
@@ -1973,14 +1979,6 @@ span.step-heading:focus,
 }
 .plan-list .rows {
   min-height: 0;
-}
-.plan-detail h2,
-.plan-detail h3 span {
-  unicode-bidi: plaintext;
-  text-align: left;
-}
-.plan-detail p:dir(rtl) {
-  max-width: none;
 }
 .plan-detail h2 {
   max-width: 60ch;

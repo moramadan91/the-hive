@@ -286,6 +286,7 @@ test("a slow save of the old session never replaces a newer sign-in", async () =
   void account.signOut();
   await account.signIn("a@b.test", "pw");
   await until(() => account.live()?.deviceId === "device-2");
+  await until(() => saved?.device_id === "device-2");
   await new Promise((r) => setTimeout(r, 120));
   assert.equal((saved as Session | null)?.device_id, "device-2");
   account.close();
