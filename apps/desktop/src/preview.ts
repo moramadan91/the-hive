@@ -514,7 +514,7 @@ mockIPC(async (cmd, payload) => {
   if (cmd === "update_status")
     return {
       state: "idle",
-      current: "0.0.10",
+      current: "0.0.11",
       version: null,
       progress: null,
       checked_at: Date.now(),
@@ -525,7 +525,7 @@ mockIPC(async (cmd, payload) => {
   if (cmd === "update_set_auto")
     return {
       state: "idle",
-      current: "0.0.10",
+      current: "0.0.11",
       version: null,
       progress: null,
       checked_at: Date.now(),
