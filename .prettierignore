@@ -1,2 +1,4 @@
 # These texts stay as their authors wrote them.
 apps/runner/skills/*.md
+# Google compares this file exactly.
+apps/website/public/google*.html
