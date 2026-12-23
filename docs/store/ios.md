@@ -10,8 +10,8 @@ Each line comes from a refusal of an earlier app, or from a rule that fits this 
 
 - [x] 2.1: a recording from a real iPhone that starts with opening the app and shows sign-in, pairing, a task, its answer and Delete account.
 - [x] 2.1: all seven answers below are in the Notes field before the first submission, not after a question.
-- [ ] 2.1: the submitted build itself ran on a real iPhone from TestFlight, every button pressed.
-- [ ] 2.1: a review account in the sign-in fields, and the demo without an account.
+- [x] 2.1: the submitted build itself ran on a real iPhone from TestFlight, every button pressed.
+- [x] 2.1: a review account in the sign-in fields, and the demo without an account.
 - [x] 2.1: a published computer version that can pair phones, or the reviewer cannot use the main feature.
 - [x] 5.1.1: Delete account in the app works against the live database.
 - [x] 5.1.1: privacy policy live on the website, linked in the app, no word "draft". A support page with a contact address.
