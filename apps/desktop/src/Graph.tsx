@@ -4,6 +4,7 @@ import type { Agent } from "./api";
 import { Icon, Mark } from "./icons";
 import { paintDots } from "./Dots";
 import { linkPath } from "@the-hive/ui/link.ts";
+import robot from "./brand/robot.webp";
 
 const PURPLE = "#7868C6";
 const BLUE = "#75BCE8";
@@ -113,16 +114,17 @@ function layout(
       open: () => open("Settings"),
     },
     ...connected.map((a, i): Node => {
-      // Fan out on the left, above the runner.
-      const gap = Math.min(34, 66 / Math.max(1, connected.length - 1));
-      const angle =
-        ((connected.length === 1 ? 192 : 176 + i * gap) * Math.PI) / 180;
+      // Down the left side with equal steps, so that no name reaches the
+      // circle above or below it. The runner stands under the last one.
+      const top = connected.length < 3 ? 0.55 : 1;
+      const step = connected.length < 2 ? 0 : i / (connected.length - 1);
+      const y = connected.length < 2 ? -0.2 : -top + (top + 0.28) * step;
       return {
         id: `agent:${a.id}`,
         kind: "agent",
         label: a.name,
-        x: hub.x + rx * 0.9 * Math.cos(angle),
-        y: hub.y + Math.max(-ry, rx * 0.9 * Math.sin(angle)),
+        x: hub.x - rx * Math.sqrt(1 - (y / 1.3) ** 2),
+        y: hub.y + ry * y,
         r: 22 * k,
         color: i % 2 ? BLUE : PURPLE,
         linked: true,
@@ -442,6 +444,8 @@ export function Graph({
           >
             {n.kind === "hub" ? (
               <Mark light />
+            ) : n.kind === "agent" ? (
+              <img src={robot} alt="" draggable={false} />
             ) : (
               <Icon
                 name={
@@ -449,9 +453,7 @@ export function Graph({
                     ? "Plus"
                     : n.kind === "project"
                       ? "Projects"
-                      : n.kind === "agent"
-                        ? "Agent Manager"
-                        : "Runner"
+                      : "Runner"
                 }
               />
             )}

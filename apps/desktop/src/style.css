@@ -481,6 +481,10 @@ kbd {
   width: 46%;
   height: 46%;
 }
+.node-circle img {
+  width: 86%;
+  height: 86%;
+}
 .node-circle .mark {
   height: 58%;
 }
