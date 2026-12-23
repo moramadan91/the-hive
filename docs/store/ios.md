@@ -8,24 +8,24 @@ iPhone only. Free, no in-app purchases. Mainland China is left out, because it a
 
 Each line comes from a refusal of an earlier app, or from a rule that fits this one.
 
-- [ ] 2.1: a recording from a real iPhone that starts with opening the app and shows sign-in, pairing, a task, its answer and Delete account.
-- [ ] 2.1: all seven answers below are in the Notes field before the first submission, not after a question.
+- [x] 2.1: a recording from a real iPhone that starts with opening the app and shows sign-in, pairing, a task, its answer and Delete account.
+- [x] 2.1: all seven answers below are in the Notes field before the first submission, not after a question.
 - [ ] 2.1: the submitted build itself ran on a real iPhone from TestFlight, every button pressed.
 - [ ] 2.1: a review account in the sign-in fields, and the demo without an account.
-- [ ] 2.1: a published computer version that can pair phones, or the reviewer cannot use the main feature.
-- [ ] 5.1.1: Delete account in the app works against the live database.
+- [x] 2.1: a published computer version that can pair phones, or the reviewer cannot use the main feature.
+- [x] 5.1.1: Delete account in the app works against the live database.
 - [x] 5.1.1: privacy policy live on the website, linked in the app, no word "draft". A support page with a contact address.
 - [x] 5.1.2: the app asks before the first task goes to an AI company, and names the companies.
 - [x] 5.1.1: App Privacy answers match the policy: email address, user ID, name, other user content, other data (device names). Linked, app functionality, no tracking.
 - [x] 2.4.5 taught us: only permissions that are used. Here: camera and Face ID.
-- [ ] 1.2: the notes say that nothing is shared between users and that no pictures or videos are generated.
-- [ ] 2.3.8: the icon and the opening screen of the submitted build show The Hive logo. Look at the picture inside the archive, not only at the source file. Build 1 went up with the default Expo icon.
+- [x] 1.2: the notes say that nothing is shared between users and that no pictures or videos are generated.
+- [x] 2.3.8: the icon and the opening screen of the submitted build show The Hive logo. Look at the picture inside the archive, not only at the source file. Build 1 went up with the default Expo icon.
 - [x] 2.3.3: screenshots show the app in use, not the sign-in page.
 - [x] 3.1.1: no price, no offer and no link to buy anything.
 
 ## Notes for App Review
 
-1. Screen recording from a physical iPhone, starting at app launch: (link)
+1. Screen recording from a physical iPhone, starting at app launch: attached to this submission. It shows sign-in, pairing with a computer by scanning its code, a task, the answer and Delete account. The task is written in Arabic and asks for a simple design for a donut website. The computer allowed phones to read only, so the agent answered with the code as text and changed no files. The account in the recording was deleted at the end of it.
 
 2. Purpose and audience. The Hive is for software developers who already use AI coding agents on their own computer. The free desktop app runs those agents. This iPhone app lets the same person ask for a task while away from the desk, see its status and read the answer.
 
