@@ -420,7 +420,7 @@ main:has(.auth)::before {
 }
 .platforms {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(250px, 100%), 1fr));
   gap: 16px;
   margin: 32px 0;
 }
@@ -555,14 +555,19 @@ dd {
   gap: 12px;
   margin: 24px 0 0;
 }
+.downloads {
+  flex-wrap: nowrap;
+}
 .downloads .primary {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 10px;
-  width: 136px;
-  height: 136px;
+  flex: 0 1 136px;
+  min-width: 0;
+  height: auto;
+  aspect-ratio: 1;
   padding: 0;
   border-radius: 20px;
   line-height: 20px;
@@ -928,6 +933,22 @@ figcaption {
   }
 }
 @media (max-width: 560px) {
+  .actions.downloads {
+    gap: 10px;
+  }
+  .downloads .primary {
+    gap: 6px;
+    border-radius: 16px;
+    line-height: 18px;
+  }
+  .downloads .primary span {
+    font-size: 13px;
+  }
+  .downloads svg {
+    width: 40%;
+    height: auto;
+    aspect-ratio: 1;
+  }
   .site-header .wide-only {
     display: none;
   }

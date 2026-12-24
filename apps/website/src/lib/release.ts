@@ -1,6 +1,7 @@
 const REPO = "https://github.com/moramadan91/the-hive";
 export const VERSION = "1.0.0";
 export const SUPPORT_EMAIL = "by.momo91@gmail.com";
+export const APP_STORE = "https://apps.apple.com/app/id6850905051";
 const files = `${REPO}/releases/download/v${VERSION}`;
 
 export const downloads = {

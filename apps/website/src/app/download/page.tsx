@@ -1,4 +1,4 @@
-import { VERSION, downloads } from "../../lib/release.ts";
+import { APP_STORE, VERSION, downloads } from "../../lib/release.ts";
 
 export default function Download() {
   return (
@@ -43,6 +43,26 @@ export default function Download() {
           <p>
             This installer is not signed. It passed an automatic start test on
             Windows, but nobody has tried it on an everyday PC yet.
+          </p>
+        </section>
+        <section>
+          <h2>iPhone</h2>
+          <p>iOS 16.4 or later. Free.</p>
+          <a className="primary" href={APP_STORE}>
+            Open the App Store
+          </a>
+          <h3>Connect it to your computer</h3>
+          <ol>
+            <li>
+              Sign in with the same account on your computer and your iPhone.
+            </li>
+            <li>
+              On your computer, open Devices and choose Pair a phone. Scan the
+              code with your iPhone.
+            </li>
+          </ol>
+          <p>
+            The work runs on your computer, so The Hive has to be open there.
           </p>
         </section>
       </div>

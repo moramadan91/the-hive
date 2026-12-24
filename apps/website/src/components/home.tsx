@@ -5,7 +5,7 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
 import Lenis from "lenis";
 import "lenis/dist/lenis.css";
-import { VERSION } from "../lib/release.ts";
+import { APP_STORE, VERSION } from "../lib/release.ts";
 import { createHive, type Hive } from "../scene/engine.ts";
 import { AppWindow } from "./app-window.tsx";
 import { Network } from "./network.tsx";
@@ -64,6 +64,20 @@ function DownloadLinks() {
           Download
           <br />
           for Windows
+        </span>
+      </a>
+      <a className="primary" href={APP_STORE}>
+        <svg viewBox="0 0 18 18" aria-hidden="true">
+          <path
+            fill="currentColor"
+            fillRule="evenodd"
+            d="M6 .5h6A2.5 2.5 0 0 1 14.5 3v12a2.5 2.5 0 0 1-2.5 2.5H6A2.5 2.5 0 0 1 3.5 15V3A2.5 2.5 0 0 1 6 .5ZM6 2a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V3a1 1 0 0 0-1-1h-.8a1 1 0 0 1-1 .8H7.8a1 1 0 0 1-1-.8H6Z"
+          />
+        </svg>
+        <span>
+          App Store
+          <br />
+          for iPhone
         </span>
       </a>
     </p>
@@ -416,14 +430,17 @@ export function Home() {
                   Speaking a task instead of typing it, in Arabic or English
                 </li>
                 <li>A Windows version, tried on test machines only</li>
+                <li>
+                  An iPhone app that sends tasks to your computer and shows the
+                  answers
+                </li>
               </ul>
             </div>
             <div className="later">
               <h3>Still being built</h3>
               <ul>
-                <li>The phone app, to give agents work from anywhere</li>
+                <li>The phone app for Android</li>
                 <li>Previews of your running project</li>
-                <li>A first stable release</li>
               </ul>
             </div>
           </div>
