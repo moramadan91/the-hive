@@ -62,8 +62,9 @@ jobs:
       # The copy for the Microsoft Store: build it, install it with a test certificate, start it.
       - run: ./apps/desktop/store/pack.ps1 -Out "$env:RUNNER_TEMP/store"
         shell: pwsh
+      # Windows PowerShell has the commands for packages itself, PowerShell 7 only borrows them.
       - run: ./apps/desktop/store/test.ps1 -Package "$env:RUNNER_TEMP/store/The-Hive.msix"
-        shell: pwsh
+        shell: powershell
       - uses: actions/upload-artifact@v4
         with:
           name: the-hive-windows-store-test
