@@ -1,9 +1,11 @@
 import { direction } from "@the-hive/ui/words.ts";
 import { useEffect, useRef, useState } from "react";
 import { AgentPicker, offered } from "./AgentPicker";
+import { AdsResults, adsAccountLabel, type AdsChoice } from "./AdsResults";
 import {
   call,
   errorMessage,
+  type AdsAccount,
   type Agent,
   type FoundSkills,
   type Level,
@@ -21,11 +23,22 @@ import { failures, savedChoices } from "./Tasks";
 import type { Project } from "./types";
 import { Words } from "./Words";
 
-const TABS = ["Site check", "Search Console", "Skills", "Results"] as const;
+const TABS = [
+  "Site check",
+  "Search Console",
+  "Google Ads",
+  "Skills",
+  "Results",
+] as const;
 type Tab = (typeof TABS)[number];
 type Navigate = (area: string, projectId?: string, worktreeId?: string) => void;
 /** What another tab asked the Skills tab to start with. */
-type Job = { skillId: string; checkId: string; search?: SearchChoice };
+type Job = {
+  skillId: string;
+  checkId: string;
+  search?: SearchChoice;
+  ads?: AdsChoice;
+};
 const levels: [Level, string][] = [
   ["high", "Fix first"],
   ["medium", "Worth fixing"],
@@ -111,6 +124,13 @@ export function Seo({
         <SearchResults
           onWork={(search) => {
             setJob({ skillId: "search-results", checkId: "", search });
+            setTab("Skills");
+          }}
+        />
+      ) : tab === "Google Ads" ? (
+        <AdsResults
+          onWork={(ads) => {
+            setJob({ skillId: "ads-results", checkId: "", ads });
             setTab("Skills");
           }}
         />
@@ -396,6 +416,7 @@ function Library({
     [agents, setAgents] = useState<Agent[] | null>(null),
     [checks, setChecks] = useState<SiteCheck[]>([]),
     [sites, setSites] = useState<string[]>([]),
+    [accounts, setAccounts] = useState<AdsAccount[]>([]),
     [selected, setSelected] = useState(job.skillId),
     [adding, setAdding] = useState(false),
     [search, setSearch] = useState(""),
@@ -417,6 +438,12 @@ function Library({
       .then(async (x) => {
         if (x.state === "connected")
           setSites(await call<string[]>("search.sites"));
+      })
+      .catch(() => {});
+    void call<SearchStatus>("ads.status")
+      .then(async (x) => {
+        if (x.state === "connected")
+          setAccounts(await call<AdsAccount[]>("ads.accounts"));
       })
       .catch(() => {});
   }, []);
@@ -504,6 +531,8 @@ function Library({
             checkId={skill.id === job.skillId ? job.checkId : ""}
             sites={sites}
             search={skill.id === job.skillId ? job.search : undefined}
+            accounts={accounts}
+            ads={skill.id === job.skillId ? job.ads : undefined}
             projects={projects}
             navigate={navigate}
             onStart={onStart}
@@ -524,6 +553,8 @@ function Use({
   checkId: given,
   sites,
   search,
+  accounts,
+  ads,
   projects,
   navigate,
   onStart,
@@ -535,19 +566,25 @@ function Use({
   checkId: string;
   sites: string[];
   search: SearchChoice | undefined;
+  accounts: AdsAccount[];
+  ads: AdsChoice | undefined;
   projects: Project[];
   navigate: Navigate;
   onStart: (runId: string) => void;
   onRemoved: () => void;
 }) {
   const fixes = skill.id === "fix-check",
-    reads = skill.id === "search-results";
+    reads = skill.id === "search-results",
+    readsAds = skill.id === "ads-results";
   const [request, setRequest] = useState(skill.ask),
     [url, setUrl] = useState(""),
     [checkId, setCheckId] = useState(
       given || (fixes ? (checks[0]?.id ?? "") : ""),
     ),
     [picked, setPicked] = useState<string | null>(search?.site ?? null),
+    [pickedAccount, setPickedAccount] = useState<string | null>(
+      ads?.account ?? null,
+    ),
     [project, setProject] = useState(""),
     [mayEdit, setMayEdit] = useState(false),
     [agentId, setAgentId] = useState(agents[0]?.id ?? ""),
@@ -559,6 +596,11 @@ function Use({
   const site = picked ?? (reads ? (sites[0] ?? "") : ""),
     days = search?.days ?? 28,
     siteList = [...new Set([...(search ? [search.site] : []), ...sites])];
+  const account = pickedAccount ?? (readsAds ? (accounts[0]?.id ?? "") : ""),
+    adsDays = ads?.days ?? 28,
+    accountList = [
+      ...new Set([...(ads ? [ads.account] : []), ...accounts.map((a) => a.id)]),
+    ];
   const p = projects.find((x) => x.id === project);
   const pick = offered(agents, {
     agentId,
@@ -582,6 +624,7 @@ function Use({
         url: (skill.url && url.trim()) || null,
         checkId: checkId || null,
         search: site ? { site, days } : null,
+        ads: account ? { account, days: adsDays } : null,
         access: mayEdit && p?.git ? "edit" : "read",
         model: pick.model || null,
         effort: pick.effort || null,
@@ -711,6 +754,33 @@ function Use({
               </select>
             </label>
           )}
+          {skill.ads && !!accountList.length && (
+            <label>
+              {`Google Ads, ${adsDays} days`}
+              <select
+                value={account}
+                onChange={(e) => setPickedAccount(e.target.value)}
+              >
+                {!readsAds && <option value="">None</option>}
+                {accountList.map((x) => {
+                  const found = accounts.find((a) => a.id === x);
+                  return (
+                    <option key={x} value={x}>
+                      {found
+                        ? adsAccountLabel(found)
+                        : adsAccountLabel({
+                            id: x,
+                            name: "",
+                            currency: "",
+                            zone: "",
+                            manager: null,
+                          })}
+                    </option>
+                  );
+                })}
+              </select>
+            </label>
+          )}
           <label>
             Project
             <select
@@ -769,8 +839,16 @@ function Use({
               {`The searches and pages of this site go to ${agents.find((a) => a.id === agentId)?.name ?? "the agent"}, under your own account with it.`}
             </p>
           )}
+          {account && (
+            <p className="muted search-note">
+              {`The campaigns, searches and spending of this account go to ${agents.find((a) => a.id === agentId)?.name ?? "the agent"}, under your own account with it.`}
+            </p>
+          )}
           {reads && !siteList.length && (
             <p className="muted">Connect Search Console first.</p>
+          )}
+          {readsAds && !accountList.length && (
+            <p className="muted">Connect Google Ads first.</p>
           )}
           {fixes && !checks.length && (
             <p className="muted">Check a site first.</p>
@@ -778,7 +856,11 @@ function Use({
           <button
             className="btn primary"
             disabled={
-              starting || unfinished || (fixes && !checkId) || (reads && !site)
+              starting ||
+              unfinished ||
+              (fixes && !checkId) ||
+              (reads && !site) ||
+              (readsAds && !account)
             }
           >
             {starting ? "Starting" : "Start"}

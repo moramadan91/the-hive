@@ -5,9 +5,9 @@ export default function Download() {
     <div className="page wide">
       <h1>Download The Hive</h1>
       <p>
-        Version {VERSION} is an early preview. You can connect Claude Code,
-        Codex, Muse Code and Antigravity, give them tasks by typing or speaking,
-        run commands in a separate copy, use a terminal and read your changes.
+        Version {VERSION}. You can connect Claude Code, Codex, Muse Code and
+        Antigravity, give them tasks by typing or speaking, run commands in a
+        separate copy, use a terminal and read your changes.
       </p>
       <div className="platforms">
         <section>

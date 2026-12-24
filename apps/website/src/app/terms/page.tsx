@@ -2,7 +2,7 @@ export default function Terms() {
   return (
     <div className="page">
       <h1>Terms</h1>
-      <p>Last changed on 23 December 2026.</p>
+      <p>Last changed on 24 December 2026.</p>
       <h2>Free, and not a business</h2>
       <p>
         The Hive is free on the computer and on the phone. There is nothing to
@@ -25,8 +25,7 @@ export default function Terms() {
       <h2>No warranty</h2>
       <p>
         The Hive is open source software under the Apache License 2.0 and comes
-        without warranty, as the license says. It is an early version, so keep
-        backups of your projects.
+        without warranty, as the license says. Keep backups of your projects.
       </p>
     </div>
   );

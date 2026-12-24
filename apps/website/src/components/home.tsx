@@ -256,8 +256,8 @@ export function Home() {
             </p>
             <DownloadLinks />
             <p className="note">
-              Version {VERSION}, early preview. Connects Claude Code, Codex,
-              Muse Code and Antigravity
+              Version {VERSION}. Connects Claude Code, Codex, Muse Code and
+              Antigravity
             </p>
           </div>
           <form className="demo" onSubmit={start}>

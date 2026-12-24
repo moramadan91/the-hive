@@ -20,6 +20,17 @@
     "search": true
   },
   {
+    "id": "ads-results",
+    "name": "Read the Google Ads results",
+    "category": "Technical",
+    "what": "Says where the money goes, which searches bring nothing and what to change, from your own numbers.",
+    "ask": "Tell me where money is lost and what to change first",
+    "url": false,
+    "check": false,
+    "search": false,
+    "ads": true
+  },
+  {
     "id": "seo-audit",
     "name": "Full SEO review",
     "category": "Technical",

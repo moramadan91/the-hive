@@ -4,7 +4,7 @@ One workspace. Every agent. Your workflow.
 
 The Hive is a free, open source desktop app for working with several AI coding agents. You connect your own accounts, and everything runs on your computer. It is not commercial and not affiliated with any AI provider. See [how accounts work](docs/policy/open-source-and-provider-accounts.md).
 
-It is in early development. Early preview builds for Mac and Windows are on the [website](https://thehive-app.vercel.app/download) and in [Releases](https://github.com/moramadan91/the-hive/releases). They can connect Codex CLI and Claude Code, and give them tasks.
+Builds for Mac and Windows are on the [website](https://thehive-app.vercel.app/download) and in [Releases](https://github.com/moramadan91/the-hive/releases). They connect Claude Code, Codex, Muse Code and Antigravity, and give them tasks.
 
 ```bash
 npm install
