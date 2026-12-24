@@ -1,15 +1,15 @@
 {
-  "version": "0.0.18",
-  "notes": "The SEO page can now connect Google Search Console: see the searches that bring people to your site, what rose or fell, and let an agent read the numbers. The Hive can only read them.",
-  "pub_date": "2026-12-23T22:58:11.725Z",
+  "version": "1.0.0",
+  "notes": "The first official version. The SEO page can now connect Google Ads: see spending, clicks and conversions by campaign and search. The Hive only reads them. Google has not checked this part yet, so it shows a warning first.",
+  "pub_date": "2026-12-24T00:19:41.458Z",
   "platforms": {
     "darwin-aarch64": {
-      "url": "https://github.com/moramadan91/the-hive/releases/download/v0.0.18/The-Hive-0.0.18-mac-apple-silicon.app.tar.gz",
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRMzBKRk9rZk1pNHJzMUlzc3pqMmVmSEFBNFR6K0NEZnczdWtXdzRReFZzbDVKN2NoSndGVFltUnEyaGZEZUU3YnU5amZBRmovTDY5cWtWOC8rY0tXaVdzSkZGdHB6TEF3PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MDY1NjU2CWZpbGU6VGhlIEhpdmUuYXBwLnRhci5negl2ZXJzaW9uOjAuMC4xOApOaVg0V1lTQ0JPZHNlVmV5ZjVhYW9rekhrUG9EMjZLWEo5SVlsOG9aSERMbTJ6MUc3dDZYZXljdURkVTJkR2hMZnhMMTRsLzU1cURuTkJHcloxRjRDUT09Cg=="
+      "url": "https://github.com/moramadan91/the-hive/releases/download/v1.0.0/The-Hive-1.0.0-mac-apple-silicon.app.tar.gz",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRMzBKRk9rZk1pNGc5VGNpd1JyMHZkSHFCODNMYzVWYnA3NXBZRzcwaTRNVVpMRVFLYzRLaEZrRmdnS0l0WmRvNm1VV1dMQTViZ3ByYWpaM1hacUtBK0NHdm1aMitmRlFvPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MDY5NjAwCWZpbGU6VGhlIEhpdmUuYXBwLnRhci5negl2ZXJzaW9uOjEuMC4wCjhsdERVWnpIQitMRVlyaEdWOTV0MHd2bjVwaDNrWDhVcEJzWDFCQ29SOWJTMmtsMElKSVh3WnpHbTlKNHNpNWlVZmNyWm10MmlOQ0cvU3V6WlYzVkFnPT0K"
     },
     "windows-x86_64": {
-      "url": "https://github.com/moramadan91/the-hive/releases/download/v0.0.18/The-Hive-0.0.18-windows-x64-setup.exe",
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRMzBKRk9rZk1pNGd4eEhhcjBGai9RRU51enpJc0ZtRmZqSk1vMis1ZDdMdnI0MEtjMjZSLzU3bWRqa1FPODQ2WHk1VU1jVVlCelZtd09JMUJyeUNHL2JiQStvanBGYlFRPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MDY2NTM2CWZpbGU6VGhlLUhpdmUtMC4wLjE4LXdpbmRvd3MteDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMC4xOApVS0R4TTZZd2tyblgxTXczM3VSbEdLSHJTdU5yZ2lOT0kzSGp1dnovVkhaYi81bGtKL0xUTHBna1haVVZET3lTM0MreDZ5c3BBQnlpb3E1RTUybXdBZz09Cg=="
+      "url": "https://github.com/moramadan91/the-hive/releases/download/v1.0.0/The-Hive-1.0.0-windows-x64-setup.exe",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRMzBKRk9rZk1pNHBSS054SUJ6ZVpSOTZmb3ZrNlozVjhBNmNtNmFiVWxLMzFTcUhoZkRFSHpLTGhNelZBQ3BJWTVTL3U2ZzRtSCs4VFpTUzVjSUp2ZkZrVHFCT0dvQ1EwPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MDcwNDAyCWZpbGU6VGhlLUhpdmUtMS4wLjAtd2luZG93cy14NjQtc2V0dXAuZXhlCXZlcnNpb246MS4wLjAKMUVNV25DdWNPdm54Y2NMZjhhdlNpcEUrTnpGanR5eVhJck96L0h4Mm1ERmUrVGxIcE1EVjUzWEZmNks5ck1od1RFL1FOZUZ5RmMxK1FZSU96eXZpQkE9PQo="
     }
   }
 }
