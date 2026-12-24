@@ -672,35 +672,37 @@ export function App() {
                     <p role="status" aria-live="polite">
                       {updateMessage(updates.status)}
                     </p>
-                    <div className="update-actions">
-                      <button
-                        className="btn"
-                        disabled={
-                          updates.status.state === "checking" ||
-                          updates.status.state === "downloading" ||
-                          updates.status.state === "installing"
-                        }
-                        onClick={() =>
-                          updates.status.state === "ready"
-                            ? setUpdateConfirm(true)
-                            : updates.check()
-                        }
-                      >
-                        {updates.status.state === "ready"
-                          ? "Restart to update"
-                          : updates.status.state === "checking"
-                            ? "Checking…"
-                            : "Check for updates"}
-                      </button>
-                      <label className="update-auto">
-                        <input
-                          type="checkbox"
-                          checked={updates.status.auto}
-                          onChange={(e) => updates.setAuto(e.target.checked)}
-                        />{" "}
-                        Install updates automatically
-                      </label>
-                    </div>
+                    {!updates.status.store && (
+                      <div className="update-actions">
+                        <button
+                          className="btn"
+                          disabled={
+                            updates.status.state === "checking" ||
+                            updates.status.state === "downloading" ||
+                            updates.status.state === "installing"
+                          }
+                          onClick={() =>
+                            updates.status.state === "ready"
+                              ? setUpdateConfirm(true)
+                              : updates.check()
+                          }
+                        >
+                          {updates.status.state === "ready"
+                            ? "Restart to update"
+                            : updates.status.state === "checking"
+                              ? "Checking…"
+                              : "Check for updates"}
+                        </button>
+                        <label className="update-auto">
+                          <input
+                            type="checkbox"
+                            checked={updates.status.auto}
+                            onChange={(e) => updates.setAuto(e.target.checked)}
+                          />{" "}
+                          Install updates automatically
+                        </label>
+                      </div>
+                    )}
                   </section>
                   <section className="settings">
                     <h2>Runner</h2>

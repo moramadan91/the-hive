@@ -20,6 +20,8 @@ pub struct UpdateStatus {
     progress: Option<f64>,
     checked_at: Option<u64>,
     auto: bool,
+    /// The Microsoft Store installs the updates, so the app never does.
+    store: bool,
     error: Option<String>,
 }
 
@@ -101,6 +103,25 @@ fn progress_ratio(received: u64, total: Option<u64>) -> Option<f64> {
         .map(|total| (received as f64 / total as f64).clamp(0.0, 1.0))
 }
 
+/// True for the copy from the Microsoft Store, the only one that Windows runs as a package.
+fn from_store() -> bool {
+    #[cfg(windows)]
+    {
+        let mut length = 0;
+        let code = unsafe {
+            windows_sys::Win32::Storage::Packaging::Appx::GetCurrentPackageFullName(
+                &mut length,
+                std::ptr::null_mut(),
+            )
+        };
+        code != windows_sys::Win32::Foundation::APPMODEL_ERROR_NO_PACKAGE
+    }
+    #[cfg(not(windows))]
+    {
+        false
+    }
+}
+
 fn replaceable() -> bool {
     #[cfg(target_os = "macos")]
     {
@@ -131,6 +152,9 @@ fn begin_check<R: Runtime>(app: tauri::AppHandle<R>, shared: Shared, manual: boo
         let Ok(mut inner) = shared.lock() else {
             return;
         };
+        if inner.status.store {
+            return;
+        }
         if matches!(
             inner.status.state.as_str(),
             "checking" | "downloading" | "installing" | "ready"
@@ -319,6 +343,7 @@ pub fn setup<R: Runtime>(app: &tauri::App<R>) -> Result<(), Box<dyn std::error::
             progress: None,
             checked_at: None,
             auto,
+            store: from_store(),
             error: None,
         },
         update: None,
@@ -370,6 +395,11 @@ mod tests {
         assert_eq!(transition("ready", Event::Install), "installing");
         assert_eq!(transition("checking", Event::Empty), "idle");
         assert_eq!(transition("downloading", Event::Failed), "error");
+    }
+
+    #[test]
+    fn an_unpackaged_copy_updates_itself() {
+        assert!(!from_store());
     }
 
     #[test]

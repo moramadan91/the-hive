@@ -1095,6 +1095,7 @@ mockIPC(async (cmd, payload) => {
       progress: null,
       checked_at: Date.now(),
       auto: true,
+      store: false,
       error: null,
     };
   if (cmd === "update_check" || cmd === "update_install") return;
@@ -1106,6 +1107,7 @@ mockIPC(async (cmd, payload) => {
       progress: null,
       checked_at: Date.now(),
       auto: (payload as { enabled: boolean }).enabled,
+      store: false,
       error: null,
     };
   if (cmd !== "runner_request") return;

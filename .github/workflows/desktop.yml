@@ -59,6 +59,16 @@ jobs:
           if (-not (Test-Path $exe)) { throw "Installed executable not found: $exe" }
           node apps/desktop/scripts/smoke.mjs $exe
         shell: pwsh
+      # The copy for the Microsoft Store: build it, install it with a test certificate, start it.
+      - run: ./apps/desktop/store/pack.ps1 -Out "$env:RUNNER_TEMP/store"
+        shell: pwsh
+      - run: ./apps/desktop/store/test.ps1 -Package "$env:RUNNER_TEMP/store/The-Hive.msix"
+        shell: pwsh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: the-hive-windows-store-test
+          path: ${{ runner.temp }}/store/The-Hive.msix
+          retention-days: 7
       - run: cargo test --release --locked
         working-directory: apps/desktop/src-tauri
       - uses: actions/upload-artifact@v4

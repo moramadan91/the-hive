@@ -8,6 +8,8 @@ export type UpdateStatus = {
   progress: number | null;
   checked_at: number | null;
   auto: boolean;
+  /** The Microsoft Store installs the updates. */
+  store: boolean;
   error: string | null;
 };
 export function useUpdates(enabled: boolean) {
@@ -18,6 +20,7 @@ export function useUpdates(enabled: boolean) {
     progress: null,
     checked_at: null,
     auto: true,
+    store: false,
     error: null,
   });
   const refresh = useCallback(
@@ -56,6 +59,7 @@ export function useUpdates(enabled: boolean) {
   return { status, check, install, setAuto };
 }
 export function updateMessage(s: UpdateStatus): string {
+  if (s.store) return "The Microsoft Store installs updates";
   if (s.error) return s.error;
   if (s.state === "checking") return "Checking for updates";
   if (s.state === "downloading")
